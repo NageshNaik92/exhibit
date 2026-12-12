@@ -1,0 +1,8 @@
+{
+  "name": "nageshnaik92",
+  "description": "Exhibit: completion gate for agent work, data first.",
+  "owner": { "name": "nageshnaik92", "url": "https://github.com/nageshnaik92" },
+  "plugins": [
+    { "name": "exhibit", "source": "./", "description": "Completion gate for agent work, data first." }
+  ]
+}

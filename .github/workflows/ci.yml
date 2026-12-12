@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # setup-python has no Python 3.8 build for ubuntu-latest (26.04), so that
+        # cell pins ubuntu-24.04.
+        include:
+          - { os: ubuntu, python: "3.8", runner: ubuntu-24.04 }
+          - { os: ubuntu, python: "3.12", runner: ubuntu-latest }
+          - { os: macos, python: "3.8", runner: macos-latest }
+          - { os: macos, python: "3.12", runner: macos-latest }
+          - { os: windows, python: "3.8", runner: windows-latest }
+          - { os: windows, python: "3.12", runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Stdlib guard
+        # check_stdlib.py arrives in F03; skipped until then.
+        if: hashFiles('scripts/check_stdlib.py') != ''
+        run: python scripts/check_stdlib.py
+
+  json-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Manifests parse as JSON
+        run: python -c "import json,sys;[json.load(open(p)) for p in sys.argv[1:]]" .claude-plugin/*.json
