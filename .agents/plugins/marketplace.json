@@ -1,0 +1,11 @@
+{
+  "name": "nageshnaik92",
+  "plugins": [
+    {
+      "name": "exhibit",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

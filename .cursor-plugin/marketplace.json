@@ -1,0 +1,7 @@
+{
+  "name": "nageshnaik92",
+  "owner": { "name": "nageshnaik92" },
+  "plugins": [
+    { "name": "exhibit", "source": "./", "description": "Completion gate for agent work, data first." }
+  ]
+}
