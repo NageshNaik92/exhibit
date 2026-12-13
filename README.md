@@ -4,7 +4,7 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-**Status: work in progress.** The plugin installs, but it has no skills or hooks yet, so it doesn't check or block anything.
+**Status: work in progress.** The `exhibit` skill tells the agent to set acceptance criteria first and finish with an evidence table. Nothing enforces that yet: the hooks that block an unproven "done" are still to come.
 
 ## Install
 
