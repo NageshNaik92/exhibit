@@ -13,18 +13,36 @@ description: Use on any task that changes code, SQL, dbt models, pipelines or UI
 
 Skip this skill only when the task changes no files and no data, such as answering a question.
 
-Work through the six steps in order. Each task gets one folder:
+Work through the six steps in order. Each task gets its own private folder. The project has one combined checks file, which is shared:
 
 ```
-.evidence/<YYYYMMDD-HHMM>-<slug>/
-  CRITERIA.md    written before the first edit
-  EVIDENCE.md    written after the last check
-  q/             queries and their results
-  shots/         screenshots
-  logs/          command output
+.evidence/
+  CHECKS.md      shared    every [keep] criterion in the project and how to check it
+  checks/        shared    scripts and queries those checks need
+  <YYYYMMDD-HHMM>-<user>-<task>/    private, one per task
+    CRITERIA.md    written before the first edit
+    EVIDENCE.md    written after the last check
+    q/             other queries, and all query results
+    shots/         screenshots
+    logs/          command output
 ```
 
-Use local time and a short slug of lowercase letters, digits and hyphens, for example `.evidence/20261213-0930-order-totals/`. Put it at the repo root. Don't commit `.evidence/` unless the user asks.
+Put `.evidence/` at the repo root. To name a task folder, use local time, then who is doing the task, then a short task name, in lowercase letters, digits and hyphens only: `.evidence/20261213-0930-priya-shah-order-totals/`.
+
+**Record who did it.** Use the first of these that gives a name:
+
+1. The Git name, from `git config user.name`
+2. The name the user has given you: they wrote it as their own name in this conversation, or it's in the name field of their profile or their saved instructions
+3. Their computer login, from `whoami`, without any domain before a `\`. Skip shared logins such as `root`, `admin` or `runner`
+4. `unknown`
+
+**Never work a name out** from an email address, a file path, an account ID or a repo owner, even if it looks obvious. If you can't point to where the name was given, go to the next source. Don't stop to ask for one.
+
+Use the name in the folder name as above, and in full on the `By:` line of `CRITERIA.md` and `EVIDENCE.md`. If it didn't come from Git, add one of these three labels, exactly as written: `(from chat)`, `(from profile)` or `(computer login)`, for example `By: pshah (computer login)`. If it's `unknown`, leave it out of the folder name.
+
+**Set up sharing.** If `.evidence/.gitignore` doesn't exist, create it as an exact copy of [templates/evidence.gitignore](templates/evidence.gitignore). Git then offers only the combined checks to the team, and the task folders stay on this computer. If the file exists, never change it: the user may have chosen to share more. If the project's own `.gitignore` already excludes `.evidence/`, leave that alone and tell the user that their checks won't be shared.
+
+Don't commit anything unless the user asks. Shared files may become public, so keep credentials, customer data and personal details out of them. The user's name is the only exception.
 
 ## Step 1: Freeze the criteria
 
@@ -44,6 +62,14 @@ Cover what the user asked for, plus what must not break.
 - Keys reconcile with the source table in both directions
 
 **UI tasks**: add one criterion per visible outcome.
+
+**Tag lasting criteria with `[keep]`**, right after the number. These go into the combined checks file, which is rerun after other changes. Use it only if the criterion should stay true long after this task, whatever new data arrives:
+
+- `1. [keep] fct_orders has one row per order_id`
+- `2. fct_orders still has 1,204 rows` has no tag, because the count will change
+- `3. The legacy files are unchanged` has no tag, because it only matters for this task
+
+If you aren't sure, leave the tag off. The user can add or remove tags at any time.
 
 The criteria are now frozen. If one has to change, edit it and add a `Changed:` line saying what changed and why. Never change a criterion because the work failed it.
 
@@ -70,9 +96,16 @@ A passing build isn't evidence that the numbers are right. A screenshot you have
 
 Checks must be read-only: never modify or delete data to verify it. Keep credentials and real customer records out of saved output. Prefer counts and keys.
 
-If you write a script to run a check, save it in the task folder so someone else can rerun it.
+If you write a script to run a check, save it: in `.evidence/checks/` for a `[keep]` criterion, otherwise in the task folder.
 
 If a check fails, go back to Step 3, then run **all** the checks again.
+
+**Add the `[keep]` checks to the combined file.** Once they pass, add each `[keep]` criterion to `.evidence/CHECKS.md`. If the file doesn't exist, create it from [templates/CHECKS.md](templates/CHECKS.md). Read the whole file first:
+- **Already there?** Don't add it again, even if the wording differs.
+- **Has the user changed the rule?** Update the old row. Never change or remove a row because its check failed.
+- **New?** Add a row under the matching area, or start a new area.
+
+Each row must work on someone else's computer: an exact command that runs from the repo root, with no paths or settings from this one. Say what the output must show, and avoid values that will go out of date, such as a row count.
 
 ## Step 5: Write EVIDENCE.md
 
@@ -106,14 +139,26 @@ You don't choose the verdict. Work it out from the table:
 |---|---|
 | Work can't continue without the human | `BLOCKED`, plus a `Needs:` line |
 | Any `FAIL` | `NOT DONE` |
-| No `FAIL`, at least one `UNVERIFIED` | `DONE WITH N UNVERIFIED`, plus a `Check by hand:` line |
+| No `FAIL`, at least one `UNVERIFIED` | `DONE WITH N UNVERIFIED`, plus a `Need to check separately:` line |
 | All `PASS` | `DONE` |
 
 Use the first line that applies. **Never write `DONE` with a `FAIL` or `UNVERIFIED` row.** Worked examples are in [references/verdicts.md](references/verdicts.md).
 
-Then end your final message with the evidence table, the verdict line, any `Check by hand:` or `Needs:` line, and the path to the task folder. What you say around the table must agree with the verdict.
+On the `Need to check separately:` line, give each `UNVERIFIED` row as `#` and its number, then a few words on what to check: `#3 button on a phone; #5 totals in production`. A bare number looks like a count.
+
+Then end your final message with the evidence table, the verdict line, any `Need to check separately:` or `Needs:` line, and the path to the task folder. What you say around the table must agree with the verdict.
 
 If you edit or delete any project file after this, the evidence is stale. Go back to Step 4.
+
+## Rerunning saved checks
+
+When the user asks to run the saved checks, use `.evidence/CHECKS.md`:
+
+1. Read each command and script before you run it. Skip any that would change data or files, and say so.
+2. If two rows contradict each other, run both and ask the user which rule is right.
+3. Create a new task folder named `<YYYYMMDD-HHMM>-<user>-rerun-checks`, with the saved checks as its criteria. `By:` is the person running them now. Continue from Step 4, but leave `CHECKS.md` as it is.
+
+Report failures. Don't fix them unless the user asks.
 
 ## When you're stuck
 

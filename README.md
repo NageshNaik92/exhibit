@@ -49,6 +49,18 @@ Only Claude Code has been tested so far. See [compatibility](docs/compatibility.
 
 To get updates automatically in Claude Code, open `/plugin`, go to **Marketplaces**, select `nageshnaik92` and turn on auto-update.
 
+## What gets saved
+
+Each task gets a folder in `.evidence/`, named with the date, your name and the task, such as `20261213-0930-priya-shah-order-totals`. The name comes from Git if it's set there. Exhibit also adds `.evidence/.gitignore`, which decides what Git shares:
+
+| File | Shared through Git |
+|---|---|
+| `CHECKS.md`: one combined list of everything that should always be true, and how to check it | Yes |
+| `checks/`: scripts and queries those checks need | Yes |
+| Task folders: each task's criteria, results and proof | No, unless you delete the marked lines in `.evidence/.gitignore` |
+
+To rerun everything in `CHECKS.md`, ask your agent to "run the saved Exhibit checks".
+
 ## Development
 
 Python 3.8+, standard library only.

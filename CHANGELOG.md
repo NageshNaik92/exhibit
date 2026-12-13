@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+
+## [0.1.2]
+
+### Added
+- `[keep]` tag for criteria that should stay true after the task.
+- `.evidence/CHECKS.md`, one combined file of every `[keep]` criterion and how to check it, so that anyone can rerun them.
+- `.evidence/.gitignore`, created by the skill: only the combined checks are shared through Git. Task folders stay private unless you choose to share them.
+- Each task records who did it, using their Git name (or else the name they gave the agent, or their computer login), in the folder name and on a `By:` line.
+
+### Changed
+- `Check by hand: 9` is now `Need to check separately: #9 <what to check>`, because a bare number looked like a count.
+
+
 ## [0.1.1]
 
 ### Added

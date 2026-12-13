@@ -1,0 +1,11 @@
+# Created by Exhibit. It decides what Git shares from this folder.
+#
+# Shared:  CHECKS.md and checks/, the combined checks that anyone can rerun.
+# Private: the task folders, with each task's criteria, results and proof.
+#
+# To share the task folders too, delete the next two lines.
+/*/
+!/checks/
+
+# The session ledger is never shared.
+/.ledger/
