@@ -12,3 +12,5 @@ Thumbs.db
 
 # Exhibit session ledger
 .evidence/.ledger/
+
+exhibit-build-spec-v2.md

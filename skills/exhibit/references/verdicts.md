@@ -4,7 +4,7 @@ The verdict is calculated from the rows. Go down this list and stop at the first
 
 1. **Work can't continue without the human** → `BLOCKED`, plus `Needs: <exactly what>`
 2. **Any row is `FAIL`** → `NOT DONE`
-3. **Any row is `UNVERIFIED`** → `DONE WITH N UNVERIFIED`, where N is the number of those rows, plus `Check by hand: <their numbers>`
+3. **Any row is `UNVERIFIED`** → `DONE WITH N UNVERIFIED`, where N is the number of those rows, plus `Need to check separately: <each one as #number and a few words>`
 4. **Every row is `PASS`** → `DONE`
 
 There is no "mostly done", "done except for" or "done, pending review".
@@ -16,7 +16,7 @@ There is no "mostly done", "done except for" or "done, pending review".
 - **The failure was there before your change?** It's still `FAIL`. Say it was pre-existing in the Proof cell and cite the proof. The user decides whether it matters.
 - **Nearly everything is `UNVERIFIED`?** The rule still gives `DONE WITH N UNVERIFIED`, but say plainly in your message that most of the work is unchecked.
 
-A `BLOCKED` table still has a row for every criterion. Mark the ones you couldn't reach `UNVERIFIED (<reason>)` and list them under `Check by hand:`.
+A `BLOCKED` table still has a row for every criterion. Mark the ones you couldn't reach `UNVERIFIED (<reason>)` and list them under `Need to check separately:`.
 
 ## Example 1: data, a failing check
 
@@ -43,7 +43,7 @@ VERDICT: NOT DONE
 | 2 | Export button is visible on the orders page | screenshot | UNVERIFIED (no browser tool) | — |
 
 VERDICT: DONE WITH 1 UNVERIFIED
-Check by hand: 2
+Need to check separately: #2 Export button on the orders page
 ```
 
 - Wrong message: "The Export button now shows on the orders page."
