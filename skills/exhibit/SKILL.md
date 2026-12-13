@@ -82,7 +82,7 @@ Remove any temporary files your checks left behind, then get the fingerprint:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py" fingerprint
 ```
 
-If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist, look for `scripts/exhibit.py` two folders above this skill's folder.
+If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist, which is normal in agents other than Claude Code, look for `scripts/exhibit.py` two folders above this skill's folder. If it isn't there either, the fingerprint is unavailable.
 
 The output must be a string of 12 or more hex characters. If you get anything else, such as an error or a version number, write `Fingerprint: UNAVAILABLE`. Never make one up or compute your own.
 
