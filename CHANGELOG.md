@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- `exhibit.py fingerprint`: identifies the exact state of the code, so evidence can be checked against it later. Evidence written with the plugin now records a real fingerprint instead of `UNAVAILABLE` (F03).
+- `exhibit.py validate`: checks a task's evidence for missing rows, missing proof files, and verdicts that don't match the rows (F03).
+- `exhibit.py report`: shows the latest evidence and whether the code has changed since. `--pr` prints a version to paste into a pull request (F03).
 
 ## [0.1.2]
 

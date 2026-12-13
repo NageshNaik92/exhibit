@@ -32,8 +32,6 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Stdlib guard
-        # check_stdlib.py arrives in F03; skipped until then.
-        if: hashFiles('scripts/check_stdlib.py') != ''
         run: python scripts/check_stdlib.py
 
   json-validate:
