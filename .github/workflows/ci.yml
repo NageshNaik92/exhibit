@@ -32,9 +32,19 @@ jobs:
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Stdlib guard
-        # check_stdlib.py arrives in F03; skipped until then.
-        if: hashFiles('scripts/check_stdlib.py') != ''
         run: python scripts/check_stdlib.py
+
+  libreoffice:
+    # Checks that the test workbook works without Excel.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc
+      - run: soffice --version
+      - run: python -m unittest -v tests.test_libreoffice
 
   json-validate:
     runs-on: ubuntu-latest

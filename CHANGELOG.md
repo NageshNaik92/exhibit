@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- Test workbook in `docs/testing/`: requirements, test cases, every test round and a coverage summary. It's built from text files that Git can merge, and the agent keeps it up to date as part of each task (F11).
+- People can fill in results and edit rows in the workbook with any app that saves `.xlsx`. Exhibit reads their changes back, and stops if the same value was also changed in the text files.
+- `Test-Report.md`, the same information as Markdown, and `exhibit.py docs result` to record a manual result. Neither needs a spreadsheet app.
+- `exhibit.py docs init`, `build`, `round` and `check`.
+- `exhibit.py fingerprint`: identifies the exact state of the code, so evidence can be checked against it later. Evidence written with the plugin now records a real fingerprint instead of `UNAVAILABLE` (F03).
+- `exhibit.py validate`: checks a task's evidence for missing rows, missing proof files, and verdicts that don't match the rows (F03).
+- `exhibit.py report`: shows the latest evidence and whether the code has changed since. `--pr` prints a version to paste into a pull request (F03).
+
+### Changed
+- The agent ends with a few lines instead of the whole evidence table. Ask for the table if you want it.
+- `.evidence/` is now private by default.
+
+### Removed
+- `.evidence/CHECKS.md`. Its checks are now test cases in the workbook, and the agent moves existing ones across.
 
 ## [0.1.2]
 

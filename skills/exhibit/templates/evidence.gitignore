@@ -1,11 +1,10 @@
-# Created by Exhibit. It decides what Git shares from this folder.
+# Created by Exhibit. These are private working notes, so Git shares none of them.
+# The documents for the whole team are in docs/testing/.
 #
-# Shared:  CHECKS.md and checks/, the combined checks that anyone can rerun.
-# Private: the task folders, with each task's criteria, results and proof.
-#
-# To share the task folders too, delete the next two lines.
-/*/
-!/checks/
+# To share the task folders as well, delete the next two lines.
+/*
+!/.gitignore
 
-# The session ledger is never shared.
+# Raw logs are never shared, because they can contain anything.
 /.ledger/
+/rounds/

@@ -1,33 +1,32 @@
 ---
 name: exhibit
-description: Use on any task that changes code, SQL, dbt models, pipelines or UI, before claiming it is done, fixed, passing or complete. Requires frozen acceptance criteria up front and an evidence table (commands, exit codes, query results, screenshots) before any completion claim. Data changes need reconciliation evidence.
+description: Use on any task that changes code, SQL, dbt models, pipelines or UI, before claiming it is done, fixed, passing or complete. Requires frozen acceptance criteria up front and recorded evidence (commands, exit codes, query results, screenshots) before any completion claim, and keeps the project's requirements, test cases and test rounds in docs/testing/ up to date. Data changes need reconciliation evidence.
 ---
 
 # Exhibit: prove it before you say it
 
 ## The rule
 
-**No completion claim without an `EVIDENCE.md` that covers every criterion.**
+**No completion claim without an `EVIDENCE.md` that covers every criterion, and test documents that match the code.**
 
 "Done", "fixed", "works", "all tests pass", "ready" and ✅ are all claims. So is any sentence that implies the work is finished. If you haven't run the check since your last edit, you don't know the answer, so don't state one.
 
 Skip this skill only when the task changes no files and no data, such as answering a question.
 
-Work through the six steps in order. Each task gets its own private folder. The project has one combined checks file, which is shared:
+Work through the six steps in order. There are two places to write to:
 
 ```
-.evidence/
-  CHECKS.md      shared    every [keep] criterion in the project and how to check it
-  checks/        shared    scripts and queries those checks need
-  <YYYYMMDD-HHMM>-<user>-<task>/    private, one per task
+docs/testing/      shared     the project's test documents, kept for its whole life
+  requirements.csv, test-cases.csv, rounds/, checks/    you and Exhibit edit these
+  Test-Cases.xlsx, Test-Report.md                       built from them, never edit directly
+.evidence/         private    working notes, which stay on this computer
+  <YYYYMMDD-HHMM>-<user>-<task>/    one per task
     CRITERIA.md    written before the first edit
     EVIDENCE.md    written after the last check
-    q/             other queries, and all query results
-    shots/         screenshots
-    logs/          command output
+    q/, shots/, logs/    queries and results, screenshots, command output
 ```
 
-Put `.evidence/` at the repo root. To name a task folder, use local time, then who is doing the task, then a short task name, in lowercase letters, digits and hyphens only: `.evidence/20261213-0930-priya-shah-order-totals/`.
+Both are at the repo root. To name a task folder, use local time, then who is doing the task, then a short task name, in lowercase letters, digits and hyphens only: `.evidence/20261213-0930-priya-shah-order-totals/`.
 
 **Record who did it.** Use the first of these that gives a name:
 
@@ -40,7 +39,18 @@ Put `.evidence/` at the repo root. To name a task folder, use local time, then w
 
 Use the name in the folder name as above, and in full on the `By:` line of `CRITERIA.md` and `EVIDENCE.md`. If it didn't come from Git, add one of these three labels, exactly as written: `(from chat)`, `(from profile)` or `(computer login)`, for example `By: pshah (computer login)`. If it's `unknown`, leave it out of the folder name.
 
-**Set up sharing.** If `.evidence/.gitignore` doesn't exist, create it as an exact copy of [templates/evidence.gitignore](templates/evidence.gitignore). Git then offers only the combined checks to the team, and the task folders stay on this computer. If the file exists, never change it: the user may have chosen to share more. If the project's own `.gitignore` already excludes `.evidence/`, leave that alone and tell the user that their checks won't be shared.
+**Find the script.** Below, `exhibit.py` means:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"
+```
+
+If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist, which is normal in agents other than Claude Code, look for `scripts/exhibit.py` two folders above this skill's folder. If it isn't there either, you can still edit the two `.csv` files, but you can't run rounds or build the workbook. Say so at the end.
+
+**Set up the project once**, without waiting to be asked:
+- If `docs/testing/requirements.csv` doesn't exist, run `exhibit.py docs init`.
+- If `.evidence/.gitignore` doesn't exist, create it as an exact copy of [templates/evidence.gitignore](templates/evidence.gitignore). If it exists, never change it: the user may have chosen to share more.
+- If `.evidence/CHECKS.md` exists, it's from an older version. Move its rows into the test cases, delete it and tell the user.
 
 Don't commit anything unless the user asks. Shared files may become public, so keep credentials, customer data and personal details out of them. The user's name is the only exception.
 
@@ -63,7 +73,7 @@ Cover what the user asked for, plus what must not break.
 
 **UI tasks**: add one criterion per visible outcome.
 
-**Tag lasting criteria with `[keep]`**, right after the number. These go into the combined checks file, which is rerun after other changes. Use it only if the criterion should stay true long after this task, whatever new data arrives:
+**Tag lasting criteria with `[keep]`**, right after the number. Each one becomes a test case, which is rerun after other changes. Use it only if the criterion should stay true long after this task, whatever new data arrives:
 
 - `1. [keep] fct_orders has one row per order_id`
 - `2. fct_orders still has 1,204 rows` has no tag, because the count will change
@@ -83,6 +93,10 @@ If you can't get a baseline, put the reason on the `Baselines:` line, for exampl
 
 Make the change. If you discover a requirement, add a criterion and a `Changed:` line.
 
+**Update the test documents as part of the work.** Read [references/test-workbook.md](references/test-workbook.md) the first time, then edit the two `.csv` files:
+- **Requirements:** add what the user asked for, in their terms. If a requirement already covers it, reword that one instead.
+- **Test cases:** add one for each `[keep]` criterion and each visible outcome, linked to its requirement. If your change makes an old one wrong, update it or set it to `Retired`. Never change or retire a test case because it failed.
+
 ## Step 4: Verify fresh
 
 After your **last edit**, for each criterion:
@@ -96,26 +110,15 @@ A passing build isn't evidence that the numbers are right. A screenshot you have
 
 Checks must be read-only: never modify or delete data to verify it. Keep credentials and real customer records out of saved output. Prefer counts and keys.
 
-If you write a script to run a check, save it: in `.evidence/checks/` for a `[keep]` criterion, otherwise in the task folder.
+If you write a script to run a check, save it: in `docs/testing/checks/` if a test case uses it, otherwise in the task folder.
 
-If a check fails, go back to Step 3, then run **all** the checks again.
+**Run a test round.** Run `exhibit.py docs round`. It runs every automated test case, records the real results and rebuilds the workbook. If that would take too long, run only the affected ones with `--only TC-012 TC-013` and say so. Then run `exhibit.py docs check` and fix any problem it reports.
 
-**Add the `[keep]` checks to the combined file.** Once they pass, add each `[keep]` criterion to `.evidence/CHECKS.md`. If the file doesn't exist, create it from [templates/CHECKS.md](templates/CHECKS.md). Read the whole file first:
-- **Already there?** Don't add it again, even if the wording differs.
-- **Has the user changed the rule?** Update the old row. Never change or remove a row because its check failed.
-- **New?** Add a row under the matching area, or start a new area.
-
-Each row must work on someone else's computer: an exact command that runs from the repo root, with no paths or settings from this one. Say what the output must show, and avoid values that will go out of date, such as a row count.
+If a check or test case fails, go back to Step 3, then run **all** the checks again.
 
 ## Step 5: Write EVIDENCE.md
 
-Remove any temporary files your checks left behind, then get the fingerprint:
-
-```
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py" fingerprint
-```
-
-If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist, which is normal in agents other than Claude Code, look for `scripts/exhibit.py` two folders above this skill's folder. If it isn't there either, the fingerprint is unavailable.
+Remove any temporary files your checks left behind, then run `exhibit.py fingerprint`.
 
 The output must be a string of 12 or more hex characters. If you get anything else, such as an error or a version number, write `Fingerprint: UNAVAILABLE`. Never make one up or compute your own.
 
@@ -146,19 +149,24 @@ Use the first line that applies. **Never write `DONE` with a `FAIL` or `UNVERIFI
 
 On the `Need to check separately:` line, give each `UNVERIFIED` row as `#` and its number, then a few words on what to check: `#3 button on a phone; #5 totals in production`. A bare number looks like a count.
 
-Then end your final message with the evidence table, the verdict line, any `Need to check separately:` or `Needs:` line, and the path to the task folder. What you say around the table must agree with the verdict.
+**Keep the final message short.** Don't paste the evidence table. After saying what you changed, end with these lines, and nothing that disagrees with them:
+
+```
+VERDICT: DONE WITH 1 UNVERIFIED
+Test round: 33 passed, 0 failed, 1 not run
+Documents updated: Test-Cases.xlsx (REQ-009, TC-035, TC-036)
+Need to check separately: #5 Export button on a phone
+```
+
+Explain each `FAIL` in a sentence. Show the full table only if the user asks.
 
 If you edit or delete any project file after this, the evidence is stale. Go back to Step 4.
 
-## Rerunning saved checks
+## When the user asks for a test round
 
-When the user asks to run the saved checks, use `.evidence/CHECKS.md`:
-
-1. Read each command and script before you run it. Skip any that would change data or files, and say so.
-2. If two rows contradict each other, run both and ask the user which rule is right.
-3. Create a new task folder named `<YYYYMMDD-HHMM>-<user>-rerun-checks`, with the saved checks as its criteria. `By:` is the person running them now. Continue from Step 4, but leave `CHECKS.md` as it is.
-
-Report failures. Don't fix them unless the user asks.
+1. Run `exhibit.py docs round --dry-run` and read every command. If one would change data or files, tell the user and leave it out with `--only`.
+2. Run the round. Report the totals and each failure. Don't fix failures unless the user asks.
+3. Manual test cases stay `NOT RUN` until someone does them. The user can fill them in in the workbook, using any spreadsheet app, or tell you the result. [references/test-workbook.md](references/test-workbook.md) explains both.
 
 ## When you're stuck
 
