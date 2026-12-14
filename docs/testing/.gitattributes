@@ -1,0 +1,5 @@
+# Created by Exhibit. Lets two branches both add rows.
+*.csv merge=union text eol=lf
+*.json text eol=lf
+# Built from the files above. After a merge, run: exhibit.py docs build
+Test-Report.md merge=union text eol=lf

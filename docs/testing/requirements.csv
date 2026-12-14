@@ -1,0 +1,9 @@
+ID,Requirement,Source,Status,Added by,Added on
+REQ-001,Exhibit installs and works as a plugin,F01,Active,Nagesh Naik,2026-12-13
+REQ-002,The skill tells the agent to set criteria first and prove each one,F02,Active,Nagesh Naik,2026-12-13
+REQ-003,Every task records who did it,User request,Active,Nagesh Naik,2026-12-13
+REQ-004,Only what the team needs is shared through Git; raw working files stay private,User request,Active,Nagesh Naik,2026-12-13
+REQ-005,Evidence can be checked against the rules and against the current code,F03,Active,Nagesh Naik,2026-12-13
+REQ-006,"One workbook holds the requirements, test cases and test rounds, and stays up to date with the code",F11,Active,Nagesh Naik,2026-12-14
+REQ-007,"People can read and update the test documents with or without Excel, on Windows, macOS and Linux",User request,Active,Nagesh Naik,2026-12-14
+REQ-008,Two people can update the test documents on different branches,F11,Active,Nagesh Naik,2026-12-14

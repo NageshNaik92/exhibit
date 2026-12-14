@@ -66,9 +66,34 @@ class GitFingerprintTest(unittest.TestCase):
         write(new, "two")
         self.assertChanged()
 
-    def test_committing(self):
-        write(self.repo / "app.py", "print(2)\n")
-        git(self.repo, "commit", "-qam", "edit")
+    def test_committing_does_not_change_it(self):
+        write(self.repo / "app.py", "print(2)\r\n")
+        write(self.repo / "sub" / "caf\u00e9.txt", "new")
+        (self.repo / "image.bin").unlink()
+        if os.name != "nt":
+            os.symlink("app.py", str(self.repo / "link"))
+            os.chmod(str(self.repo / "app.py"), 0o755)
+        self.assertChanged()
+        before = fingerprint(self.repo)
+        git(self.repo, "add", "-A")
+        self.assertEqual(fingerprint(self.repo), before, "staged")
+        git(self.repo, "commit", "-qm", "edit")
+        self.assertEqual(fingerprint(self.repo), before, "committed")
+
+    def test_test_documents_are_ignored(self):
+        write(self.repo / "docs" / "testing" / "requirements.csv", "ID")
+        self.assertEqual(fingerprint(self.repo), self.before)
+        write(self.repo / "docs" / "guide.md", "x")
+        self.assertChanged()
+
+    def test_conflicted_files_do_not_break_it(self):
+        git(self.repo, "checkout", "-qb", "other")
+        write(self.repo / "app.py", "print(3)\n")
+        git(self.repo, "commit", "-qam", "three")
+        git(self.repo, "checkout", "-q", "-")
+        write(self.repo / "app.py", "print(4)\n")
+        git(self.repo, "commit", "-qam", "four")
+        self.assertRaises(subprocess.CalledProcessError, git, self.repo, "merge", "other")
         self.assertChanged()
 
     def test_before_the_first_commit(self):
@@ -102,7 +127,7 @@ class PlainFolderTest(unittest.TestCase):
 
     def test_changes_only_for_files_that_matter(self):
         before = fingerprint(self.folder)
-        for skipped in (".evidence", "node_modules", "target", ".venv"):
+        for skipped in (".evidence", "docs/testing", "node_modules", "target", ".venv"):
             write(self.folder / skipped / "file.txt", "x")
         self.assertEqual(fingerprint(self.folder), before)
         write(self.folder / "sub" / "new.py", "x")

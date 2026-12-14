@@ -19,33 +19,10 @@ Changed: #2 added; the request implies no orders are lost
 
 - `By:` is the user's name. Take it from Git first, then from what the user has told you, then from the computer login, then `unknown`. If it isn't from Git, add the source as `(from chat)`, `(from profile)` or `(computer login)`, for example `pshah (computer login)`. No other label is allowed. Never work a name out from an email address, file path or account ID. `CRITERIA.md` and `EVIDENCE.md` both have this line.
 - Criteria are single lines in the form `1. <text>`, between the `Request:` line and the `Baselines:` line. Leave a blank line before and after the list.
-- `[keep]` is optional. It goes straight after the number, in lowercase, and marks a criterion that should stay true after this task. Adding or removing it doesn't need a `Changed:` line.
+- `[keep]` is optional. It goes straight after the number, in lowercase, and marks a criterion that should stay true after this task. It becomes a test case: see [test-workbook.md](test-workbook.md). Adding or removing it doesn't need a `Changed:` line.
 - The tag belongs only in `CRITERIA.md`. Leave it out of the evidence table.
 - Don't renumber. A new criterion takes the next free number.
 - `Changed:` appears only if the criteria changed. Use one line per change.
-
-## CHECKS.md
-
-One file for the whole project, at `.evidence/CHECKS.md`. It holds every `[keep]` criterion that has passed, so that anyone can rerun the checks.
-
-```markdown
-# Exhibit checks
-
-Everything here should always be true. Run the commands from the repo root.
-
-Needs: DuckDB CLI and a built dev.duckdb
-
-## fct_orders
-
-| Criterion | Command | Pass when | Added by |
-|-----------|---------|-----------|----------|
-| One row per order_id | `duckdb dev.duckdb -csv -f .evidence/checks/fct_orders-keys.sql` | total rows = distinct keys | Priya Shah, 2026-12-13 |
-| Same order_ids as raw_orders | `duckdb dev.duckdb -csv -f .evidence/checks/fct_orders-recon.sql` | 0 missing, 0 extra | Sam Lee, 2026-12-15 |
-```
-
-- One row per rule. Don't repeat a rule that is already there.
-- Describe the rule, not today's number: `total rows = distinct keys`, not `1204`.
-- If two people add rows at the same time, Git may report a conflict. Keep both rows, then remove any duplicate.
 
 ## EVIDENCE.md
 
@@ -69,6 +46,7 @@ The header lines, then exactly one table, then the verdict.
 - Paths are relative to the task folder, such as `q/01-keys.csv`, with no spaces.
 - Use one of these extensions: `csv`, `txt`, `log`, `png`, `jpg`, `json`, `sql`, `md`.
 - Every path in a Proof cell must exist in the task folder. Don't mention source files there, because they will be read as missing proof.
+- If a test round proved the criterion, name the round and the test case instead: `PASS in round 20261213-1010-priya-shah, TC-012`.
 
 **Pipes:** a `|` inside a cell splits it. Write it as `\|`.
 

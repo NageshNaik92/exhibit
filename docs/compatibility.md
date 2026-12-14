@@ -12,9 +12,20 @@
 
 ## What each agent gets
 
-Every agent gets the same skill: criteria first, then an evidence table with a verdict. The hard block on an unproven "done" is planned for Claude Code only.
+Every agent gets the same skill: criteria first, then evidence with a verdict, and test documents that are kept up to date. The hard block on an unproven "done" is planned for Claude Code only.
 
-`npx skills` copies only the skill folder, so `scripts/exhibit.py` isn't included. Evidence written that way says `Fingerprint: UNAVAILABLE`.
+`npx skills` copies only the skill folder, so `scripts/exhibit.py` isn't included. Evidence written that way says `Fingerprint: UNAVAILABLE`, and the agent can update the test documents' text files but can't run test rounds or build the workbook.
+
+## Spreadsheet apps
+
+Exhibit doesn't need one to build the workbook. To open and fill it in:
+
+| App | Tested |
+|---|---|
+| Excel | Yes: Excel 16 on Windows 11. Opens without a repair, and entries are read back |
+| LibreOffice | By CI on Ubuntu, with `tests/test_libreoffice.py` |
+| Numbers, Google Sheets | Not yet. Both can open and export `.xlsx`. If one drops the hidden sheet that Exhibit needs, Exhibit says so and changes nothing |
+| None | `docs/testing/Test-Report.md` shows everything, and `exhibit.py docs result` records manual results |
 
 ## For maintainers
 

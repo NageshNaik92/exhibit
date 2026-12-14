@@ -1,9 +1,17 @@
+import csv
+import io
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+from tests.helpers import ROOT  # noqa: F401  (puts scripts/ on the path)
+
+import exhibit
+from exhibit_core import testdocs
 
 SKILL_DIR = Path(__file__).resolve().parent.parent / "skills" / "exhibit"
 REFERENCES = ("evidence-format.md", "verdicts.md", "red-flags.md")
@@ -72,11 +80,6 @@ class TemplateTest(unittest.TestCase):
         tagged = [c.startswith("[keep] ") for _, c in CRITERION.findall(read("templates/CRITERIA.md"))]
         self.assertEqual(tagged, [True, False])
 
-    def test_checks_template(self):
-        text = read("templates/CHECKS.md")
-        self.assertTrue(text.startswith("# Exhibit checks"))
-        self.assertIn("| Criterion | Command | Pass when | Added by |", text)
-
     def test_evidence_template(self):
         text = read("templates/EVIDENCE.md")
         self.assertTrue(text.startswith("# EXHIBIT — "))
@@ -113,29 +116,22 @@ class NamingTest(unittest.TestCase):
         for folder in found:
             self.assertRegex(folder, r"\A\d{8}-\d{4}-[a-z0-9-]+\Z")
 
-    def test_checks_file_is_never_inside_a_task_folder(self):
-        for path in SKILL_DIR.rglob("*"):
-            if path.is_file():
-                for found in re.findall(r"\S*/CHECKS\.md", path.read_text(encoding="utf-8")):
-                    self.assertRegex(found, r"(\.evidence|templates)/CHECKS\.md$", str(path))
-
     def test_old_follow_up_label_is_gone(self):
         for path in SKILL_DIR.rglob("*.md"):
             self.assertNotIn("check by hand", path.read_text(encoding="utf-8").lower(), str(path))
 
 
 class SharingTest(unittest.TestCase):
-    SHARED = ["CHECKS.md", "checks/fct_orders-keys.sql"]
     PRIVATE = [
         "task/CRITERIA.md", "task/EVIDENCE.md", "task/logs/a.log", "task/q/a.csv", "task/shots/a.png",
     ]
-    LEDGER = [".ledger/session.jsonl"]
+    LOGS = [".ledger/session.jsonl", "rounds/20261213-0930-priya-shah/TC-001.log"]
 
     def offered_by_git(self, rules):
         """Return the files under .evidence/ that `git add .` would pick up."""
         repo = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, str(repo), True)
-        for name in self.SHARED + self.PRIVATE + self.LEDGER:
+        for name in self.PRIVATE + self.LOGS:
             path = repo / ".evidence" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("x", encoding="utf-8")
@@ -149,13 +145,41 @@ class SharingTest(unittest.TestCase):
         names = [line[len(prefix):] for line in out.decode("utf-8").splitlines()]
         return sorted(n for n in names if n != ".gitignore")
 
-    def test_shares_only_the_combined_checks(self):
-        self.assertEqual(self.offered_by_git(read("templates/evidence.gitignore")), sorted(self.SHARED))
+    def test_shares_nothing_by_default(self):
+        self.assertEqual(self.offered_by_git(read("templates/evidence.gitignore")), [])
 
     def test_deleting_the_marked_lines_shares_the_task_folders(self):
         head, rest = read("templates/evidence.gitignore").split("delete the next two lines.\n")
         rules = head + "\n" + "".join(rest.splitlines(True)[2:])
-        self.assertEqual(self.offered_by_git(rules), sorted(self.SHARED + self.PRIVATE))
+        self.assertEqual(self.offered_by_git(rules), sorted(self.PRIVATE))
+
+
+class WorkbookGuideTest(unittest.TestCase):
+    GUIDE = "references/test-workbook.md"
+
+    def test_example_rows_are_valid(self):
+        tables = {}
+        for block in re.findall(r"```csv\n(.*?)```", read(self.GUIDE), re.S):
+            rows = list(csv.reader(io.StringIO(block)))
+            tables[rows[0][1]] = [dict(zip(rows[0], row)) for row in rows[1:]]
+            self.assertIn(rows[0], list(testdocs.COLUMNS.values()))
+            self.assertTrue(all(len(row) == len(rows[0]) for row in rows))
+        docs = testdocs.TestDocs(Path("."), {testdocs.REQUIREMENTS: tables["Requirement"], testdocs.CASES: tables["Requirements"]})
+        self.assertEqual(testdocs.problems(docs), [])
+
+    def test_every_command_mentioned_exists(self):
+        parser = exhibit.build_parser()
+        text = read("SKILL.md") + read(self.GUIDE)
+        found = set(re.findall(r"`exhibit\.py (docs [^`]+|fingerprint[^`]*)`", text))
+        self.assertGreaterEqual(len(found), 6)
+        for command in found:
+            with self.subTest(command=command):
+                parser.parse_args(shlex.split(command))
+
+    def test_final_message_example_is_short(self):
+        example = read("SKILL.md").split("**Keep the final message short.**")[1].split("```\n")[1]
+        self.assertLessEqual(len(example.splitlines()), 4)
+        self.assertNotIn("|", example)
 
 
 class ReferenceTest(unittest.TestCase):

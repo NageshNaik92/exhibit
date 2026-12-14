@@ -4,7 +4,7 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-**Status: work in progress.** The `exhibit` skill tells the agent to set acceptance criteria first and finish with an evidence table. Nothing enforces that yet: the hooks that block an unproven "done" are still to come.
+**Status: work in progress.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, and keep the project's test workbook up to date. Architecture and deployment documents are next. Nothing enforces any of this yet: the hooks that block an unproven "done" are still to come.
 
 ## Install
 
@@ -49,17 +49,25 @@ Only Claude Code has been tested so far. See [compatibility](docs/compatibility.
 
 To get updates automatically in Claude Code, open `/plugin`, go to **Marketplaces**, select `nageshnaik92` and turn on auto-update.
 
-## What gets saved
+## What you get
 
-Each task gets a folder in `.evidence/`, named with the date, your name and the task, such as `20261213-0930-priya-shah-order-totals`. The name comes from Git if it's set there. Exhibit also adds `.evidence/.gitignore`, which decides what Git shares:
+As your agent works, Exhibit builds up the project's test documents in `docs/testing/`:
 
-| File | Shared through Git |
+| File | What it's for |
 |---|---|
-| `CHECKS.md`: one combined list of everything that should always be true, and how to check it | Yes |
-| `checks/`: scripts and queries those checks need | Yes |
-| Task folders: each task's criteria, results and proof | No, unless you delete the marked lines in `.evidence/.gitignore` |
+| `Test-Cases.xlsx` | Requirements, the test cases that prove them, every test round and a coverage summary |
+| `Test-Report.md` | The same information, readable anywhere, including on GitHub |
+| `requirements.csv`, `test-cases.csv`, `rounds/` | The text files that both are built from, so that Git can merge everyone's changes |
 
-To rerun everything in `CHECKS.md`, ask your agent to "run the saved Exhibit checks".
+This repo has its own: see [the test report](docs/testing/Test-Report.md).
+
+**You don't need Excel.** Exhibit writes the workbook itself on Windows, macOS and Linux. Open it in any spreadsheet app that can save `.xlsx`, or read the Markdown report instead.
+
+**To record a manual test,** fill in the yellow cells on the **Round results** sheet, save, and ask your agent to rebuild the workbook. Without a spreadsheet app, just tell your agent what happened.
+
+**To run everything again,** ask your agent to "run an Exhibit test round".
+
+The agent's working notes and raw logs go in `.evidence/`. They stay on your computer unless you delete the marked lines in `.evidence/.gitignore`.
 
 ## Development
 

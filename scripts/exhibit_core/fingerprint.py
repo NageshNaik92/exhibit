@@ -1,4 +1,7 @@
-"""Fingerprint the working tree, to tell whether files changed after a check."""
+"""Fingerprint the project's files, to tell whether they changed after a check.
+
+Only the files count, not the commit, so committing them doesn't change it.
+"""
 import hashlib
 import os
 import re
@@ -6,8 +9,9 @@ import subprocess
 from pathlib import Path
 
 UNAVAILABLE = "UNAVAILABLE"
-EVIDENCE = ".evidence"
-SKIP_DIRS = {EVIDENCE, ".git", "node_modules", "target", ".venv"}
+# Exhibit writes its own records here, so they don't count as changes.
+IGNORED = (".evidence/", "docs/testing/")
+SKIP_DIRS = {".git", "node_modules", "target", ".venv"}
 MAX_FILES = 20000
 GIT_TIMEOUT = 10
 MIN_LENGTH = 12
@@ -18,7 +22,7 @@ class GitError(Exception):
 
 
 def fingerprint(root):
-    """Return 64 hex characters, or UNAVAILABLE. Ignores .evidence/."""
+    """Return 64 hex characters, or UNAVAILABLE."""
     return fingerprint_details(root)[0]
 
 
@@ -39,19 +43,19 @@ def matches(recorded, current):
     return bool(re.fullmatch(r"[0-9a-f]{%d,64}" % MIN_LENGTH, recorded)) and current.startswith(recorded)
 
 
-def _git(root, *args):
+def _git(root, *args, data=b""):
     env = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
     try:
         return subprocess.run(
             ("git",) + args, cwd=str(root), env=env, timeout=GIT_TIMEOUT,
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise GitError(str(error))
 
 
-def _git_output(root, *args):
-    result = _git(root, *args)
+def _git_output(root, *args, data=b""):
+    result = _git(root, *args, data=data)
     if result.returncode != 0:
         raise GitError("git %s failed" % args[0])
     return result.stdout
@@ -68,33 +72,77 @@ def _in_git(root):
 
 
 def _git_fingerprint(root):
+    """Hash every file's path, mode and content, as if it were all committed now."""
+    files = {}
+    for entry in _split(_git_output(root, "ls-files", "--stage", "-z")):
+        details, path = entry.split(b"\t", 1)
+        mode, content, _ = details.split(b" ")
+        files[path] = (mode, content)
+    changed = {}
+    raw = iter(_split(_git_output(root, "diff-files", "--raw", "--no-renames", "-z")))
+    for details in raw:
+        path, (_, mode, _, _, status) = next(raw), details.split(b" ")
+        if status == b"D":
+            files.pop(path, None)
+        elif status != b"U":  # a conflicted file is listed again as M
+            changed[path] = mode
+    for path in _split(_git_output(root, "ls-files", "--others", "--exclude-standard", "-z")):
+        changed[path] = _mode(root / os.fsdecode(path))
+    files.update(_current(root, {path: mode for path, mode in changed.items() if _counts(path)}))
     digest = hashlib.sha256()
-    head = _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-    if head.returncode == 0:
-        base = "HEAD"
-        _add(digest, head.stdout.strip())
-    else:
-        # No commits yet, so compare with Git's empty tree instead.
-        base = _git_output(root, "hash-object", "-t", "tree", "--stdin").decode("ascii").strip()
-        _add(digest, b"NOHEAD")
-    # --full-index records the hash of each changed file, which covers binaries.
-    _add(digest, _git_output(
-        root, "diff", base, "--no-color", "--no-ext-diff", "--no-textconv", "--full-index",
-        "--", ".", ":(exclude)" + EVIDENCE,
-    ))
-    untracked = _git_output(root, "ls-files", "--others", "--exclude-standard", "-z")
-    for raw in sorted(name for name in untracked.split(b"\0") if name):
-        if raw.split(b"/")[0] != EVIDENCE.encode("ascii"):
-            _add(digest, raw)
-            _add(digest, _content_hash(root / os.fsdecode(raw)))
+    for path, (mode, content) in sorted(files.items()):
+        if _counts(path):
+            _add(digest, path)
+            _add(digest, mode)
+            _add(digest, content)
     return digest.hexdigest()
+
+
+def _current(root, changed):
+    """Return {path: (mode, content hash)} for files that Git hasn't recorded yet."""
+    found, regular = {}, []
+    for path, mode in changed.items():
+        full = root / os.fsdecode(path)
+        if mode == b"120000":
+            target = os.fsencode(os.readlink(str(full)))
+            found[path] = (mode, hashlib.sha1(b"blob %d\0" % len(target) + target).hexdigest().encode("ascii"))
+        elif full.is_dir():  # a submodule, or another repo inside this one
+            found[path] = (mode, _git(full, "rev-parse", "HEAD").stdout.strip())
+        elif b"\n" in path or not full.is_file():
+            found[path] = (mode, b"unreadable")
+        else:
+            regular.append(path)
+    # Git hashes them, so that line endings are treated the way a commit treats them.
+    hashes = _git_output(root, "hash-object", "--stdin-paths", data=b"".join(p + b"\n" for p in regular)).split()
+    if len(hashes) != len(regular):
+        raise GitError("git couldn't hash every file")
+    found.update((path, (changed[path], content)) for path, content in zip(regular, hashes))
+    return found
+
+
+def _split(output):
+    return [part for part in output.split(b"\0") if part]
+
+
+def _counts(path):
+    return not path.startswith(tuple(prefix.encode("ascii") for prefix in IGNORED))
+
+
+def _mode(path):
+    """The mode that Git would record for a new file."""
+    if path.is_symlink():
+        return b"120000"
+    executable = os.name != "nt" and path.is_file() and path.stat().st_mode & 0o100
+    return b"100755" if executable else b"100644"
 
 
 def _plain_fingerprint(root):
     """Outside Git, use each file's path, size and modified time."""
     entries, partial = [], False
     for folder, dirs, files in os.walk(str(root)):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        relative = Path(folder).relative_to(root).as_posix() + "/"
+        prefix = "" if relative == "./" else relative
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and prefix + d + "/" not in IGNORED)
         for name in sorted(files):
             if len(entries) >= MAX_FILES:
                 partial = True
@@ -111,20 +159,6 @@ def _plain_fingerprint(root):
     for entry in sorted(entries):
         _add(digest, repr(entry).encode("utf-8", "surrogatepass"))
     return digest.hexdigest(), partial
-
-
-def _content_hash(path):
-    digest = hashlib.sha256()
-    try:
-        if path.is_symlink():
-            digest.update(os.fsencode(os.readlink(str(path))))
-        elif path.is_file():
-            with path.open("rb") as file:
-                for block in iter(lambda: file.read(1 << 20), b""):
-                    digest.update(block)
-    except OSError:
-        return b"unreadable"
-    return digest.digest()
 
 
 def _add(digest, data):
