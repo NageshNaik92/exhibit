@@ -5,6 +5,11 @@ import datetime
 import sys
 from pathlib import Path
 
+if __name__ == "__main__" and sys.argv[1:] == ["ledger"]:
+    # A hook runs this after every tool call, so don't spend time loading the rest.
+    from exhibit_core import ledger
+    sys.exit(ledger.main())
+
 from exhibit_core import __version__, browser, projectdocs, rounds, testdocs
 from exhibit_core.evidence import validate_task
 from exhibit_core.fingerprint import MIN_LENGTH, UNAVAILABLE, fingerprint_details

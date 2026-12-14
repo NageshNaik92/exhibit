@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.1.4]
+
+### Added
+- Ledger: in Claude Code, a hook records every command the agent runs and every file it edits, in `.evidence/.ledger/`. The agent doesn't write it, so it can be compared with what the agent says. Nothing is blocked yet (F04).
+- The ledger stays on your computer and out of Git. Command output is stored only as a hash.
+
 
 ## [0.1.3]
 

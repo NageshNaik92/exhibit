@@ -10,3 +10,4 @@ REQ-008,Two people can update the test documents on different branches,F11,Activ
 REQ-009,Screens are proved with screenshots that were opened and described,F07,Active,Nagesh Naik,2026-12-14
 REQ-010,Architecture and deployment documents in Word stay up to date with the code and show real screens or real command output,F12,Active,Nagesh Naik,2026-12-14
 REQ-011,"The Word documents can be read and updated with or without Word, on Windows, macOS and Linux",User request,Active,Nagesh Naik,2026-12-14
+REQ-012,"What the agent ran and changed is recorded independently of the agent, without getting in the user's way",F04,Active,Nagesh Naik,2026-12-14

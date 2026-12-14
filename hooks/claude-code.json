@@ -1,0 +1,21 @@
+{
+  "description": "Exhibit records what the agent runs and changes, in .evidence/.ledger/",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": ". \"${CLAUDE_PLUGIN_ROOT}/hooks/ledger$true\"", "async": true, "timeout": 30 }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": ". \"${CLAUDE_PLUGIN_ROOT}/hooks/ledger$true\"", "async": true, "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}

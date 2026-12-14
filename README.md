@@ -4,7 +4,7 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-**Status: work in progress.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, and keep the project's test, architecture and deployment documents up to date. Nothing enforces any of this yet: the hooks that block an unproven "done" are still to come.
+**Status: work in progress.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, and keep the project's test, architecture and deployment documents up to date. In Claude Code, a hook also records what the agent really ran and changed. Nothing enforces any of this yet: the hook that blocks an unproven "done" is still to come.
 
 ## Install
 
@@ -72,6 +72,8 @@ They're built from text files so that Git can merge everyone's changes. This rep
 **To run everything again,** ask your agent to "run an Exhibit test round".
 
 The agent's working notes and raw logs go in `.evidence/`. They stay on your computer unless you delete the marked lines in `.evidence/.gitignore`.
+
+**In Claude Code, Exhibit also keeps a ledger:** one line for each command the agent runs and each file it edits, in `.evidence/.ledger/`. It's written by a hook, not by the agent. It keeps the text of each command, so it stays on your computer and out of Git. Output is stored only as a hash. You can delete the folder at any time.
 
 ## Development
 

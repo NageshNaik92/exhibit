@@ -1,0 +1,22 @@
+{
+  "session_id": "abc123",
+  "transcript_path": "/home/priya/.claude/projects/shop/abc123.jsonl",
+  "cwd": "/work/shop",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "python server.py",
+    "run_in_background": true
+  },
+  "tool_use_id": "toolu_01ABC",
+  "tool_response": {
+    "stdout": "",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false,
+    "backgroundTaskId": "b1"
+  },
+  "duration_ms": 9
+}

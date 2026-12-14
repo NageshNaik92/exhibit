@@ -1,0 +1,10 @@
+# Runs `exhibit.py ledger` with the first Python that works. Loaded by sh on
+# macOS and Linux, and by Git Bash on Windows.
+#
+# Windows without Git Bash uses PowerShell, where $true is the word "True", so
+# the same command in claude-code.json loads ledgerTrue.cmd instead.
+for python in python3 python py; do
+  # On Windows, python3 and python can be placeholders that only open the Microsoft Store.
+  "$python" "$CLAUDE_PLUGIN_ROOT/scripts/exhibit.py" ledger && exit 0
+done
+exit 0
