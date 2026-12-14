@@ -2,10 +2,10 @@
 
 <!-- Built by Exhibit. Edit the .csv files or Test-Cases.xlsx instead. -->
 
-- **Requirements:** 8 active, 7 fully passing
-- **Test cases:** 35 active: 33 passing, 0 failing, 2 not run
-- **Test rounds:** 1 recorded
-- **Latest round:** 2026-12-14 14:09, by Nagesh Naik, version e2b7c6a-dirty: 33 passed, 0 failed, 2 not run
+- **Requirements:** 11 active, 8 fully passing
+- **Test cases:** 47 active: 43 passing, 0 failing, 4 not run
+- **Test rounds:** 2 recorded
+- **Latest round:** 2026-12-14 19:29, by Nagesh Naik, version 4a907e0-dirty: 42 passed, 0 failed, 5 not run
 
 ## Requirements
 
@@ -19,6 +19,9 @@
 | REQ-006 | One workbook holds the requirements, test cases and test rounds, and stays up to date with the code | TC-024, TC-025, TC-026, TC-027, TC-028, TC-036 | PASS |
 | REQ-007 | People can read and update the test documents with or without Excel, on Windows, macOS and Linux | TC-026, TC-029, TC-030, TC-032, TC-033, TC-034 | PARTLY TESTED |
 | REQ-008 | Two people can update the test documents on different branches | TC-031 | PASS |
+| REQ-009 | Screens are proved with screenshots that were opened and described | TC-037, TC-038, TC-039, TC-040 | PARTLY TESTED |
+| REQ-010 | Architecture and deployment documents in Word stay up to date with the code and show real screens or real command output | TC-041, TC-042, TC-043, TC-044, TC-045, TC-046 | PASS |
+| REQ-011 | The Word documents can be read and updated with or without Word, on Windows, macOS and Linux | TC-047, TC-048 | PARTLY TESTED |
 
 ## Test cases
 
@@ -60,49 +63,74 @@
 | TC-034 | REQ-007 | Numbers opens the workbook, and results entered there are read back | Manual | Same steps as the Excel test, using Numbers on a Mac. Export to Excel to save. | The result appears in the round's .json file, or Exhibit explains why it can't be read | NOT RUN |
 | TC-035 | REQ-005 | Committing the same files doesn't change the fingerprint | Automated | `python -m unittest -v tests.test_fingerprint.GitFingerprintTest.test_committing_does_not_change_it` | exit code 0 | PASS |
 | TC-036 | REQ-002, REQ-006 | The workbook guide's example rows and commands are valid | Automated | `python -m unittest -v tests.test_skill_files.WorkbookGuideTest` | exit code 0 | PASS |
+| TC-037 | REQ-009 | exhibit.py shot takes a desktop, phone or whole-page picture, and can click and wait first | Automated | `python -m unittest -v tests.test_browser` | exit code 0 | PASS |
+| TC-038 | REQ-009 | With no browser, shot says so and saves nothing | Automated | `python -m unittest -v tests.test_browser.NoBrowserTest` | exit code 0 | PASS |
+| TC-039 | REQ-009 | The UI guide covers when and how to take screenshots, and the skill links to it | Automated | `python -m unittest -v tests.test_ui_refs.GuideTest` | exit code 0 | PASS |
+| TC-040 | REQ-009 | shot.mjs takes a screenshot with Playwright | Manual | CI runs this in the playwright job. To run it yourself, install playwright-core in a folder, set EXHIBIT_PLAYWRIGHT to that folder, and run: python -m unittest -v tests.test_ui_refs | No failures, and test_takes_a_screenshot_with_playwright is not skipped | NOT RUN |
+| TC-041 | REQ-010 | Headings, lists, tables, code, pictures and links become a valid Word file | Automated | `python -m unittest -v tests.test_docx.DocxTest` | exit code 0 | PASS |
+| TC-042 | REQ-010 | Simple Mermaid flowcharts are drawn without overlaps, and others are refused | Automated | `python -m unittest -v tests.test_docx.DiagramTest` | exit code 0 | PASS |
+| TC-043 | REQ-010 | The same text builds the same Word file, and a file changed by hand is not overwritten | Automated | `python -m unittest -v tests.test_projectdocs.BuildTest` | exit code 0 | PASS |
+| TC-044 | REQ-010 | Captured commands show their real output, and edited output is reported | Automated | `python -m unittest -v tests.test_projectdocs.CaptureTest` | exit code 0 | PASS |
+| TC-045 | REQ-010 | Missing sections, broken links and missing pictures are reported with their line | Automated | `python -m unittest -v tests.test_projectdocs.CheckTest` | exit code 0 | PASS |
+| TC-046 | REQ-010 | docs init, build and check cover all three documents and leave the fingerprint alone | Automated | `python -m unittest -v tests.test_projectdocs.SetupTest` | exit code 0 | PASS |
+| TC-047 | REQ-011 | Word opens both documents without a repair | Manual | Open docs/architecture/Architecture.docx and docs/deployment/Deployment.docx in Word. | No repair message. Headings, diagrams, pictures and links look right | PASS |
+| TC-048 | REQ-011 | LibreOffice opens both Word documents | Manual | CI runs this in the libreoffice job. To run it yourself: python -m unittest -v tests.test_libreoffice | No failures and nothing skipped | NOT RUN |
 
 ## Test rounds
 
 | Round | Who | Version tested | Scope | Passed | Failed | Not run | Outcome |
 |---|---|---|---|---|---|---|---|
+| 20261214-1929-nagesh-naik | Nagesh Naik | 4a907e0-dirty | Full | 42 | 0 | 5 | INCOMPLETE |
 | 20261214-1409-nagesh-naik | Nagesh Naik | e2b7c6a-dirty | Full | 33 | 0 | 2 | INCOMPLETE |
 
 ## Results of the latest round
 
 | Test case | What it checks | Result | Actual result | Tester | Notes |
 |---|---|---|---|---|---|
-| TC-001 | All unit tests pass | PASS | exit code 0 · Ran 137 tests in 56.230s · OK (skipped=2) | Nagesh Naik |  |
+| TC-001 | All unit tests pass | PASS | exit code 0 · Ran 181 tests in 76.687s · OK (skipped=5) | Nagesh Naik |  |
 | TC-002 | The plugin passes strict validation | PASS | exit code 0 · The directory also runs a safety scan and a policy review that this command does not. · ✔ Validation passed | Nagesh Naik |  |
 | TC-003 | SKILL.md is 200 lines or fewer | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
-| TC-004 | A tagged criterion still matches the spec's pattern | PASS | exit code 0 · Ran 4 tests in 0.004s · OK | Nagesh Naik |  |
-| TC-005 | Examples list UNVERIFIED rows as #number plus a description | PASS | exit code 0 · Ran 1 test in 0.004s · OK | Nagesh Naik |  |
-| TC-006 | No skill file uses the old "Check by hand" label | PASS | exit code 0 · Ran 1 test in 0.005s · OK | Nagesh Naik |  |
-| TC-007 | CRITERIA.md and EVIDENCE.md templates have a By: line | PASS | exit code 0 · Ran 1 test in 0.002s · OK | Nagesh Naik |  |
-| TC-008 | Name sources are in the same order in the skill and the format guide | PASS | exit code 0 · Ran 1 test in 0.002s · OK | Nagesh Naik |  |
-| TC-009 | Only three source labels are allowed | PASS | exit code 0 · Ran 1 test in 0.002s · OK | Nagesh Naik |  |
+| TC-004 | A tagged criterion still matches the spec's pattern | PASS | exit code 0 · Ran 4 tests in 0.003s · OK | Nagesh Naik |  |
+| TC-005 | Examples list UNVERIFIED rows as #number plus a description | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
+| TC-006 | No skill file uses the old "Check by hand" label | PASS | exit code 0 · Ran 1 test in 0.002s · OK | Nagesh Naik |  |
+| TC-007 | CRITERIA.md and EVIDENCE.md templates have a By: line | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
+| TC-008 | Name sources are in the same order in the skill and the format guide | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
+| TC-009 | Only three source labels are allowed | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
 | TC-010 | Example folder names match the spec's pattern | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
-| TC-011 | By default Git offers none of the private working notes | PASS | exit code 0 · Ran 1 test in 0.224s · OK | Nagesh Naik |  |
-| TC-012 | Deleting the marked lines shares the task folders, but never the raw logs | PASS | exit code 0 · Ran 1 test in 0.195s · OK | Nagesh Naik |  |
-| TC-014 | The fingerprint ignores .evidence/ and docs/testing/ | PASS | exit code 0 · Ran 3 tests in 3.872s · OK | Nagesh Naik |  |
-| TC-015 | The fingerprint changes with any tracked, staged, deleted, binary or untracked change | PASS | exit code 0 · Ran 13 tests in 16.661s · OK | Nagesh Naik |  |
-| TC-016 | The fingerprint works outside Git, and is UNAVAILABLE if Git fails | PASS | exit code 0 · Ran 5 tests in 0.533s · OK | Nagesh Naik |  |
-| TC-017 | Criteria are parsed with their [keep] flags and Changed: lines | PASS | exit code 0 · Ran 2 tests in 0.018s · OK | Nagesh Naik |  |
-| TC-018 | validate reports exactly the known problems in every fixture | PASS | exit code 0 · Ran 4 tests in 0.131s · OK | Nagesh Naik |  |
-| TC-019 | The skill's worked examples agree with their verdicts | PASS | exit code 0 · Ran 1 test in 0.024s · OK | Nagesh Naik |  |
-| TC-020 | Task folders are listed newest first | PASS | exit code 0 · Ran 7 tests in 0.565s · OK | Nagesh Naik |  |
-| TC-021 | The report shows the fingerprint status, and the PR report has a summary, table and proof files | PASS | exit code 0 · Ran 7 tests in 7.610s · OK | Nagesh Naik |  |
-| TC-022 | The fingerprint, report and validate commands behave as specified | PASS | exit code 0 · Ran 5 tests in 7.535s · OK | Nagesh Naik |  |
+| TC-011 | By default Git offers none of the private working notes | PASS | exit code 0 · Ran 1 test in 0.130s · OK | Nagesh Naik |  |
+| TC-012 | Deleting the marked lines shares the task folders, but never the raw logs | PASS | exit code 0 · Ran 1 test in 0.135s · OK | Nagesh Naik |  |
+| TC-014 | The fingerprint ignores .evidence/ and docs/testing/ | PASS | exit code 0 · Ran 3 tests in 2.361s · OK | Nagesh Naik |  |
+| TC-015 | The fingerprint changes with any tracked, staged, deleted, binary or untracked change | PASS | exit code 0 · Ran 13 tests in 13.016s · OK | Nagesh Naik |  |
+| TC-016 | The fingerprint works outside Git, and is UNAVAILABLE if Git fails | PASS | exit code 0 · Ran 5 tests in 0.325s · OK | Nagesh Naik |  |
+| TC-017 | Criteria are parsed with their [keep] flags and Changed: lines | PASS | exit code 0 · Ran 2 tests in 0.011s · OK | Nagesh Naik |  |
+| TC-018 | validate reports exactly the known problems in every fixture | PASS | exit code 0 · Ran 4 tests in 0.073s · OK | Nagesh Naik |  |
+| TC-019 | The skill's worked examples agree with their verdicts | PASS | exit code 0 · Ran 1 test in 0.014s · OK | Nagesh Naik |  |
+| TC-020 | Task folders are listed newest first | PASS | exit code 0 · Ran 7 tests in 0.369s · OK | Nagesh Naik |  |
+| TC-021 | The report shows the fingerprint status, and the PR report has a summary, table and proof files | PASS | exit code 0 · Ran 7 tests in 5.968s · OK | Nagesh Naik |  |
+| TC-022 | The fingerprint, report and validate commands behave as specified | PASS | exit code 0 · Ran 5 tests in 7.750s · OK | Nagesh Naik |  |
 | TC-023 | scripts/ imports only the standard library | PASS | exit code 0 · scripts/ uses only the standard library. | Nagesh Naik |  |
-| TC-024 | Setting up docs/testing/ twice changes nothing | PASS | exit code 0 · Ran 3 tests in 1.659s · OK | Nagesh Naik |  |
-| TC-025 | The same text files always build the same workbook, and an up-to-date one isn't rewritten | PASS | exit code 0 · Ran 5 tests in 0.617s · OK | Nagesh Naik |  |
-| TC-026 | Changes made in the workbook are read back, and conflicting changes stop the build | PASS | exit code 0 · Ran 11 tests in 1.469s · OK | Nagesh Naik |  |
-| TC-027 | docs check reports broken links, repeated IDs, missing tests and an out-of-date workbook | PASS | exit code 0 · Ran 5 tests in 0.725s · OK | Nagesh Naik |  |
-| TC-028 | A round records real results; missing tools and manual cases are NOT RUN | PASS | exit code 0 · Ran 13 tests in 21.178s · OK | Nagesh Naik |  |
-| TC-029 | Workbooks saved by other apps can be read | PASS | exit code 0 · Ran 10 tests in 0.021s · OK | Nagesh Naik |  |
-| TC-030 | Manual results can be recorded, and everything read, without a spreadsheet app | PASS | exit code 0 · Ran 4 tests in 1.179s · OK | Nagesh Naik |  |
-| TC-031 | Branches that each add a test case and a round merge without conflicts | PASS | exit code 0 · Ran 1 test in 2.510s · OK | Nagesh Naik |  |
-| TC-032 | Excel opens the workbook, and results entered there are read back | PASS | Excel 16 on Windows 11, driven by a script on a copy: opened normally, and a typed result reached the round file | Claude for Nagesh Naik |  |
+| TC-024 | Setting up docs/testing/ twice changes nothing | PASS | exit code 0 · Ran 3 tests in 1.101s · OK | Nagesh Naik |  |
+| TC-025 | The same text files always build the same workbook, and an up-to-date one isn't rewritten | PASS | exit code 0 · Ran 5 tests in 0.585s · OK | Nagesh Naik |  |
+| TC-026 | Changes made in the workbook are read back, and conflicting changes stop the build | PASS | exit code 0 · Ran 11 tests in 1.227s · OK | Nagesh Naik |  |
+| TC-027 | docs check reports broken links, repeated IDs, missing tests and an out-of-date workbook | PASS | exit code 0 · Ran 5 tests in 0.557s · OK | Nagesh Naik |  |
+| TC-028 | A round records real results; missing tools and manual cases are NOT RUN | PASS | exit code 0 · Ran 13 tests in 18.072s · OK | Nagesh Naik |  |
+| TC-029 | Workbooks saved by other apps can be read | PASS | exit code 0 · Ran 10 tests in 0.016s · OK | Nagesh Naik |  |
+| TC-030 | Manual results can be recorded, and everything read, without a spreadsheet app | PASS | exit code 0 · Ran 4 tests in 0.953s · OK | Nagesh Naik |  |
+| TC-031 | Branches that each add a test case and a round merge without conflicts | PASS | exit code 0 · Ran 1 test in 2.172s · OK | Nagesh Naik |  |
+| TC-032 | Excel opens the workbook, and results entered there are read back | NOT RUN |  |  |  |
 | TC-033 | LibreOffice opens the workbook, and results entered there are read back | NOT RUN |  |  |  |
 | TC-034 | Numbers opens the workbook, and results entered there are read back | NOT RUN |  |  |  |
-| TC-035 | Committing the same files doesn't change the fingerprint | PASS | exit code 0 · Ran 1 test in 2.338s · OK | Nagesh Naik |  |
+| TC-035 | Committing the same files doesn't change the fingerprint | PASS | exit code 0 · Ran 1 test in 2.009s · OK | Nagesh Naik |  |
 | TC-036 | The workbook guide's example rows and commands are valid | PASS | exit code 0 · Ran 3 tests in 0.009s · OK | Nagesh Naik |  |
+| TC-037 | exhibit.py shot takes a desktop, phone or whole-page picture, and can click and wait first | PASS | exit code 0 · Ran 6 tests in 27.942s · OK | Nagesh Naik |  |
+| TC-038 | With no browser, shot says so and saves nothing | PASS | exit code 0 · Ran 1 test in 0.214s · OK | Nagesh Naik |  |
+| TC-039 | The UI guide covers when and how to take screenshots, and the skill links to it | PASS | exit code 0 · Ran 4 tests in 0.005s · OK | Nagesh Naik |  |
+| TC-040 | shot.mjs takes a screenshot with Playwright | NOT RUN |  |  |  |
+| TC-041 | Headings, lists, tables, code, pictures and links become a valid Word file | PASS | exit code 0 · Ran 6 tests in 0.256s · OK | Nagesh Naik |  |
+| TC-042 | Simple Mermaid flowcharts are drawn without overlaps, and others are refused | PASS | exit code 0 · Ran 4 tests in 0.005s · OK | Nagesh Naik |  |
+| TC-043 | The same text builds the same Word file, and a file changed by hand is not overwritten | PASS | exit code 0 · Ran 4 tests in 0.275s · OK | Nagesh Naik |  |
+| TC-044 | Captured commands show their real output, and edited output is reported | PASS | exit code 0 · Ran 4 tests in 0.579s · OK | Nagesh Naik |  |
+| TC-045 | Missing sections, broken links and missing pictures are reported with their line | PASS | exit code 0 · Ran 3 tests in 0.083s · OK | Nagesh Naik |  |
+| TC-046 | docs init, build and check cover all three documents and leave the fingerprint alone | PASS | exit code 0 · Ran 3 tests in 3.778s · OK | Nagesh Naik |  |
+| TC-047 | Word opens both documents without a repair | PASS | Word 16 opened both without a repair; contents, tables, diagrams and lists look right | Nagesh Naik |  |
+| TC-048 | LibreOffice opens both Word documents | NOT RUN |  |  |  |

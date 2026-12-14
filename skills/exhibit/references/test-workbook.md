@@ -43,7 +43,7 @@ TC-002,REQ-001,Orders page,The total shows on a phone,Manual,1. Open /orders on 
 
 | Command | What it does |
 |---|---|
-| `exhibit.py docs init` | Creates the files. Safe to repeat |
+| `exhibit.py docs init` | Creates whatever is missing, including the [architecture and deployment documents](project-documents.md). Safe to repeat |
 | `exhibit.py docs build` | Reads changes people made in the workbook, then rebuilds it |
 | `exhibit.py docs round` | Runs the automated test cases and records a round. Options: `--only TC-001 TC-002`, `--app-version 1.4.0`, `--note "before release"`, `--by "Priya Shah"` |
 | `exhibit.py docs result TC-002 pass --actual "Total visible on an iPhone 15"` | Records a manual result |

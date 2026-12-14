@@ -7,3 +7,6 @@ REQ-005,Evidence can be checked against the rules and against the current code,F
 REQ-006,"One workbook holds the requirements, test cases and test rounds, and stays up to date with the code",F11,Active,Nagesh Naik,2026-12-14
 REQ-007,"People can read and update the test documents with or without Excel, on Windows, macOS and Linux",User request,Active,Nagesh Naik,2026-12-14
 REQ-008,Two people can update the test documents on different branches,F11,Active,Nagesh Naik,2026-12-14
+REQ-009,Screens are proved with screenshots that were opened and described,F07,Active,Nagesh Naik,2026-12-14
+REQ-010,Architecture and deployment documents in Word stay up to date with the code and show real screens or real command output,F12,Active,Nagesh Naik,2026-12-14
+REQ-011,"The Word documents can be read and updated with or without Word, on Windows, macOS and Linux",User request,Active,Nagesh Naik,2026-12-14

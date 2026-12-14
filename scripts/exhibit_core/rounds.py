@@ -1,21 +1,18 @@
 """Run the test cases and record a test round."""
 import datetime
 import getpass
-import os
 import re
 import shutil
-import signal
 import subprocess
-import sys
 import unicodedata
 from pathlib import Path
 
 from .fingerprint import fingerprint
 from .paths import evidence_dir
+from .shell import execute, is_missing, tidy
 from .testdocs import COLUMNS, COMMAND, PERSON, RESULTS, DocsError, build, load, problems, save_round
 
 TIMEOUT = 900
-SHELL_WORDS = {"cd", "echo", "set", "test", "[", "export", "if", "for", "call", "source", ".", "exit", "type"}
 TEMPLATES = Path(__file__).resolve().parents[2] / "skills" / "exhibit" / "templates"
 
 
@@ -67,55 +64,14 @@ def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, pr
 
 
 def run_command(root, command, log, timeout=TIMEOUT):
-    """Run one command from the repo root. Return (result, short description)."""
-    # "python" may be missing, or only a placeholder on Windows, so use this Python.
-    actual = re.sub(r"^python3?(?=\s)", lambda _: '"%s"' % sys.executable, command)
-    with log.open("wb") as file:
-        process = subprocess.Popen(
-            actual, shell=True, cwd=str(root), start_new_session=os.name != "nt",
-            stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT,
-        )
-        try:
-            code = process.wait(timeout)
-            outcome = "exit code %d" % code
-        except BaseException as error:
-            _stop(process)
-            if not isinstance(error, subprocess.TimeoutExpired):
-                raise
-            code, outcome = None, "stopped after %d seconds" % timeout
-    output = log.read_bytes().decode("utf-8", "replace").replace("\r\n", "\n")
+    """Run one test command and save its output. Return (result, short description)."""
+    output, code = execute(root, command, timeout)
+    outcome = "stopped after %d seconds" % timeout if code is None else "exit code %d" % code
     log.write_bytes(("$ %s\n%s\n%s\n" % (command, output, outcome)).encode("utf-8"))
-    if code in (1, 127, 9009) and _is_missing(root, actual):
+    if is_missing(root, command, code):
         return "NOT RUN", "%s isn't installed on this computer" % command.split()[0]
-    lines = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", output).splitlines()
-    lines = [line.strip() for line in lines if line.strip(" -=*_\t")]
-    text = " · ".join([outcome] + lines[-2:])
-    for path, short in ((str(root), "."), (str(Path.home()), "~")):  # this text is shared through Git
-        text = text.replace(path, short).replace(path.replace("\\", "/"), short)
-    return ("PASS" if code == 0 else "FAIL"), text[:300]
-
-
-def _stop(process):
-    """Stop the command and everything it started."""
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-    process.wait()
-
-
-def _is_missing(root, command):
-    match = re.match(r'"([^"]+)"|(\S+)', command)
-    program = match.group(1) or match.group(2)
-    if program in SHELL_WORDS:
-        return False
-    if "/" in program or "\\" in program:
-        return not (Path(root) / program).exists()
-    return shutil.which(program) is None
+    lines = [line.strip() for line in tidy(root, output).splitlines() if line.strip(" -=*_\t")]
+    return ("PASS" if code == 0 else "FAIL"), " · ".join([outcome] + lines[-2:])[:300]
 
 
 def user_name(root):

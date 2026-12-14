@@ -10,7 +10,8 @@ from pathlib import Path
 
 UNAVAILABLE = "UNAVAILABLE"
 # Exhibit writes its own records here, so they don't count as changes.
-IGNORED = (".evidence/", "docs/testing/")
+IGNORED = (".evidence/", "docs/testing/", "docs/architecture/Architecture.", "docs/architecture/images/",
+           "docs/deployment/Deployment.", "docs/deployment/images/")
 SKIP_DIRS = {".git", "node_modules", "target", ".venv"}
 MAX_FILES = 20000
 GIT_TIMEOUT = 10
@@ -147,6 +148,8 @@ def _plain_fingerprint(root):
             if len(entries) >= MAX_FILES:
                 partial = True
                 break
+            if (prefix + name).startswith(IGNORED):
+                continue
             path = Path(folder) / name
             try:
                 info = path.lstat()

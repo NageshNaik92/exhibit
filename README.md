@@ -4,7 +4,7 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-**Status: work in progress.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, and keep the project's test workbook up to date. Architecture and deployment documents are next. Nothing enforces any of this yet: the hooks that block an unproven "done" are still to come.
+**Status: work in progress.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, and keep the project's test, architecture and deployment documents up to date. Nothing enforces any of this yet: the hooks that block an unproven "done" are still to come.
 
 ## Install
 
@@ -51,17 +51,21 @@ To get updates automatically in Claude Code, open `/plugin`, go to **Marketplace
 
 ## What you get
 
-As your agent works, Exhibit builds up the project's test documents in `docs/testing/`:
+As your agent works, Exhibit builds up the project's documents in `docs/`:
 
-| File | What it's for |
-|---|---|
-| `Test-Cases.xlsx` | Requirements, the test cases that prove them, every test round and a coverage summary |
-| `Test-Report.md` | The same information, readable anywhere, including on GitHub |
-| `requirements.csv`, `test-cases.csv`, `rounds/` | The text files that both are built from, so that Git can merge everyone's changes |
+| Document | What's in it | Built from |
+|---|---|---|
+| `testing/Test-Cases.xlsx` | Requirements, the test cases that prove them, every test round and a coverage summary | `requirements.csv`, `test-cases.csv`, `rounds/` |
+| `architecture/Architecture.docx` | How the project fits together, with diagrams, and screenshots of the real app or real command output | `Architecture.md`, `images/` |
+| `deployment/Deployment.docx` | How to set it up, configure it, release it, check it and roll it back | `Deployment.md`, `images/` |
 
-This repo has its own: see [the test report](docs/testing/Test-Report.md).
+They're built from text files so that Git can merge everyone's changes. This repo has its own: see the [test report](docs/testing/Test-Report.md), [architecture](docs/architecture/Architecture.md) and [deployment](docs/deployment/Deployment.md).
 
-**You don't need Excel.** Exhibit writes the workbook itself on Windows, macOS and Linux. Open it in any spreadsheet app that can save `.xlsx`, or read the Markdown report instead.
+**You don't need Excel or Word.** Exhibit writes the files itself on Windows, macOS and Linux. Open them in any app that supports `.xlsx` and `.docx`, or read the same information as Markdown.
+
+**Screenshots** use the Chrome, Edge or Chromium already on your computer, in an empty temporary profile that can't see your tabs or sign-ins.
+
+**To change a Word document,** ask your agent, or edit the `.md` file. Exhibit can't read changes back from Word, but it won't overwrite them without being told to.
 
 **To record a manual test,** fill in the yellow cells on the **Round results** sheet, save, and ask your agent to rebuild the workbook. Without a spreadsheet app, just tell your agent what happened.
 

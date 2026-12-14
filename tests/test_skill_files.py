@@ -63,7 +63,8 @@ class SkillTest(unittest.TestCase):
 
     def test_links_resolve(self):
         for path in SKILL_DIR.rglob("*.md"):
-            for target in re.findall(r"\]\(([^)#]+)\)", path.read_text(encoding="utf-8")):
+            text = re.sub(r"(?ms)^ *```.*?^ *```$", "", path.read_text(encoding="utf-8"))  # examples aren't links
+            for target in re.findall(r"\]\(([^)#]+)\)", text):
                 if "://" not in target:
                     self.assertTrue((path.parent / target).is_file(), "%s -> %s" % (path, target))
 
