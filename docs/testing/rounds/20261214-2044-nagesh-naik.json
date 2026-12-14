@@ -1,0 +1,497 @@
+{
+  "round": "20261214-2044-nagesh-naik",
+  "date": "2026-12-14 20:44",
+  "by": "Nagesh Naik",
+  "version": "d533e66-dirty",
+  "fingerprint": "bb39637dfe8399149ce7ead31013e8a016eafdcdaf200b397399294ca5862f1a",
+  "scope": "Full",
+  "note": "",
+  "results": [
+    {
+      "Test case": "TC-001",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 212 tests in 101.122s · OK (skipped=5)",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-002",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · The directory also runs a safety scan and a policy review that this command does not. · ✔ Validation passed",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-003",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.001s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-004",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 4 tests in 0.004s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-005",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.002s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-006",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.006s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-007",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.001s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-008",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.001s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-009",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.002s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-010",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.001s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-011",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.147s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-012",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.177s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-014",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 3 tests in 3.015s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-015",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 13 tests in 14.853s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-016",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 5 tests in 0.386s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-017",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 2 tests in 0.010s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-018",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 4 tests in 0.086s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-019",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.020s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-020",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 7 tests in 0.430s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-021",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 7 tests in 6.348s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-022",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 5 tests in 6.893s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-023",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · scripts/ uses only the standard library.",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-024",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 3 tests in 1.077s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-025",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 5 tests in 0.424s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-026",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 11 tests in 1.199s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-027",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 5 tests in 0.503s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-028",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 13 tests in 18.861s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-029",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 10 tests in 0.012s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-030",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 4 tests in 0.897s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-031",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 2.069s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-032",
+      "Recorded by": "Person",
+      "Result": "NOT RUN",
+      "Actual result": "",
+      "Tester": "",
+      "Tested on": "",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-033",
+      "Recorded by": "Person",
+      "Result": "NOT RUN",
+      "Actual result": "",
+      "Tester": "",
+      "Tested on": "",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-034",
+      "Recorded by": "Person",
+      "Result": "NOT RUN",
+      "Actual result": "",
+      "Tester": "",
+      "Tested on": "",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-035",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 1.777s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-036",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 3 tests in 0.007s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-037",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 6 tests in 27.963s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-038",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 1 test in 0.300s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-039",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 4 tests in 0.006s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-040",
+      "Recorded by": "Person",
+      "Result": "NOT RUN",
+      "Actual result": "",
+      "Tester": "",
+      "Tested on": "",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-041",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 6 tests in 0.315s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-042",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 4 tests in 0.004s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-043",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 4 tests in 0.326s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-044",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 4 tests in 0.553s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-045",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 3 tests in 0.081s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-046",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 3 tests in 3.839s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-047",
+      "Recorded by": "Person",
+      "Result": "NOT RUN",
+      "Actual result": "",
+      "Tester": "",
+      "Tested on": "",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-048",
+      "Recorded by": "Person",
+      "Result": "NOT RUN",
+      "Actual result": "",
+      "Tester": "",
+      "Tested on": "",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-049",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 8 tests in 2.571s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-050",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 3 tests in 0.009s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-051",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 5 tests in 6.845s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-052",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 6 tests in 14.360s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-053",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 3 tests in 0.003s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-054",
+      "Recorded by": "Command",
+      "Result": "PASS",
+      "Actual result": "exit code 0 · Ran 6 tests in 0.598s · OK",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    },
+    {
+      "Test case": "TC-055",
+      "Recorded by": "Person",
+      "Result": "PASS",
+      "Actual result": "9 lines as expected in Claude Code 2.1.346 on Windows 11, including exit code 2 for a failing ls; no hook errors",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-14",
+      "Notes": ""
+    }
+  ]
+}

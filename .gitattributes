@@ -1,0 +1,3 @@
+# sh cannot read Windows line endings, so never convert this file.
+hooks/ledger text eol=lf
+*.cmd text eol=crlf

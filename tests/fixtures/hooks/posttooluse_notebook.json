@@ -1,0 +1,16 @@
+{
+  "session_id": "abc123",
+  "transcript_path": "/home/priya/.claude/projects/shop/abc123.jsonl",
+  "cwd": "/work/shop",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "NotebookEdit",
+  "tool_input": {
+    "notebook_path": "n.ipynb",
+    "cell_id": "a1",
+    "new_source": "x=2"
+  },
+  "tool_use_id": "toolu_01ABC",
+  "tool_response": {},
+  "duration_ms": 12
+}

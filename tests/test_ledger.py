@@ -1,0 +1,244 @@
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import unittest
+from unittest import mock
+
+from tests.helpers import CLI, ROOT, temp_dir, temp_repo, write
+
+from exhibit_core import ledger
+
+FIXTURES = ROOT / "tests" / "fixtures" / "hooks"
+HOOKS = ROOT / "hooks" / "claude-code.json"
+
+
+def sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def fixture(name, **changes):
+    event = json.loads((FIXTURES / (name + ".json")).read_text(encoding="utf-8"))
+    return dict(event, **changes)
+
+
+class LineTest(unittest.TestCase):
+    def setUp(self):
+        self.root = temp_repo(self)
+
+    def line(self, name, **changes):
+        return ledger.describe(fixture(name, **changes), self.root)
+
+    def test_command(self):
+        line = self.line("posttooluse_bash")
+        self.assertRegex(line.pop("ts"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d\d:\d\d$")
+        self.assertEqual(line, {
+            "v": 1, "session": "abc123", "tool": "Bash", "command": "dbt build --select fct_orders+", "exit_code": 0,
+            "stdout_sha256": sha("Done. PASS=4"), "stderr_sha256": sha("warn"), "output_bytes": 16, "changes_files": True})
+
+    def test_failed_command_keeps_its_exit_code(self):
+        line = self.line("posttoolusefailure_bash")
+        self.assertEqual((line["command"], line["exit_code"], line["changes_files"]), ("npm test", 3, False))
+        self.assertIsNone(self.line("posttoolusefailure_bash", error="Command timed out")["exit_code"])
+
+    def test_exit_code_is_left_out_when_it_is_not_known(self):
+        line = self.line("posttooluse_bash_background")
+        self.assertEqual((line["exit_code"], line["background"]), (None, True))
+        for extra in ({"interrupted": True}, {"returnCodeInterpretation": "No matches found"}):
+            self.assertIsNone(self.line("posttooluse_bash", tool_response=dict(stdout="", stderr="", **extra))["exit_code"])
+
+    def test_long_command_is_shortened(self):
+        self.assertEqual(len(self.line("posttooluse_bash", tool_input={"command": "x" * 5000})["command"]), 2000)
+
+    def test_files(self):
+        write(self.root / "models" / "orders.sql", "select 1\n")
+        for name, path, content in (
+            ("posttooluse_write", "models/orders.sql", sha("select 1\n")),
+            ("posttooluse_edit", "app.py", sha("print(1)\n")),
+            ("posttooluse_notebook", "n.ipynb", None),
+        ):
+            line = self.line(name)
+            self.assertEqual((line["file_path"], line["post_sha256"], line["changes_files"]), (path, content, True))
+        full = str(self.root / "models" / "orders.sql")
+        self.assertEqual(self.line("posttooluse_write", tool_input={"file_path": full})["file_path"], "models/orders.sql")
+
+    def test_file_outside_the_project_is_not_a_change_to_it(self):
+        path = write(temp_dir(self) / "notes.md", "x")
+        line = self.line("posttooluse_write", tool_input={"file_path": str(path)})
+        self.assertEqual((line["file_path"], line["changes_files"]), (path.as_posix(), False))
+
+    def test_nothing_to_record(self):
+        self.assertIsNone(self.line("posttooluse_write_evidence"))
+        self.assertIsNone(self.line("posttoolusefailure_edit"))
+        for event in ({}, {"tool_name": "Bash"}, {"tool_name": "Bash", "tool_input": {"command": 5}}, {"tool_name": "Read"},
+                      {"tool_name": "Edit", "tool_input": []}, {"tool_name": ["Bash"]}):
+            self.assertIsNone(ledger.describe(event, self.root), event)
+
+    def test_subagent_is_named(self):
+        self.assertEqual(self.line("posttooluse_bash", agent_id="def456")["agent"], "def456")
+
+
+class ChangesFilesTest(unittest.TestCase):
+    def test_changes(self):
+        for command in (
+            "dbt run", "cd x && dbt --quiet build", "git commit -m 'x'", "git -C repo merge a", "sed -i 's/a/b/' x", "rm -rf build",
+            "sudo rm x", "mv a b", "a; cp b c", "npm install", "npm run build", "pip install x", "python -m pip install x",
+            "py -3 -m pip install x", "echo hi > out.txt", "cat >> 'a b.txt' <<'E'\nx\nE", "if true; then rm x; fi",
+            "Set-Content a.txt hi", "Get-Date | Out-File x.txt",
+        ):
+            self.assertTrue(ledger.changes_files(command), command)
+
+    def test_reads(self):
+        for command in (
+            "dbt test", "dbt show --inline 'select 1'", "git status", "git log --oneline", "git diff", "git stash list", "sed -n 1,5p x",
+            "grep rm x", "docker run --rm img", "echo 'rm -rf x'", "ls 2>/dev/null", "pytest > /dev/null 2>&1", "npm test",
+            "python -c 'print(1 > 0)'", 'awk "$1 > 3" x', "python x.py > .evidence/a/logs/x.log", 'ls > "$T/x"',
+            "python - <<'E'\nrm = 1 > 0\nrm x\nE", "cat <<E | wc -l\na > b\nE", "grep -r 'a -> b' .", "",
+        ):
+            self.assertFalse(ledger.changes_files(command), command)
+
+    def test_output_outside_the_project_is_not_a_change(self):
+        root, other = temp_dir(self), temp_dir(self)
+        self.assertFalse(ledger.changes_files('ls > "%s/x"' % other.as_posix(), root))
+        self.assertTrue(ledger.changes_files('ls > "%s/x"' % root.as_posix(), root))
+
+
+class FileTest(unittest.TestCase):
+    def test_folder_stays_out_of_git(self):
+        root = temp_repo(self)
+        ledger.append(ledger.ledger_path(root, "s"), {"a": 1})
+        shown = subprocess.run(["git", "status", "--short"], cwd=str(root), stdout=subprocess.PIPE).stdout
+        self.assertEqual(shown, b"")
+
+    def test_session_cannot_leave_the_folder(self):
+        root = temp_dir(self)
+        for session in ("../../x", "a/b", "C:\\x", None, 5):
+            self.assertEqual(ledger.ledger_path(root, session).parent, root / ".evidence" / ".ledger")
+
+    def test_read_skips_damaged_lines(self):
+        path = write(temp_dir(self) / "a.jsonl", b'{"a": 1}\n{"a"\n\n\xff\n[1]\n{"a": 2}')
+        self.assertEqual(ledger.read(path), [{"a": 1}, {"a": 2}])
+        self.assertEqual(ledger.read(path.parent / "none"), [])
+
+    def test_writing_at_the_same_time_loses_nothing(self):
+        path = temp_dir(self) / ".ledger" / "s.jsonl"
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from exhibit_core import ledger\n"
+                "for i in range(100): ledger.append(Path(sys.argv[2]), {'who': sys.argv[3], 'i': i, 'text': 'é' * (i * 20)})")
+        running = [subprocess.Popen([sys.executable, "-c", code, str(ROOT / "scripts"), str(path), str(n)]) for n in range(5)]
+        self.assertEqual([p.wait(60) for p in running], [0] * 5)
+        lines = ledger.read(path)
+        self.assertEqual(len(path.read_bytes().splitlines()), 500)
+        self.assertEqual({(line["who"], line["i"]) for line in lines}, {(str(n), i) for n in range(5) for i in range(100)})
+
+    def test_is_fast(self):
+        root = temp_repo(self)
+        start = time.perf_counter()
+        for _ in range(200):
+            ledger.append(ledger.ledger_path(root, "s"), ledger.describe(fixture("posttooluse_bash"), root))
+        self.assertLess(time.perf_counter() - start, 5)
+
+
+class HookTest(unittest.TestCase):
+    """Run the hook the way Claude Code does."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.plugin = temp_dir(self) / "with space"
+        for name in ("scripts", "hooks", ".claude-plugin"):
+            shutil.copytree(str(ROOT / name), str(self.plugin / name), ignore=shutil.ignore_patterns("__pycache__"))
+        self.command = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
+
+    def run_hook(self, shell, data, path=None):
+        plugin = self.plugin.as_posix()
+        env = dict(os.environ, CLAUDE_PLUGIN_ROOT=plugin, CLAUDE_PROJECT_DIR=str(self.root))
+        if path is not None:
+            env["PATH"] = path
+        data = data if isinstance(data, bytes) else json.dumps(data).encode("utf-8")
+        return subprocess.run(shell + [self.command.replace("${CLAUDE_PLUGIN_ROOT}", plugin)], input=data, env=env,
+                              cwd=str(self.root), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+
+    def lines(self):
+        return ledger.read(ledger.ledger_path(self.root, "abc123"))
+
+    def shells(self):
+        found = []
+        if shutil.which("sh"):
+            found.append([shutil.which("sh"), "-c"])
+        for name in ("powershell", "pwsh"):
+            if os.name == "nt" and shutil.which(name):
+                found.append([shutil.which(name), "-NoProfile", "-NonInteractive", "-Command"])
+        return found
+
+    def test_records_from_every_shell(self):
+        shells = self.shells()
+        self.assertTrue(shells)
+        for count, shell in enumerate(shells, 1):
+            with self.subTest(shell=shell[0]):
+                done = self.run_hook(shell, fixture("posttooluse_bash", tool_input={"command": "echo é"}))
+                self.assertEqual((done.returncode, done.stdout), (0, b""), done.stderr)
+                self.assertEqual([line["command"] for line in self.lines()], ["echo é"] * count)
+
+    def test_bad_input_and_crashes_are_silent(self):
+        for shell in self.shells():
+            for data in (b"", b"not json", b'{"tool_name": "Bash"}'):
+                done = self.run_hook(shell, data)
+                self.assertEqual((done.returncode, done.stdout), (0, b""))
+        self.assertEqual(self.lines(), [])
+        write(self.root / ".evidence", "a file where the folder should be")
+        for shell in self.shells():
+            done = self.run_hook(shell, fixture("posttooluse_bash"))
+            self.assertEqual((done.returncode, done.stdout), (0, b""))
+            self.assertIn(b"exhibit: hook skipped", done.stderr)
+
+    def test_broken_plugin_is_silent(self):
+        write(self.plugin / "scripts" / "exhibit_core" / "ledger.py", "raise RuntimeError('broken')\n")
+        for shell in self.shells():
+            self.assertEqual(self.run_hook(shell, fixture("posttooluse_bash")).returncode, 0)
+
+    @unittest.skipUnless(shutil.which("sh"), "no sh")
+    def test_skips_a_python_that_is_only_a_placeholder(self):
+        tools = temp_dir(self)
+        write(tools / "python3", "#!/bin/sh\necho 'Python was not found' >&2\nexit 49\n").chmod(0o755)
+        write(tools / "python", '#!/bin/sh\nexec "%s" "$@"\n' % sys.executable.replace("\\", "/")).chmod(0o755)
+        done = self.run_hook([shutil.which("sh"), "-c"], fixture("posttooluse_bash"),
+                             str(tools) + os.pathsep + os.environ["PATH"])
+        self.assertEqual((done.returncode, done.stdout, len(self.lines())), (0, b"", 1), done.stderr)
+
+    def test_no_python_at_all_is_silent(self):
+        for shell in self.shells():
+            done = self.run_hook(shell, fixture("posttooluse_bash"), str(temp_dir(self)))
+            self.assertEqual((done.returncode, done.stdout), (0, b""))
+
+    def test_command_line(self):
+        done = subprocess.run([sys.executable, str(CLI), "ledger"], input=b"{", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, b"", b""))
+
+
+class RegistrationTest(unittest.TestCase):
+    def manifest(self, folder):
+        return json.loads((ROOT / folder / "plugin.json").read_text(encoding="utf-8"))
+
+    def test_every_recorded_tool_is_matched(self):
+        hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
+        self.assertEqual(set(hooks["PostToolUse"][0]["matcher"].split("|")), set(ledger.COMMAND_TOOLS + ledger.FILE_TOOLS))
+        self.assertEqual(set(hooks["PostToolUseFailure"][0]["matcher"].split("|")), set(ledger.COMMAND_TOOLS))
+        for event in hooks.values():
+            self.assertTrue(event[0]["hooks"][0]["async"], "the agent shouldn't wait for the ledger")
+
+    def test_only_claude_code_is_pointed_to_the_hooks(self):
+        self.assertEqual(self.manifest(".claude-plugin")["hooks"], "./hooks/claude-code.json")
+        self.assertNotIn("hooks", self.manifest(".cursor-plugin"))
+        self.assertFalse((ROOT / "hooks" / "hooks.json").exists(), "other agents load this name by default")
+
+    def test_line_endings(self):
+        self.assertNotIn(b"\r", (ROOT / "hooks" / "ledger").read_bytes())
+        rules = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+        self.assertTrue(re.search(r"(?m)^hooks/ledger text eol=lf$", rules))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -14,6 +14,8 @@ flowchart TD
   skill[Skill: SKILL.md and guides] -->|tells it how to work| agent
   agent -->|writes| text[(Text files in docs/)]
   agent -->|runs| cli[Commands: exhibit.py]
+  agent -->|every tool call| hook[Hook]
+  hook -->|records| ledger[(Ledger)]
   cli -->|runs| tests[The project's own tests and commands]
   cli -->|drives| browser[Installed browser]
   text --> cli
@@ -24,7 +26,9 @@ flowchart TD
 2. The **agent** writes criteria, makes the change, and updates the text files in `docs/`.
 3. The **commands** do what an agent shouldn't be trusted to do from memory: run the tests, record the real results, capture real output, take screenshots, and build the Office files.
 
-Nothing blocks the agent yet if it skips a step. Hooks that do this are planned as F04 and F05.
+4. The **hook** records what the agent ran and changed. Claude Code runs it after each tool call, so the agent doesn't decide what goes in.
+
+Nothing blocks the agent yet if it skips a step. A hook that compares its claims with the ledger is planned as F05.
 
 ## Components
 
@@ -39,6 +43,7 @@ Nothing blocks the agent yet if it skips a step. Hooks that do this are planned 
 | Project documents | Checks, captures and builds the architecture and deployment documents | `projectdocs.py` |
 | File formats | Read and write Excel, write Word, read Markdown, lay out diagrams | `xlsx.py`, `docx.py`, `markdown.py`, `diagram.py` |
 | Screenshots | Drive an installed Chrome, Edge or Chromium | `browser.py` |
+| Ledger hook | Records each command and edit in Claude Code. It runs in the background, and any error is ignored so that it can't disturb the user's work | `hooks/`, `hookio.py`, `ledger.py` |
 | Running commands | Run the project's commands, with a time limit, and remove private paths from the output | `shell.py` |
 | Packaging | One manifest for each agent that has a plugin format | `.claude-plugin/`, `.cursor-plugin/`, `.agents/` |
 
@@ -107,6 +112,7 @@ There is no database. Everything is a file in the user's own project:
 | `docs/testing/` | Requirements, test cases, rounds, the workbook and a Markdown report | Yes |
 | `docs/architecture/`, `docs/deployment/` | Markdown, pictures and Word files | Yes |
 | `.evidence/` | Each task's criteria, evidence and raw logs | No, unless the user chooses to |
+| `.evidence/.ledger/` | One file per session: each command with its exit code, and each edited file with its hash. Output is kept only as a hash | Never |
 
 Rules that must always hold:
 - The text files are the source of truth. The Office files can always be rebuilt from them.
@@ -122,6 +128,8 @@ Rules that must always hold:
 | Python standard library only | Works after install with nothing else to set up | `openpyxl`, `python-docx`, which need installing |
 | Text files as the source, Office files built from them | Git can't merge Excel or Word files | Editing the Office files directly |
 | Drive an installed browser directly | Most computers have Chrome or Edge, but not Node | Playwright only, though it's still supported |
+| Hooks in `hooks/claude-code.json` | Other agents load `hooks/hooks.json` by default, and their formats differ | The default file name |
+| The hook tries `python3`, `python`, then `py` | On Windows the first two can be placeholders that only open the Microsoft Store | `python3` only |
 | Mermaid flowcharts, drawn as Word shapes | One source gives a diagram on GitHub and in Word | Sending diagrams to an online service |
 | `PASS`, `FAIL`, and honest gaps | "Should work" hides risk | Partial or confidence scores |
 | Raw logs stay private | They can contain anything | Sharing all evidence through Git |
