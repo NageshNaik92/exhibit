@@ -96,7 +96,7 @@ class InitTest(DocsCase):
         self.assertEqual(cli(root, "docs", "init").returncode, 0)
         names = {p.name for p in (root / "docs" / "testing").iterdir()}
         self.assertEqual(names, {".gitattributes", "requirements.csv", "test-cases.csv", "Test-Cases.xlsx", "Test-Report.md"})
-        self.assertEqual(cli(root, "docs", "check").returncode, 0)
+        self.assertEqual(testdocs.check(root)[0], [])
         self.assertIn("already set up", cli(root, "docs", "init").stdout)
 
     def test_commands_explain_what_to_do_before_setup(self):
@@ -220,13 +220,13 @@ class ReadBackTest(DocsCase):
             book.set(RESULTS, "TC-003", "Tester", "Sam Lee")
             book.add(REQUIREMENTS, {"Requirement": "New", "Added by": "Sam Lee", "Added on": "2026-12-14"})
         self.edit_workbook(change)
-        replace = testdocs._replace
+        replace = testdocs.replace
 
         def locked(path, data):
             if path.name == testdocs.WORKBOOK:
                 raise DocsError("locked")
             replace(path, data)
-        with mock.patch.object(testdocs, "_replace", locked):
+        with mock.patch.object(testdocs, "replace", locked):
             self.assertRaises(DocsError, testdocs.build, self.root)
         self.assertEqual(testdocs.build(self.root), ([], True))
         docs = testdocs.load(self.root)

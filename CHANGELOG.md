@@ -4,7 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+
+## [0.1.3]
+
 ### Added
+- Architecture and deployment documents in `docs/`, built as Word files from Markdown, with diagrams, screenshots with captions, and real command output. The agent writes them and keeps them up to date. No Word needed (F12).
+- `exhibit.py docs capture`: runs the commands shown in the documents and fills in their real output. Output edited by hand is reported.
+- Word files changed by hand are never overwritten without being told to.
+- UI checks: one screenshot per visible outcome, which the agent opens and describes (F07).
+- `exhibit.py shot`: takes screenshots with an installed Chrome, Edge or Chromium. It can click, wait, and show a page as a phone does. For projects with Playwright there's also `shot.mjs`.
 - Test workbook in `docs/testing/`: requirements, test cases, every test round and a coverage summary. It's built from text files that Git can merge, and the agent keeps it up to date as part of each task (F11).
 - People can fill in results and edit rows in the workbook with any app that saves `.xlsx`. Exhibit reads their changes back, and stops if the same value was also changed in the text files.
 - `Test-Report.md`, the same information as Markdown, and `exhibit.py docs result` to record a manual result. Neither needs a spreadsheet app.

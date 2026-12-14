@@ -108,14 +108,14 @@ def save_round(docs, record):
 def write_text(path, text):
     """Write only if the content changed, whatever its line endings."""
     if not _same_text(path, text):
-        _replace(path, text.encode("utf-8"))
+        replace(path, text.encode("utf-8"))
 
 
 def _same_text(path, text):
     return path.is_file() and path.read_bytes().replace(b"\r\n", b"\n") == text.encode("utf-8")
 
 
-def _replace(path, data):
+def replace(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     try:
@@ -503,7 +503,7 @@ def build(root):
     # replaced, its changes are safe, and the next build finds both sides agree.
     save(docs)
     write_text(docs.folder / REPORT, report(docs))
-    _replace(path, xlsx.write(workbook_sheets(docs)))
+    replace(path, xlsx.write(workbook_sheets(docs)))
     return changes, True
 
 

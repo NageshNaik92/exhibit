@@ -1,13 +1,13 @@
 ---
 name: exhibit
-description: Use on any task that changes code, SQL, dbt models, pipelines or UI, before claiming it is done, fixed, passing or complete. Requires frozen acceptance criteria up front and recorded evidence (commands, exit codes, query results, screenshots) before any completion claim, and keeps the project's requirements, test cases and test rounds in docs/testing/ up to date. Data changes need reconciliation evidence.
+description: Use on any task that changes code, SQL, dbt models, pipelines or UI, before claiming it is done, fixed, passing or complete. Requires frozen acceptance criteria up front and recorded evidence (commands, exit codes, query results, screenshots) before any completion claim, and keeps the project's documents in docs/ up to date: requirements, test cases and test rounds (Excel), architecture and deployment (Word). Data changes need reconciliation evidence.
 ---
 
 # Exhibit: prove it before you say it
 
 ## The rule
 
-**No completion claim without an `EVIDENCE.md` that covers every criterion, and test documents that match the code.**
+**No completion claim without an `EVIDENCE.md` that covers every criterion, and project documents that match the code.**
 
 "Done", "fixed", "works", "all tests pass", "ready" and ✅ are all claims. So is any sentence that implies the work is finished. If you haven't run the check since your last edit, you don't know the answer, so don't state one.
 
@@ -16,9 +16,11 @@ Skip this skill only when the task changes no files and no data, such as answeri
 Work through the six steps in order. There are two places to write to:
 
 ```
-docs/testing/      shared     the project's test documents, kept for its whole life
-  requirements.csv, test-cases.csv, rounds/, checks/    you and Exhibit edit these
-  Test-Cases.xlsx, Test-Report.md                       built from them, never edit directly
+docs/              shared     the project's documents, kept for its whole life
+  testing/         requirements.csv, test-cases.csv, rounds/, checks/
+  architecture/    Architecture.md, images/
+  deployment/      Deployment.md, images/
+                   Exhibit builds Test-Cases.xlsx, Test-Report.md and the .docx files from these
 .evidence/         private    working notes, which stay on this computer
   <YYYYMMDD-HHMM>-<user>-<task>/    one per task
     CRITERIA.md    written before the first edit
@@ -45,10 +47,10 @@ Use the name in the folder name as above, and in full on the `By:` line of `CRIT
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"
 ```
 
-If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist, which is normal in agents other than Claude Code, look for `scripts/exhibit.py` two folders above this skill's folder. If it isn't there either, you can still edit the two `.csv` files, but you can't run rounds or build the workbook. Say so at the end.
+If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist, which is normal in agents other than Claude Code, look for `scripts/exhibit.py` two folders above this skill's folder. If it isn't there either, you can still edit the `.csv` and `.md` files, but you can't run rounds or build the Excel and Word files. Say so at the end.
 
 **Set up the project once**, without waiting to be asked:
-- If `docs/testing/requirements.csv` doesn't exist, run `exhibit.py docs init`.
+- If `requirements.csv`, `Architecture.md` or `Deployment.md` is missing, run `exhibit.py docs init`. It creates only what's missing.
 - If `.evidence/.gitignore` doesn't exist, create it as an exact copy of [templates/evidence.gitignore](templates/evidence.gitignore). If it exists, never change it: the user may have chosen to share more.
 - If `.evidence/CHECKS.md` exists, it's from an older version. Move its rows into the test cases, delete it and tell the user.
 
@@ -71,7 +73,7 @@ Cover what the user asked for, plus what must not break.
 - The key is never null
 - Keys reconcile with the source table in both directions
 
-**UI tasks**: add one criterion per visible outcome.
+**UI tasks** (pages, components, styles, templates): add one criterion per visible outcome. Each needs a screenshot that you open and describe, as [references/ui-checks.md](references/ui-checks.md) explains.
 
 **Tag lasting criteria with `[keep]`**, right after the number. Each one becomes a test case, which is rerun after other changes. Use it only if the criterion should stay true long after this task, whatever new data arrives:
 
@@ -97,6 +99,8 @@ Make the change. If you discover a requirement, add a criterion and a `Changed:`
 - **Requirements:** add what the user asked for, in their terms. If a requirement already covers it, reword that one instead.
 - **Test cases:** add one for each `[keep]` criterion and each visible outcome, linked to its requirement. If your change makes an old one wrong, update it or set it to `Retired`. Never change or retire a test case because it failed.
 
+**Update the architecture and deployment documents too**, if the task changes anything they describe. Read [references/project-documents.md](references/project-documents.md) the first time. Write out any `TODO` that's left from the template. Show a new or changed main screen as a screenshot, or a main command with its captured output.
+
 ## Step 4: Verify fresh
 
 After your **last edit**, for each criterion:
@@ -112,7 +116,7 @@ Checks must be read-only: never modify or delete data to verify it. Keep credent
 
 If you write a script to run a check, save it: in `docs/testing/checks/` if a test case uses it, otherwise in the task folder.
 
-**Run a test round.** Run `exhibit.py docs round`. It runs every automated test case, records the real results and rebuilds the workbook. If that would take too long, run only the affected ones with `--only TC-012 TC-013` and say so. Then run `exhibit.py docs check` and fix any problem it reports.
+**Run a test round.** Run `exhibit.py docs build`, then `exhibit.py docs round`, which runs every automated test case and records the real results. If that would take too long, run only the affected ones with `--only TC-012 TC-013` and say so. Then run `exhibit.py docs check` and fix any problem it reports.
 
 If a check or test case fails, go back to Step 3, then run **all** the checks again.
 
@@ -154,7 +158,7 @@ On the `Need to check separately:` line, give each `UNVERIFIED` row as `#` and i
 ```
 VERDICT: DONE WITH 1 UNVERIFIED
 Test round: 33 passed, 0 failed, 1 not run
-Documents updated: Test-Cases.xlsx (REQ-009, TC-035, TC-036)
+Documents updated: Test-Cases.xlsx (REQ-009, TC-035, TC-036), Architecture.docx (Orders page)
 Need to check separately: #5 Export button on a phone
 ```
 

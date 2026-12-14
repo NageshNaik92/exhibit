@@ -5,7 +5,7 @@ import datetime
 import sys
 from pathlib import Path
 
-from exhibit_core import __version__, rounds, testdocs
+from exhibit_core import __version__, browser, projectdocs, rounds, testdocs
 from exhibit_core.evidence import validate_task
 from exhibit_core.fingerprint import MIN_LENGTH, UNAVAILABLE, fingerprint_details
 from exhibit_core.paths import evidence_dir, latest_task, repo_root
@@ -39,9 +39,10 @@ def cmd_validate(args, root):
 
 
 def cmd_docs_init(args, root):
-    created = testdocs.init(root)
+    created = testdocs.init(root) + projectdocs.init(root)
     testdocs.build(root)
-    print("%s: created %s." % (testdocs.FOLDER, ", ".join(created)) if created else "%s is already set up." % testdocs.FOLDER)
+    projectdocs.build(root)
+    print("Created in docs/: %s." % ", ".join(created) if created else "The project documents are already set up.")
     return 0
 
 
@@ -49,19 +50,42 @@ def cmd_docs_build(args, root):
     changes, rebuilt = testdocs.build(root)
     for change in changes:
         print("Read from the workbook: %s" % change)
-    print("%s/%s %s." % (testdocs.FOLDER, testdocs.WORKBOOK, "rebuilt" if rebuilt else "is already up to date"))
+    done = ([testdocs.WORKBOOK] if rebuilt else []) + projectdocs.build(root, args.overwrite)
+    print("Rebuilt: %s." % ", ".join(done) if done else "The project documents are already up to date.")
     return 0
 
 
 def cmd_docs_check(args, root):
-    problems, notes = testdocs.check(root)
+    problems, notes = [a + b for a, b in zip(testdocs.check(root), projectdocs.check(root))]
     for problem in problems:
         print("Problem: %s" % problem)
     for note in notes:
         print("Note: %s" % note)
     if not problems:
-        print("The test documents are complete and up to date.")
+        print("The project documents are complete and up to date.")
     return 1 if problems else 0
+
+
+def cmd_docs_capture(args, root):
+    if args.dry_run:
+        for name, line, command in projectdocs.captures(root):
+            print("%s.md, line %d: %s" % (name, line, command))
+        return 0
+    projectdocs.capture(root, args.timeout, progress=lambda line: print("Captured %s" % line, flush=True))
+    projectdocs.build(root)
+    return 0
+
+
+def cmd_shot(args, root):
+    try:
+        about = browser.screenshot(args.url, args.out, args.click, args.wait, args.viewport, args.full)
+    except browser.BrowserError as error:
+        print("No screenshot: %s." % error, file=sys.stderr)
+        return 1
+    print("Saved %s (%d x %d)." % ((args.out,) + about["size"]))
+    print("Title: %s\nAddress: %s\nStarts with: %s" % (about["title"], about["url"], about["text"]))
+    print("Now open the picture and look at it.")
+    return 0
 
 
 def cmd_docs_round(args, root):
@@ -100,11 +124,29 @@ def build_parser():
     command.add_argument("task_dir", nargs="?", help="task folder (default: the latest)")
     command.set_defaults(run=cmd_validate)
 
-    docs = commands.add_parser("docs", help="test requirements, test cases and test rounds")
+    command = commands.add_parser("shot", help="take a screenshot with an installed Chrome, Edge or Chromium")
+    command.add_argument("url", help="web address or .html file")
+    command.add_argument("out", help="where to save it, ending in .png")
+    command.add_argument("--click", action="append", default=[], metavar="SELECTOR", help="click this first; repeat for several clicks")
+    command.add_argument("--wait", metavar="SELECTOR", help="wait until this is visible, after any clicks")
+    command.add_argument("--viewport", choices=sorted(browser.VIEWPORTS), default="desktop")
+    command.add_argument("--full", action="store_true", help="the whole page, not only what fits on the screen")
+    command.set_defaults(run=cmd_shot)
+
+    docs = commands.add_parser("docs", help="the project documents: testing, architecture and deployment")
     actions = docs.add_subparsers(dest="action", metavar="<action>")
     actions.required = True
-    actions.add_parser("init", help="create docs/testing/; safe to repeat").set_defaults(run=cmd_docs_init)
-    actions.add_parser("build", help="read changes from the workbook, then rebuild it").set_defaults(run=cmd_docs_build)
+    actions.add_parser("init", help="create whatever is missing; safe to repeat").set_defaults(run=cmd_docs_init)
+
+    command = actions.add_parser("build", help="read changes from the workbook, then rebuild the Excel and Word files")
+    command.add_argument("--overwrite", action="store_true", help="replace Word files that were changed by hand")
+    command.set_defaults(run=cmd_docs_build)
+
+    command = actions.add_parser("capture", help="rerun the commands shown in the documents and update their output")
+    command.add_argument("--timeout", type=int, default=60, help="seconds allowed for each command")
+    command.add_argument("--dry-run", action="store_true", help="list the commands without running them")
+    command.set_defaults(run=cmd_docs_capture)
+
     actions.add_parser("check", help="exit 1 if anything is missing, broken or out of date").set_defaults(run=cmd_docs_check)
 
     command = actions.add_parser("round", help="run the test cases and record a test round")
