@@ -8,15 +8,16 @@ import datetime
 import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 from . import fingerprint as prints
 from . import hookio, ledger
 from .claims import is_claim
+from .config import DEFAULTS, NAMES, settings
 from .evidence import parse_evidence, validate_task
 from .paths import evidence_dir, task_dirs
 
-MAX_BLOCKS = 3  # for each message from the user. Claude Code itself stops asking after 8.
 ACCEPT = "To accept the work as it is, type /exhibit:accept and why."
 
 # Saving work and installing packages aren't work that needs proof.
@@ -36,16 +37,84 @@ class Found:
     summary: str  # what is recorded if the user accepts it
 
 
-def stop(event, root, mode="block", most=MAX_BLOCKS):
-    """The Stop hook. mode "warn" only tells the user."""
+def stop(event, root, mode=None, most=None):
+    """The Stop hook. mode "warn" only tells the user. Unless given, both come from exhibit.yml."""
+    out = _Output()
     try:
-        _stop(event, root, mode, most)
+        if mode is None or most is None:
+            path = ledger.ledger_path(root, event.get("session_id"))
+            values, problem = settings(root)
+            mode, most = mode or values["gate"]["mode"], most or values["gate"]["max_blocks_per_request"]
+            if problem:
+                out.config_note(path, "Exhibit couldn't use %s, so it used its default settings." % problem)
+            elif (mode, most) != _strictest(mode, most) and _agent_changed_settings(ledger.read(path)):
+                mode, most = _strictest(mode, most)
+                out.config_note(path, "The agent changed Exhibit's settings in this session, so the stop gate kept its "
+                                      "default rules. They apply again in a new session.")
+        _stop(event, root, mode, most, out)
+        out.finish()
     except Exception as error:  # never keep the agent going because of a fault in here
-        hookio.emit_allow("Exhibit couldn't check this answer, so it let it through (%s: %s)."
-                          % (type(error).__name__, str(error)[:200]))
+        if not out.sent:
+            hookio.emit_allow("Exhibit couldn't check this answer, so it let it through (%s: %s)."
+                              % (type(error).__name__, str(error)[:200]))
 
 
-def _stop(event, root, mode, most):
+def _strictest(mode, most):
+    """The gate's settings, made no looser than the defaults."""
+    default = DEFAULTS["gate"]
+    return default["mode"], min(most, default["max_blocks_per_request"])
+
+
+def _agent_changed_settings(lines):
+    """Return True if the agent edited exhibit.yml in this session, so it can't loosen its own gate."""
+    for line in lines:
+        path, command = line.get("file_path"), line.get("command")
+        if isinstance(path, str) and Path(path).name in NAMES:
+            return True
+        if isinstance(command, str) and line.get("changes_files") and any(name in command for name in NAMES):
+            return True
+    return False
+
+
+class _Output:
+    """Sends at most one answer, and adds a note about a bad exhibit.yml once per session."""
+
+    def __init__(self):
+        self.note, self.sent = None, False
+
+    def config_note(self, ledger_file, note):
+        memory = ledger_file.with_suffix(".config-note")
+        try:
+            if memory.read_text(encoding="utf-8") == note:
+                return  # already told
+        except OSError:
+            pass
+        self.note, self.memory = note, memory
+
+    def allow(self, note=None):
+        hookio.emit_allow(self._with_note(note))
+        self.sent = True
+
+    def block(self, reason, note=None):
+        hookio.emit_block(reason, self._with_note(note))
+        self.sent = True
+
+    def finish(self):
+        if not self.sent and self.note:
+            self.allow()
+
+    def _with_note(self, note):
+        if not self.note:
+            return note
+        try:
+            self.memory.parent.mkdir(parents=True, exist_ok=True)
+            self.memory.write_text(self.note, encoding="utf-8")
+        except OSError:
+            pass
+        return " ".join(part for part in (self.note, note) if part)
+
+
+def _stop(event, root, mode, most, out):
     path = ledger.ledger_path(root, event.get("session_id"))
     lines = ledger.read(path)
     if not is_claim(event.get("last_assistant_message")) or not work(lines, root):
@@ -59,7 +128,7 @@ def _stop(event, root, mode, most):
     if not found:
         note = _left_to_check(root, lines, current)
         if note and state.get("noted") != current:
-            hookio.emit_allow(note)
+            out.allow(note)
         _write_state(memory, {"noted": current})
         return
     if current != prints.UNAVAILABLE and state.get("released") == current:
@@ -70,11 +139,11 @@ def _stop(event, root, mode, most):
     if mode == "warn" or blocks >= most:
         _write_state(memory, dict(state, released=current))
         start = "Exhibit: this isn't proved." if mode == "warn" else "Exhibit stopped blocking after %d attempts." % blocks
-        hookio.emit_allow("%s %s %s" % (start, _sentence(found[0].summary), ACCEPT))
+        out.allow("%s %s %s" % (start, _sentence(found[0].summary), ACCEPT))
         return
     _write_state(memory, dict(state, blocks=blocks + 1))
     note = "Exhibit asked the agent to prove its work. %s %s" % (_sentence(found[0].summary), ACCEPT)
-    hookio.emit_block("Exhibit: " + found[0].message, None if blocks else note)  # telling the user once is enough
+    out.block("Exhibit: " + found[0].message, None if blocks else note)  # telling the user once is enough
 
 
 # --- What happened in this session ----------------------------------------

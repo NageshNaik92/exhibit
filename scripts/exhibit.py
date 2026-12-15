@@ -10,7 +10,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
     from exhibit_core import hookio
     sys.exit(hookio.main())
 
-from exhibit_core import __version__, browser, projectdocs, rounds, testdocs
+from exhibit_core import __version__, browser, config, init, projectdocs, rounds, testdocs
 from exhibit_core.evidence import validate_task
 from exhibit_core.fingerprint import MIN_LENGTH, UNAVAILABLE, fingerprint_details
 from exhibit_core.paths import evidence_dir, latest_task, repo_root
@@ -41,6 +41,28 @@ def cmd_validate(args, root):
     if not problems:
         print("No problems found in %s." % task.name)
     return 1 if problems else 0
+
+
+def cmd_init(args, root):
+    for line in init.init(root, share_evidence=args.share_evidence, docs=not args.no_docs):
+        print(line)
+    return 0
+
+
+def cmd_config(args, root):
+    try:
+        path = config.find(root)
+        config.load(root)
+    except config.ConfigError as error:
+        print("Problem: %s" % error)
+        print("Until it's fixed, Exhibit uses its default settings.")
+        return 1
+    values, _ = config.settings(root)
+    print("%s is valid." % path.name if path else "There's no exhibit.yml, so Exhibit uses its default settings.")
+    print("Evidence folder: %s (%s)" % (values["evidence_dir"], "shared through Git" if values["commit_evidence"] else "private"))
+    print("Stop gate: %s, sending a request back at most %d times" % (values["gate"]["mode"],
+                                                                         values["gate"]["max_blocks_per_request"]))
+    return 0
 
 
 def cmd_docs_init(args, root):
@@ -128,6 +150,14 @@ def build_parser():
     command = commands.add_parser("validate", help="check a task's evidence; exits 1 if there are problems")
     command.add_argument("task_dir", nargs="?", help="task folder (default: the latest)")
     command.set_defaults(run=cmd_validate)
+
+    command = commands.add_parser("init", help="set up this project: exhibit.yml, .gitignore and the documents; safe to repeat")
+    command.add_argument("--share-evidence", action="store_true", help="share the task folders through Git (raw logs never are)")
+    command.add_argument("--no-docs", action="store_true", help="don't create the project documents")
+    command.set_defaults(run=cmd_init)
+
+    commands.add_parser("config", help="check exhibit.yml and show the settings in use; exits 1 if it has a problem"
+                        ).set_defaults(run=cmd_config)
 
     command = commands.add_parser("shot", help="take a screenshot with an installed Chrome, Edge or Chromium")
     command.add_argument("url", help="web address or .html file")

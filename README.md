@@ -110,6 +110,33 @@ For any change to SQL, dbt models, pipelines or loads, the agent checks the data
 
 It runs read-only queries with the tools your project already uses: dbt, the Snowflake CLI or SnowSQL, `duckdb`, `psql`, `bq`, `sqlite3`, `sqlcmd`, `mysql` or `mariadb`, `sqlplus`, `dbsqlcli`, or a database tool you've given it. There are guides for BigQuery, Databricks, DuckDB, MySQL and MariaDB, Oracle, Postgres, Redshift, Snowflake and SQL Server, and standard SQL for the rest. If it can't reach the database, it says so rather than guessing.
 
+## Commands
+
+| Type | What it does |
+|---|---|
+| `/exhibit:init` | Sets up the project: `exhibit.yml`, `.gitignore` lines and the documents in `docs/`. It suggests which tables to reconcile, and shows the lines that offer Exhibit to your teammates |
+| `/exhibit:report` | Shows the latest evidence, and whether the code changed after it was checked |
+| `/exhibit:pr` | Turns the latest evidence into Markdown for a pull request. If `gh` is installed, it offers to add it to the open pull request, and does so only if you say yes |
+| `/exhibit:accept <why>` | Accepts work that isn't fully proved, and records why. See [the stop gate](#the-stop-gate) |
+
+These are for Claude Code. In other agents, ask in words, such as "set up Exhibit".
+
+## Team settings
+
+`exhibit.yml` at the root of your repo holds the team's rules. Commit it so everyone gets the same ones. `/exhibit:init` creates it from [the example](exhibit.example.yml), where every setting is explained. All of them are optional:
+
+| Setting | What it's for |
+|---|---|
+| `data.keys`, `data.reconcile` | Each table's key, and the source it must match, with a tolerance |
+| `data.defaults`, `data.never_done_if` | How strict the data checks are, and rules that must always hold, such as no nulls in `customer_id` |
+| `data.runner`, `data.dbt_select` | How queries run, and which dbt models are built and tested |
+| `ui`, `code` | The app's address, screenshot sizes, and the commands that test and build the project |
+| `gate.mode` | `block` (the default) or `warn`, which only tells you what isn't proved |
+| `gate.max_blocks_per_request` | How often one request can be sent back, from 1 to 8. The default is 3 |
+| `evidence_dir`, `commit_evidence` | Where the agent's working notes go, and whether the team shares them |
+
+Ask the agent to run `exhibit.py config` to check the file. A file with a problem is ignored, and Exhibit says why, so a typo never blocks anyone. The agent follows the file but doesn't change it unless you ask. If it does change it, the stop gate keeps its default rules until the next session, so the agent can't loosen its own checks. `exhibit.json`, with the same settings, works too.
+
 ## The stop gate
 
 In Claude Code, the agent can't finish with "done" or "fixed" if it changed project files and:
@@ -156,6 +183,8 @@ If the agent is still trying, press Esc first.
 | Nothing is recorded or stopped | Check that `python3`, `python` or `py` runs Python 3.8 or later, then start a new session. `/hooks` lists Exhibit's hooks if they're loaded |
 | "The project documents need attention" | Ask the agent to run `exhibit.py docs check` and fix what it lists |
 | "can't be written" | Close the workbook or Word document, then try again |
+| "Exhibit couldn't use exhibit.yml" | Ask the agent to run `exhibit.py config` and fix the line it names. Until then the defaults apply |
+| You want warnings instead of stops | Set `gate.mode: warn` in `exhibit.yml` |
 | You want to turn it off | `/plugin disable exhibit@nageshnaik92` |
 
 Anything else: [open an issue](https://github.com/nageshnaik92/exhibit/issues) with the message you saw. Leave out anything private.

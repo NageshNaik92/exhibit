@@ -78,6 +78,8 @@ Exhibit doesn't connect to any database itself. The agent runs each query with t
 | Ledger hook | Records each command and edit in Claude Code. It runs in the background, and any error is ignored so that it can't disturb the user's work | `hooks/`, `hookio.py`, `ledger.py` |
 | Stop gate | Recognises a claim that the work is done, and sends the agent back if it isn't proved. If the gate itself fails, the agent is let go and the user is told | `claims.py`, `gate.py` |
 | Override | Records the user's decision to accept work that isn't proved | `commands/accept.md`, `accepted.py` |
+| Settings | Reads the team's `exhibit.yml` or `exhibit.json`. The scripts use the evidence folder and the gate's mode and limit. The agent follows the rest, as the skill's guide says | `config.py`, `exhibit.example.yml`, `references/config.md` |
+| Setup and commands | `exhibit.py init` sets up a project, safe to repeat. `/exhibit:init`, `/exhibit:report` and `/exhibit:pr` tell the agent what to run and what to ask first | `init.py`, `commands/` |
 | Running commands | Run the project's commands, with a time limit, and remove private paths from the output | `shell.py` |
 | Packaging | One manifest for each agent that has a plugin format | `.claude-plugin/`, `.cursor-plugin/`, `.agents/` |
 
@@ -161,6 +163,9 @@ Rules that must always hold:
 | Decision | Why | Turned down |
 |---|---|---|
 | Data checks run with the project's own tools | Each warehouse has its own tool and sign-in, and the agent can already run them | A database driver for each warehouse inside Exhibit |
+| Read a small, plain part of YAML ourselves | Keeps Exhibit free of anything to install, and a mistake names its line | PyYAML, or JSON only |
+| A bad settings file is ignored, with a note | A typo must never block the team | Stopping until it's fixed |
+| Settings the agent changes don't loosen the gate in that session | Otherwise a stopped agent could turn the gate off | Trusting the file as it is |
 | Python standard library only | Works after install with nothing else to set up | `openpyxl`, `python-docx`, which need installing |
 | Text files as the source, Office files built from them | Git can't merge Excel or Word files | Editing the Office files directly |
 | Drive an installed browser directly | Most computers have Chrome or Edge, but not Node | Playwright only, though it's still supported |

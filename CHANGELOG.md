@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+- Team settings in `exhibit.yml`, or `exhibit.json`: each table's key and reconciliation source, how strict the data checks are, rules that must always hold, the app's address, the test and build commands, the evidence folder, and the stop gate's mode (`block` or `warn`) and limit. The agent follows them in every agent, and the gate in Claude Code (F08).
+- `/exhibit:init`, `exhibit.py init`: sets up a project with `exhibit.yml`, `.gitignore` lines and the documents, and shows the lines that offer Exhibit to teammates. Safe to repeat.
+- `/exhibit:report` and `/exhibit:pr`: the latest evidence, and Markdown for a pull request. Adding it to a pull request needs your yes.
+- `exhibit.py config`: checks the settings file and names the line of any problem.
+
+### Changed
+- A settings file with a problem is ignored, and you're told why once. If the agent changes the settings during a session, the stop gate keeps its default rules until the next one.
+
 ## [0.2.0]
 
 ### Added

@@ -146,6 +146,8 @@ def _in_project(target, root):
     """Return True if output sent to target ends up in a project file."""
     if not target or target[0] in "$&~" or target.lower() == "nul" or ".evidence/" in target:
         return False
+    if root is not None and evidence_dir(root).relative_to(root).as_posix() + "/" in target.replace("\\", "/"):
+        return False  # output saved as evidence
     if os.name == "nt":
         target = re.sub(r"^/([a-zA-Z])/", r"\1:/", target)  # how Git Bash writes C:/
     if not re.match(r"/|[a-zA-Z]:", target):

@@ -14,3 +14,5 @@ REQ-012,"What the agent ran and changed is recorded independently of the agent, 
 REQ-013,"In Claude Code, the agent can't finish with a claim that isn't proved, and is told what's missing",F05,Active,Nagesh Naik,2026-12-15
 REQ-014,"The user can accept unproved work, and the decision is recorded with who, when, why and what wasn't proved",User request,Active,Nagesh Naik,2026-12-15
 REQ-015,"For a change to tables or models, the agent checks the data itself: row counts against a baseline, unique and non-null keys, keys that match the source, the columns, and dbt tests",F06,Active,Nagesh Naik,2026-12-15
+REQ-016,"A team can set its rules once, in a file in the repo, and every agent and the stop gate follow them; a mistake in the file never blocks anyone",F08,Active,Nagesh Naik,2026-12-16
+REQ-017,"The user can set up a project, see the latest evidence and get it ready for a pull request by typing one command each",F08,Active,Nagesh Naik,2026-12-16

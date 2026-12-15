@@ -49,6 +49,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"
 
 If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist, which is normal in agents other than Claude Code, look for `scripts/exhibit.py` two folders above this skill's folder. If it isn't there either, you can still edit the `.csv` and `.md` files, but you can't run rounds or build the Excel and Word files. Say so at the end.
 
+**Follow the team's settings.** If the repo has `exhibit.yml` or `exhibit.json`, read it at the start of each task and follow it, as [references/config.md](references/config.md) explains. Never change it to get past a check.
+
 **Set up the project once**, without waiting to be asked:
 - If `requirements.csv`, `Architecture.md` or `Deployment.md` is missing, run `exhibit.py docs init`. It creates only what's missing.
 - If `.evidence/.gitignore` doesn't exist, create it as an exact copy of [templates/evidence.gitignore](templates/evidence.gitignore). If it exists, never change it: the user may have chosen to share more.
@@ -172,7 +174,7 @@ If you edit or delete any project file after this, the evidence is stale. Go bac
 
 In Claude Code, Exhibit checks your message when you finish. If it says the work is done but the proof is missing or out of date, you get a message that starts with `Exhibit:`. Fix what it names. Don't reword the message to get past it.
 
-Only the user can accept unproved work, by typing `/exhibit:accept` and a reason. Never run that command, write to `.evidence/.ledger/` or `docs/testing/accepted/`, or press the user to accept. If they do accept, leave the verdict as it is and say what wasn't proved.
+Only the user can accept unproved work, by typing `/exhibit:accept` and a reason. Never run that command, write to `.evidence/.ledger/` or `docs/testing/accepted/`, loosen `exhibit.yml`, or press the user to accept. If they do accept, leave the verdict as it is and say what wasn't proved.
 
 ## When you're stuck
 

@@ -22,7 +22,11 @@ def repo_root(cwd):
 
 
 def evidence_dir(root, config=None):
-    return Path(root) / ((config or {}).get("evidence_dir") or ".evidence")
+    """The private evidence folder: .evidence, unless exhibit.yml says otherwise."""
+    if config is None:
+        from .config import evidence_dir_name
+        return Path(root) / evidence_dir_name(root)
+    return Path(root) / (config.get("evidence_dir") or ".evidence")
 
 
 def task_dirs(evidence):
