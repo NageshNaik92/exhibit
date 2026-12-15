@@ -12,7 +12,7 @@
 
 ## What each agent gets
 
-Every agent gets the same skill: criteria first, then evidence with a verdict, and project documents that are kept up to date. The stop gate, which blocks an unproven "done", and `/exhibit:accept` work in Claude Code only. Cursor and GitHub Copilot CLI may list the command, but nothing is recorded there.
+Every agent gets the same skill: criteria first, then evidence with a verdict, data checks for changes to tables and models, and project documents that are kept up to date. The stop gate, which blocks an unproven "done", and `/exhibit:accept` work in Claude Code only. Cursor and GitHub Copilot CLI may list the command, but nothing is recorded there.
 
 `npx skills` copies only the skill folder, so `scripts/exhibit.py` isn't included. Evidence written that way says `Fingerprint: UNAVAILABLE`, and the agent can update the documents' text files but can't run test rounds, take screenshots with `exhibit.py shot`, or build the Excel and Word files.
 

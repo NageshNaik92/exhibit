@@ -67,11 +67,7 @@ Create `CRITERIA.md` from [templates/CRITERIA.md](templates/CRITERIA.md). Write 
 
 Cover what the user asked for, plus what must not break.
 
-**Data tasks** (SQL, dbt models, pipelines, loads): for each affected table, also add these unless they can't apply:
-- Row count matches the baseline, or the change is explained
-- The key is unique
-- The key is never null
-- Keys reconcile with the source table in both directions
+**Data tasks** (`*.sql`, dbt models, seeds, snapshots, macros, pipelines, loads, migrations): read [references/data-checks.md](references/data-checks.md) and add its checks for each affected table, without being asked: the row count against the baseline, a unique and never-null key, keys that reconcile with the source both ways, the intended columns, and dbt tests in dbt projects.
 
 **UI tasks** (pages, components, styles, templates): add one criterion per visible outcome. Each needs a screenshot that you open and describe, as [references/ui-checks.md](references/ui-checks.md) explains.
 
@@ -87,7 +83,7 @@ The criteria are now frozen. If one has to change, edit it and add a `Changed:` 
 
 ## Step 2: Capture baselines (data tasks)
 
-Before you change anything, record the row count, distinct key count and null key count of each affected table in `q/00-baseline.csv`. You can't recover "before" afterwards.
+Before you change anything, record the row count, distinct key count, null key count and columns of each affected table in `q/00-baseline.csv`, using the queries in [references/data-checks.md](references/data-checks.md). You can't recover "before" afterwards.
 
 If you can't get a baseline, put the reason on the `Baselines:` line, for example `Baselines: none (new model)`. For tasks that don't touch data, write `Baselines: n/a (no data change)`.
 
