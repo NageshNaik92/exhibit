@@ -55,10 +55,10 @@ def parse_criteria(path):
         if _field(line, "Request") is not None:
             in_list = True
         elif changed is not None:
-            in_list = False
+            in_list = in_list and not criteria.numbers
             criteria.changed.append(changed)
         elif _field(line, "Baselines") is not None:
-            in_list = False
+            in_list = in_list and not criteria.numbers  # some agents put this line above the list
         elif in_list:
             match = re.match(r"\s*(\d+)\.\s+(.+)$", line)
             if match:
@@ -139,7 +139,7 @@ def validate(evidence, criteria, task_dir):
             add("UNVERIFIED_NO_REASON", "row #%d is UNVERIFIED without a reason. Say why it couldn't be checked." % row.num)
 
     if criteria is None or not criteria.numbers:
-        add("UNCOVERED_CRITERIA", "CRITERIA.md is missing or has no numbered criteria.")
+        add("UNCOVERED_CRITERIA", "CRITERIA.md is missing or has no numbered criteria. Write one on each line, such as: 1. The total is right")
     else:
         covered = {row.num for row in evidence.rows}
         missing = ["#%d" % n for n in criteria.numbers if n not in covered]

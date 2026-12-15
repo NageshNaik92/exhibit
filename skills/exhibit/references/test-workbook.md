@@ -8,6 +8,7 @@
 | `test-cases.csv` | One row per test case | You, or people through the workbook |
 | `rounds/<round>.json` | One file per test round | Only `exhibit.py` |
 | `checks/` | Scripts and queries that test cases need | You |
+| `accepted/` | Each time the user accepted work that wasn't proved | Only Exhibit, when the user types `/exhibit:accept` |
 | `Test-Cases.xlsx` | Everything, for people to read and fill in | People. You rebuild it |
 | `Test-Report.md` | The same information, readable anywhere | Only `exhibit.py` |
 

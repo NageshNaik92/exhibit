@@ -9,6 +9,26 @@ import sys
 from pathlib import Path
 
 
+def main():
+    """Every hook starts here. Claude Code says which one it is."""
+    return safe_main(_run)
+
+
+def _run():
+    event = read_stdin_json()
+    name = event.get("hook_event_name")
+    # Each one loads only what it needs, because the ledger runs after every tool call.
+    if name in ("PostToolUse", "PostToolUseFailure"):
+        from . import ledger
+        ledger.record(event, project_root(event))
+    elif name == "Stop":
+        from . import gate
+        gate.stop(event, project_root(event))
+    elif name == "UserPromptExpansion":
+        from . import accepted
+        accepted.accept(event, project_root(event))
+
+
 def read_stdin_json(max_bytes=50_000_000):
     """Return the hook's input, or {} if it can't be read."""
     try:
@@ -32,15 +52,23 @@ def project_root(event):
     return start
 
 
-def emit_block(reason):
-    """Tell Claude to keep working, and why."""
-    _emit({"decision": "block", "reason": reason})
+def emit_block(reason, note=None):
+    """Stop what was about to happen, and say why. The note is shown to the user."""
+    answer = {"decision": "block", "reason": reason}
+    if note:
+        answer["systemMessage"] = note
+    _emit(answer)
 
 
 def emit_allow(note=None):
-    """Let Claude stop. The note is shown to the user."""
+    """Carry on. The note is shown to the user."""
     if note:
         _emit({"systemMessage": note})
+
+
+def emit_context(event_name, context, note):
+    """Carry on, and tell both the agent and the user something."""
+    _emit({"systemMessage": note, "hookSpecificOutput": {"hookEventName": event_name, "additionalContext": context}})
 
 
 def safe_main(function):

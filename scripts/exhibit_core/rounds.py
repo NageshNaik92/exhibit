@@ -37,7 +37,7 @@ def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, pr
     docs = load(root)
     cases = choose(docs, only)
     by, now = by or user_name(root), datetime.datetime.now()
-    name = _round_name(docs, now, by)
+    name = record_name(now, by, {record["round"] for record in docs.rounds})
     before, logs = fingerprint(root), _log_folder(root, name)
     done, results = {}, []
     for case in cases:
@@ -55,7 +55,7 @@ def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, pr
         note = "; ".join(part for part in (note, "files changed while the round was running") if part)
     record = {
         "round": name, "date": now.strftime("%Y-%m-%d %H:%M"), "by": by,
-        "version": version or _git(root, "describe", "--tags", "--always", "--dirty"),
+        "version": version or git_output(root, "describe", "--tags", "--always", "--dirty"),
         "fingerprint": before, "scope": "Selected" if only else "Full", "note": note, "results": results,
     }
     save_round(docs, record)
@@ -76,7 +76,7 @@ def run_command(root, command, log, timeout=TIMEOUT):
 
 def user_name(root):
     """Return the Git name, or else the computer login."""
-    name = _git(root, "config", "user.name")
+    name = git_output(root, "config", "user.name")
     if name:
         return name
     try:
@@ -85,7 +85,7 @@ def user_name(root):
         return "unknown"
 
 
-def _git(root, *args):
+def git_output(root, *args):
     try:
         out = subprocess.run(
             ("git",) + args, cwd=str(root), timeout=10,
@@ -96,11 +96,12 @@ def _git(root, *args):
     return out.stdout.decode("utf-8", "replace").strip() if out.returncode == 0 else ""
 
 
-def _round_name(docs, now, by):
+def record_name(now, by, taken):
+    """Return a name with the time and the person, which isn't in taken."""
     plain = unicodedata.normalize("NFKD", by.split(" (")[0]).encode("ascii", "ignore").decode("ascii").lower()
     slug = re.sub("[^a-z0-9]+", "-", plain).strip("-") or "unknown"
     base = name = "%s-%s" % (now.strftime("%Y%m%d-%H%M"), slug)
-    taken, number = {record["round"] for record in docs.rounds}, 2
+    number = 2
     while name in taken:
         name, number = "%s-%d" % (base, number), number + 1
     return name

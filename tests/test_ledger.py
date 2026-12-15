@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -11,7 +10,8 @@ from unittest import mock
 
 from tests.helpers import CLI, ROOT, temp_dir, temp_repo, write
 
-from exhibit_core import ledger
+from exhibit_core import accepted, ledger
+from exhibit_core.fingerprint import fingerprint
 
 FIXTURES = ROOT / "tests" / "fixtures" / "hooks"
 HOOKS = ROOT / "hooks" / "claude-code.json"
@@ -142,6 +142,22 @@ class FileTest(unittest.TestCase):
         self.assertLess(time.perf_counter() - start, 5)
 
 
+class StartTest(unittest.TestCase):
+    def test_the_starting_state_is_noted_once(self):
+        root = temp_repo(self)
+        event = fixture("posttooluse_bash", tool_input={"command": "ls"})
+        ledger.record(event, root)
+        ledger.record(event, root)
+        lines = ledger.read(ledger.ledger_path(root, "abc123"))
+        self.assertEqual([line.get("event") for line in lines], [None, "start", None])
+        self.assertEqual(lines[1]["fingerprint"], fingerprint(root))
+
+    def test_not_after_something_changed(self):
+        root = temp_repo(self)
+        ledger.record(fixture("posttooluse_bash", tool_input={"command": "rm app.py"}), root)
+        self.assertEqual(len(ledger.read(ledger.ledger_path(root, "abc123"))), 1)
+
+
 class HookTest(unittest.TestCase):
     """Run the hook the way Claude Code does."""
 
@@ -162,7 +178,7 @@ class HookTest(unittest.TestCase):
                               cwd=str(self.root), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
 
     def lines(self):
-        return ledger.read(ledger.ledger_path(self.root, "abc123"))
+        return [line for line in ledger.read(ledger.ledger_path(self.root, "abc123")) if "tool" in line]
 
     def shells(self):
         found = []
@@ -184,7 +200,7 @@ class HookTest(unittest.TestCase):
 
     def test_bad_input_and_crashes_are_silent(self):
         for shell in self.shells():
-            for data in (b"", b"not json", b'{"tool_name": "Bash"}'):
+            for data in (b"", b"not json", b'{"tool_name": "Bash"}', b'{"hook_event_name": "PostToolUse", "tool_name": "Bash"}'):
                 done = self.run_hook(shell, data)
                 self.assertEqual((done.returncode, done.stdout), (0, b""))
         self.assertEqual(self.lines(), [])
@@ -208,13 +224,21 @@ class HookTest(unittest.TestCase):
                              str(tools) + os.pathsep + os.environ["PATH"])
         self.assertEqual((done.returncode, done.stdout, len(self.lines())), (0, b"", 1), done.stderr)
 
+    @unittest.skipUnless(shutil.which("sh"), "no sh")
+    def test_several_pythons_record_it_once(self):
+        tools = temp_dir(self)
+        for name in ("python3", "python", "py"):
+            write(tools / name, '#!/bin/sh\nexec "%s" "$@"\n' % sys.executable.replace("\\", "/")).chmod(0o755)
+        done = self.run_hook([shutil.which("sh"), "-c"], fixture("posttooluse_bash"), str(tools) + os.pathsep + os.environ["PATH"])
+        self.assertEqual((done.returncode, done.stdout, len(self.lines())), (0, b"", 1), done.stderr)
+
     def test_no_python_at_all_is_silent(self):
         for shell in self.shells():
             done = self.run_hook(shell, fixture("posttooluse_bash"), str(temp_dir(self)))
             self.assertEqual((done.returncode, done.stdout), (0, b""))
 
     def test_command_line(self):
-        done = subprocess.run([sys.executable, str(CLI), "ledger"], input=b"{", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        done = subprocess.run([sys.executable, str(CLI), "hook"], input=b"{", stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, b"", b""))
 
 
@@ -226,18 +250,29 @@ class RegistrationTest(unittest.TestCase):
         hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(set(hooks["PostToolUse"][0]["matcher"].split("|")), set(ledger.COMMAND_TOOLS + ledger.FILE_TOOLS))
         self.assertEqual(set(hooks["PostToolUseFailure"][0]["matcher"].split("|")), set(ledger.COMMAND_TOOLS))
-        for event in hooks.values():
-            self.assertTrue(event[0]["hooks"][0]["async"], "the agent shouldn't wait for the ledger")
+        for name in ("PostToolUse", "PostToolUseFailure"):
+            self.assertTrue(hooks[name][0]["hooks"][0]["async"], "the agent shouldn't wait for the ledger")
+
+    def test_the_gate_and_the_override_are_waited_for(self):
+        hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
+        self.assertEqual(hooks["UserPromptExpansion"][0]["matcher"], accepted.COMMAND)
+        for name in ("Stop", "UserPromptExpansion"):
+            self.assertNotIn("async", hooks[name][0]["hooks"][0], name)
+        self.assertEqual(len({event[0]["hooks"][0]["command"] for event in hooks.values()}), 1)
+
+    def test_only_the_user_can_accept(self):
+        text = (ROOT / "commands" / "accept.md").read_text(encoding="utf-8")
+        self.assertIn("\ndisable-model-invocation: true\n", text.split("---")[1])
 
     def test_only_claude_code_is_pointed_to_the_hooks(self):
         self.assertEqual(self.manifest(".claude-plugin")["hooks"], "./hooks/claude-code.json")
         self.assertNotIn("hooks", self.manifest(".cursor-plugin"))
         self.assertFalse((ROOT / "hooks" / "hooks.json").exists(), "other agents load this name by default")
 
-    def test_line_endings(self):
-        self.assertNotIn(b"\r", (ROOT / "hooks" / "ledger").read_bytes())
-        rules = (ROOT / ".gitattributes").read_text(encoding="utf-8")
-        self.assertTrue(re.search(r"(?m)^hooks/ledger text eol=lf$", rules))
+    def test_commands_use_only_the_plugins_own_path(self):
+        for event in json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"].values():
+            command = event[0]["hooks"][0]["command"]
+            self.assertNotRegex(command.replace('"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"', ""), r"[$`*(){}]|-c\b")
 
 
 if __name__ == "__main__":

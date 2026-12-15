@@ -16,6 +16,7 @@ flowchart TD
   agent -->|runs| cli[Commands: exhibit.py]
   agent -->|every tool call| hook[Hook]
   hook -->|records| ledger[(Ledger)]
+  ledger -->|is checked by| gate{Stop gate}
   cli -->|runs| tests[The project's own tests and commands]
   cli -->|drives| browser[Installed browser]
   text --> cli
@@ -25,10 +26,34 @@ flowchart TD
 1. The **skill** is the method, in plain Markdown. The agent reads it when it starts a task.
 2. The **agent** writes criteria, makes the change, and updates the text files in `docs/`.
 3. The **commands** do what an agent shouldn't be trusted to do from memory: run the tests, record the real results, capture real output, take screenshots, and build the Office files.
-
 4. The **hook** records what the agent ran and changed. Claude Code runs it after each tool call, so the agent doesn't decide what goes in.
 
-Nothing blocks the agent yet if it skips a step. A hook that compares its claims with the ledger is planned as F05.
+5. The **stop gate** is a second hook, which runs when the agent finishes. If the agent says the work is done but it isn't proved, the gate sends it back with the reason.
+
+The ledger and the gate work in Claude Code only. Other agents follow the skill, but nothing holds them to it.
+
+## How the stop gate decides
+
+```mermaid
+flowchart TD
+  stop([Agent finishes]) --> changed{Changed project files?}
+  changed -->|no| go([Let it go])
+  changed -->|yes| claim{Says it's done?}
+  claim -->|no| go
+  claim -->|yes| accepted{Accepted by the user?}
+  accepted -->|yes| go
+  accepted -->|no| proved{Proved?}
+  proved -->|yes| go
+  proved -->|no| tries{Three tries already?}
+  tries -->|no| block([Send it back with the reason])
+  tries -->|yes| tell([Let it go and tell the user])
+```
+
+"Proved" means that the evidence is complete, matches the current files, cites only commands that the ledger says ran after the last edit, and gives a verdict that agrees with the message. The project documents must be up to date too.
+
+**The user's override.** The user can type `/exhibit:accept` and a reason. Claude Code tells the hook what was typed, and refuses if the agent tries to run the command. The hook writes the decision to the ledger, with a fingerprint of the files, and to `docs/testing/accepted/` for the team. The gate trusts only the ledger entry, and only while the files still match.
+
+**Limits.** An agent that set out to deceive could still get past it, for example by editing the ledger file or starting another Claude Code session that types the command. The gate is there to catch skipped steps and overconfidence, not an attacker. It also recognises claims by their wording, and lets an unclear message through.
 
 ## Components
 
@@ -44,6 +69,8 @@ Nothing blocks the agent yet if it skips a step. A hook that compares its claims
 | File formats | Read and write Excel, write Word, read Markdown, lay out diagrams | `xlsx.py`, `docx.py`, `markdown.py`, `diagram.py` |
 | Screenshots | Drive an installed Chrome, Edge or Chromium | `browser.py` |
 | Ledger hook | Records each command and edit in Claude Code. It runs in the background, and any error is ignored so that it can't disturb the user's work | `hooks/`, `hookio.py`, `ledger.py` |
+| Stop gate | Recognises a claim that the work is done, and sends the agent back if it isn't proved. If the gate itself fails, the agent is let go and the user is told | `claims.py`, `gate.py` |
+| Override | Records the user's decision to accept work that isn't proved | `commands/accept.md`, `accepted.py` |
 | Running commands | Run the project's commands, with a time limit, and remove private paths from the output | `shell.py` |
 | Packaging | One manifest for each agent that has a plugin format | `.claude-plugin/`, `.cursor-plugin/`, `.agents/` |
 
@@ -110,9 +137,10 @@ There is no database. Everything is a file in the user's own project:
 | Where | What | Shared through Git |
 |---|---|---|
 | `docs/testing/` | Requirements, test cases, rounds, the workbook and a Markdown report | Yes |
+| `docs/testing/accepted/` | One file for each time the user accepted work that wasn't proved: who, when, why and what was missing | Yes |
 | `docs/architecture/`, `docs/deployment/` | Markdown, pictures and Word files | Yes |
 | `.evidence/` | Each task's criteria, evidence and raw logs | No, unless the user chooses to |
-| `.evidence/.ledger/` | One file per session: each command with its exit code, and each edited file with its hash. Output is kept only as a hash | Never |
+| `.evidence/.ledger/` | One file per session: each command with its exit code, and each edited file with its hash. Output is kept only as a hash. Also the gate's count of tries | Never |
 
 Rules that must always hold:
 - The text files are the source of truth. The Office files can always be rebuilt from them.
@@ -129,6 +157,9 @@ Rules that must always hold:
 | Text files as the source, Office files built from them | Git can't merge Excel or Word files | Editing the Office files directly |
 | Drive an installed browser directly | Most computers have Chrome or Edge, but not Node | Playwright only, though it's still supported |
 | Hooks in `hooks/claude-code.json` | Other agents load `hooks/hooks.json` by default, and their formats differ | The default file name |
+| One override covers the files exactly as they are | The user accepts what they've seen, not what comes next | An override for the whole task or session |
+| The override is a typed command | Claude Code can tell that the user typed it | A choice shown by the agent, which would word the question |
+| The gate stops after three tries | An agent that can't fix something must not loop | Blocking until it's proved |
 | The hook tries `python3`, `python`, then `py` | On Windows the first two can be placeholders that only open the Microsoft Store | `python3` only |
 | Mermaid flowcharts, drawn as Word shapes | One source gives a diagram on GitHub and in Word | Sending diagrams to an online service |
 | `PASS`, `FAIL`, and honest gaps | "Should work" hides risk | Partial or confidence scores |

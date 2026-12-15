@@ -12,13 +12,13 @@
 
 ## What each agent gets
 
-Every agent gets the same skill: criteria first, then evidence with a verdict, and project documents that are kept up to date. The hard block on an unproven "done" is planned for Claude Code only.
+Every agent gets the same skill: criteria first, then evidence with a verdict, and project documents that are kept up to date. The stop gate, which blocks an unproven "done", and `/exhibit:accept` work in Claude Code only. Cursor and GitHub Copilot CLI may list the command, but nothing is recorded there.
 
 `npx skills` copies only the skill folder, so `scripts/exhibit.py` isn't included. Evidence written that way says `Fingerprint: UNAVAILABLE`, and the agent can update the documents' text files but can't run test rounds, take screenshots with `exhibit.py shot`, or build the Excel and Word files.
 
-## Ledger hook
+## Hooks: the ledger, the stop gate and the override
 
-The hook that records commands and edits is for Claude Code. It needs Python 3.8 or later as `python3`, `python` or `py`. Without one, nothing is recorded and your work isn't affected.
+These are for Claude Code. They need Python 3.8 or later as `python3`, `python` or `py`. Without one, nothing is recorded or blocked, and `/exhibit:accept` says that it did nothing. The override relies on Claude Code's `UserPromptExpansion` hook. It was tested with 2.1.346, and older versions may not have it.
 
 | Where | Tested |
 |---|---|
@@ -64,4 +64,4 @@ Exhibit doesn't need one to build the test workbook. To open and fill it in:
 
 - `python scripts/set_version.py 0.1.2` sets the version for every agent, and the tests fail if any plugin is out of step. Codex and Copilot CLI read `.claude-plugin/plugin.json`, so they have no version of their own.
 - **Don't add `hooks/hooks.json`.** Cursor, Codex and Copilot CLI load that path by default, and Cursor's hook format isn't the same as Claude Code's. Claude Code's hooks are in `hooks/claude-code.json`, which only `.claude-plugin/plugin.json` points to.
-- The hook command ends in `$true` so that it works in both shells: `sh` reads it as nothing and loads `hooks/ledger`, and PowerShell reads it as `True` and loads `hooks/ledgerTrue.cmd`.
+- Every hook runs the same command, which tries `python3`, `python` and `py` in turn. The first one that works reads the input, so the others find nothing to do. Use only `;` and the plugin's own path in it, because it must run in `sh` and in Windows PowerShell 5.1. `exhibit.py hook` works out which hook it is from the input.

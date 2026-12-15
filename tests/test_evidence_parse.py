@@ -37,6 +37,10 @@ class CriteriaTest(unittest.TestCase):
         self.assertEqual(criteria.items, {1: "A", 2: "B"})
         self.assertEqual(criteria.keep, {1})
 
+    def test_baselines_may_come_first(self):
+        for start in ("Request: x\nBaselines: n/a\n", "Task: x\nBaselines: n/a\n\nCriteria:\n"):
+            self.assertEqual(self.parse(start + "1. A\n2. B\nChanged: #2 added\n3. Not a criterion\n").numbers, [1, 2])
+
 
 class EvidenceTest(unittest.TestCase):
     def test_reads_a_loosely_formatted_file(self):

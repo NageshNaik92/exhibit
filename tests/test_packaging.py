@@ -1,5 +1,8 @@
 import json
+import re
 import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -45,6 +48,36 @@ class ManifestTest(unittest.TestCase):
             marketplace = load(name)
             self.assertEqual(marketplace["name"], "nageshnaik92", name)
             self.assertEqual([p["name"] for p in marketplace["plugins"]], ["exhibit"], name)
+
+
+class ReleaseTest(unittest.TestCase):
+    """What people and installers expect to find in the plugin."""
+
+    def shipped(self):
+        names = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=str(ROOT), stdout=subprocess.PIPE).stdout
+        return [ROOT / name for name in names.decode("utf-8").split("\0") if name and (ROOT / name).is_file()]
+
+    def test_icon_is_a_large_square_png(self):
+        data = (ROOT / load(".claude-plugin/plugin.json")["icon"]).read_bytes()
+        self.assertEqual((data[:8], data[12:16], data[-8:-4]), (b"\x89PNG\r\n\x1a\n", b"IHDR", b"IEND"))
+        width, height = struct.unpack(">II", data[16:24])
+        self.assertEqual(width, height)
+        self.assertTrue(512 <= width <= 2048 and len(data) < 2000000)
+
+    def test_readme_answers_the_usual_questions(self):
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        for heading in ("Install", "Try it", "Privacy", "If something goes wrong"):
+            self.assertIn("\n## %s\n" % heading, text)
+        self.assertGreaterEqual(len(re.findall(r'(?m)^\| "[^|]+" \|', text.split("## Try it")[1].split("\n## ")[0])), 3)
+
+    def test_files_are_small_and_hold_no_credentials(self):
+        files = self.shipped()
+        self.assertLess(len(files), 500)
+        secret = re.compile(rb"ghp_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|sk-ant-[a-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY")
+        for path in files:
+            data = path.read_bytes()
+            self.assertLess(len(data), 250000, path)
+            self.assertIsNone(secret.search(data), path)
 
 
 class SetVersionTest(unittest.TestCase):

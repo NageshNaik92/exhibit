@@ -11,3 +11,5 @@ REQ-009,Screens are proved with screenshots that were opened and described,F07,A
 REQ-010,Architecture and deployment documents in Word stay up to date with the code and show real screens or real command output,F12,Active,Nagesh Naik,2026-12-14
 REQ-011,"The Word documents can be read and updated with or without Word, on Windows, macOS and Linux",User request,Active,Nagesh Naik,2026-12-14
 REQ-012,"What the agent ran and changed is recorded independently of the agent, without getting in the user's way",F04,Active,Nagesh Naik,2026-12-14
+REQ-013,"In Claude Code, the agent can't finish with a claim that isn't proved, and is told what's missing",F05,Active,Nagesh Naik,2026-12-15
+REQ-014,"The user can accept unproved work, and the decision is recorded with who, when, why and what wasn't proved",User request,Active,Nagesh Naik,2026-12-15

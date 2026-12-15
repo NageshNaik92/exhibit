@@ -172,6 +172,12 @@ If you edit or delete any project file after this, the evidence is stale. Go bac
 2. Run the round. Report the totals and each failure. Don't fix failures unless the user asks.
 3. Manual test cases stay `NOT RUN` until someone does them. The user can fill them in in the workbook, using any spreadsheet app, or tell you the result. [references/test-workbook.md](references/test-workbook.md) explains both.
 
+## When Exhibit stops you
+
+In Claude Code, Exhibit checks your message when you finish. If it says the work is done but the proof is missing or out of date, you get a message that starts with `Exhibit:`. Fix what it names. Don't reword the message to get past it.
+
+Only the user can accept unproved work, by typing `/exhibit:accept` and a reason. Never run that command, write to `.evidence/.ledger/` or `docs/testing/accepted/`, or press the user to accept. If they do accept, leave the verdict as it is and say what wasn't proved.
+
 ## When you're stuck
 
 Don't lower the bar and don't loop. Write the verdict `BLOCKED` with a `Needs:` line that says exactly what you need from the human, such as `Needs: read access to the ANALYTICS.RAW schema`.
