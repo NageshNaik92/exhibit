@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.1.5]
+
+
+### Added
+- Stop gate: in Claude Code, the agent can't finish with "done" if it changed project files and the evidence is missing, incomplete or out of date, cites a command that didn't run, or says `NOT DONE`. Out-of-date project documents stop it too. It's told what's missing, and let go after three tries (F05).
+- `/exhibit:accept <why>`: lets you accept the work anyway. Only you can run it, and it lasts until a project file changes. Who, when, why and what wasn't proved are recorded in `docs/testing/accepted/`, and shown in the test report, the workbook and `exhibit.py report`.
+
+### Changed
+- All hooks now go through one command, `exhibit.py hook`, which replaces `exhibit.py ledger` and the launcher files.
+- The README has examples to try, a privacy section and help with common problems. The plugin has an icon.
+
+### Fixed
+- Criteria written below the `Baselines:` line are now read.
+
 ## [0.1.4]
 
 ### Added

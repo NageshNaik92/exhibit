@@ -22,6 +22,8 @@ FOLDER = "docs/testing"
 WORKBOOK, REPORT = "Test-Cases.xlsx", "Test-Report.md"
 REQUIREMENTS, CASES, RESULTS = "Requirements", "Test cases", "Round results"
 BASE_SHEET = "_exhibit"
+ACCEPTED, ACCEPTED_SHEET = "accepted", "Accepted unproved"
+ACCEPTED_COLUMNS = ["Date", "Who", "Reason", "What wasn't proved", "Version", "Code fingerprint"]
 FILES = {REQUIREMENTS: "requirements.csv", CASES: "test-cases.csv"}
 COLUMNS = {
     REQUIREMENTS: ["ID", "Requirement", "Source", "Status", "Added by", "Added on"],
@@ -52,6 +54,7 @@ class TestDocs:
     folder: Path
     tables: Dict[str, List[dict]] = field(default_factory=lambda: {REQUIREMENTS: [], CASES: []})
     rounds: List[dict] = field(default_factory=list)  # oldest first
+    accepted: List[dict] = field(default_factory=list)  # oldest first
 
     @property
     def requirements(self):
@@ -90,6 +93,7 @@ def load(root):
         docs.tables[table] = _load_csv(path, COLUMNS[table])
     docs.rounds = [_load_round(path) for path in sorted((docs.folder / "rounds").glob("*.json"))]
     docs.rounds.sort(key=lambda record: record["date"])
+    docs.accepted = load_accepted(root)
     return docs
 
 
@@ -170,6 +174,21 @@ def _load_round(path):
         return record
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise DocsError("%s/rounds/%s can't be read: %s" % (FOLDER, path.name, error))
+
+
+def load_accepted(root):
+    """Return the user's decisions to accept work that wasn't proved, oldest first."""
+    found = []
+    for path in sorted((folder_of(root) / ACCEPTED).glob("*.json")):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8-sig"))
+            unproved = record["not proved"]
+            record = {name: str(record[name]) for name in ("date", "by", "reason", "version", "fingerprint")}
+            record["not proved"] = [str(item) for item in unproved]
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise DocsError("%s/%s/%s can't be read: %s" % (FOLDER, ACCEPTED, path.name, error))
+        found.append(record)
+    return sorted(found, key=lambda record: record["date"])
 
 
 def linked(case):
@@ -544,6 +563,12 @@ def _tables(docs):
     return requirements, cases, rounds, results
 
 
+def _accepted_rows(docs):
+    return [ACCEPTED_COLUMNS] + [
+        [r["date"], r["by"], r["reason"], "\n".join(r["not proved"]), r["version"], r["fingerprint"][:12]]
+        for r in reversed(docs.accepted)]
+
+
 def workbook_sheets(docs):
     requirements, cases, rounds, results = _tables(docs)
     colours = [("PASS", "good"), ("PASSED", "good"), ("FAIL", "bad"), ("FAILED", "bad"), ("NO TESTS", "bad"),
@@ -566,7 +591,7 @@ def workbook_sheets(docs):
     def choices(names):
         return {i: CHOICES[name] for i, name in enumerate(names) if name in CHOICES}
 
-    return [
+    sheets = [
         xlsx.Sheet("Summary", _summary_rows(docs), [24, 60, 16, 18], colours=colours),
         xlsx.Sheet(REQUIREMENTS, requirements, [10, 60, 24, 10, 18, 12, 24, 16], 1, choices(requirements[0]), colours),
         xlsx.Sheet(CASES, cases, [9, 14, 16, 42, 11, 76, 34, 10, 18, 12, 12, 30], 1, choices(cases[0]), colours),
@@ -574,6 +599,9 @@ def workbook_sheets(docs):
         xlsx.Sheet(RESULTS, styled, [32, 11, 42, 12, 11, 44, 18, 14, 36], 1, choices(headings), colours),
         xlsx.Sheet(BASE_SHEET, base, hidden=True),
     ]
+    if docs.accepted:
+        sheets.insert(-1, xlsx.Sheet(ACCEPTED_SHEET, _accepted_rows(docs), [18, 18, 50, 60, 22, 16], 1))
+    return sheets
 
 
 def _facts(docs):
@@ -590,6 +618,8 @@ def _facts(docs):
         last = docs.rounds[-1]
         facts.append(("Latest round", "%s, by %s, version %s: %d passed, %d failed, %d not run"
                       % ((last["date"], last["by"], last["version"] or "not recorded") + round_counts(last))))
+    if docs.accepted:
+        facts.append(("Accepted without full proof", "%d recorded" % len(docs.accepted)))
     return facts, active
 
 
@@ -624,6 +654,8 @@ def report(docs):
         last = docs.rounds[-1]["round"]
         lines += _markdown("Results of the latest round", [results[0]] + [r for r in results[1:] if r[0] == last],
                            ["Test case", "What it checks", "Result", "Actual result", "Tester", "Notes"])
+    if docs.accepted:
+        lines += _markdown("Accepted without full proof", _accepted_rows(docs), ACCEPTED_COLUMNS[:5])
     return "\n".join(lines) + "\n"
 
 

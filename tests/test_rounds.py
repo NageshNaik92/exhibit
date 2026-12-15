@@ -80,7 +80,7 @@ class RunTest(RoundCase):
         self.assertTrue((self.root / ".evidence" / "rounds" / name / "TC-001.log").is_file())
         git(self.root, "add", "-A")
         git(self.root, "commit", "-qm", "round")
-        self.assertNotIn("TC-001.log", rounds._git(self.root, "ls-files"))
+        self.assertNotIn("TC-001.log", rounds.git_output(self.root, "ls-files"))
 
     def test_does_not_start_with_broken_documents(self):
         self.use(self.command(1, "python touch.py", Requirements="REQ-005"))

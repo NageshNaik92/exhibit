@@ -10,7 +10,7 @@ import os
 import re
 from pathlib import Path
 
-from . import hookio
+from .fingerprint import fingerprint
 from .paths import evidence_dir
 
 VERSION = 1
@@ -34,17 +34,22 @@ HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n).*?^\s*\3\s*$", re.S | re
 QUOTED = re.compile(r"(>\s*)?(\"(?:\\.|[^\"\\])*\"|'[^']*')", re.S)
 
 
-def main():
-    """The hook itself."""
-    return hookio.safe_main(_record)
-
-
-def _record():
-    event = hookio.read_stdin_json()
-    root = hookio.project_root(event)
+def record(event, root):
+    """The PostToolUse and PostToolUseFailure hooks."""
     line = describe(event, root)
-    if line:
-        append(ledger_path(root, event.get("session_id")), line)
+    if not line:
+        return
+    path = ledger_path(root, event.get("session_id"))
+    first = not path.exists()
+    append(path, line)
+    if first and not line["changes_files"]:
+        # The gate uses this to tell whether later commands really changed anything.
+        mark(path, "start", fingerprint=fingerprint(root))
+
+
+def mark(path, event, **details):
+    """Add a line about something other than a tool call."""
+    append(path, dict({"v": VERSION, "ts": now(), "event": event}, **details))
 
 
 def ledger_path(root, session):
@@ -65,12 +70,15 @@ def describe(event, root):
         details = None
     if details is None:
         return None
-    line = {"v": VERSION, "ts": datetime.datetime.now().astimezone().isoformat(timespec="milliseconds"),
-            "session": event.get("session_id"), "tool": tool}
+    line = {"v": VERSION, "ts": now(), "session": event.get("session_id"), "tool": tool}
     if event.get("agent_id"):
         line["agent"] = event["agent_id"]
     line.update(details)
     return line
+
+
+def now():
+    return datetime.datetime.now().astimezone().isoformat(timespec="milliseconds")
 
 
 def _command(event, given, failed, root):
@@ -122,12 +130,16 @@ def _relative(path, folder):
 
 def changes_files(command, root=None):
     """Return True if a command is sure to change files in the project."""
-    text = HEREDOC.sub(r"\1", command)
-    # Text in quotes isn't a command, but it can be the file that output goes to.
-    text = QUOTED.sub(lambda found: found.group(0) if found.group(1) else '""', text)
+    text = unquoted(command)
     if CHANGES.search(text):
         return True
     return any(_in_project(target.strip("\"'"), root) for target in REDIRECT.findall(text))
+
+
+def unquoted(command):
+    """Remove text that isn't part of the command itself, but keep the files that output goes to."""
+    text = HEREDOC.sub(r"\1", command)
+    return QUOTED.sub(lambda found: found.group(0) if found.group(1) else '""', text)
 
 
 def _in_project(target, root):

@@ -1,6 +1,7 @@
 """Show the latest evidence, for a person or for a pull request."""
 import subprocess
 
+from . import accepted
 from .evidence import parse_evidence, validate_task
 from .fingerprint import UNAVAILABLE, fingerprint, matches
 from .paths import evidence_dir, task_dirs
@@ -10,21 +11,25 @@ NO_EVIDENCE = "No evidence yet for this repo."
 
 def render_latest(root):
     task, newer = _latest_with_evidence(root)
+    decision = accepted.for_current_files(root)
     if task is None:
-        return NO_EVIDENCE
+        return "\n\n".join([NO_EVIDENCE] + ([_decision(decision)] if decision else []))
     text = (task / "EVIDENCE.md").read_text(encoding="utf-8-sig", errors="replace").rstrip()
     lines = [text, "", "Task folder: %s" % _relative(root, task)]
     lines.append("Fingerprint matches: %s" % _fingerprint_status(root, parse_evidence(task / "EVIDENCE.md")))
     if newer:
         lines.append("Newer task without evidence: %s" % _relative(root, newer))
     lines += ["Problem: %s" % p.message for p in validate_task(task)]
+    if decision:
+        lines.append(_decision(decision))
     return "\n".join(lines)
 
 
 def render_pr(root):
     task, _ = _latest_with_evidence(root)
+    decision = accepted.for_current_files(root)
     if task is None:
-        return NO_EVIDENCE
+        return "\n\n".join([NO_EVIDENCE] + (["**%s**" % _decision(decision)] if decision else []))
     evidence = parse_evidence(task / "EVIDENCE.md")
     results = [row.result for row in evidence.rows]
     lines = [
@@ -40,12 +45,18 @@ def render_pr(root):
     status = _fingerprint_status(root, evidence)
     if status != "yes":
         lines += ["", "Fingerprint matches: %s" % status]
+    if decision:
+        lines += ["", "**%s**" % _decision(decision)]
     proofs = list(dict.fromkeys(path for row in evidence.rows for path in row.proof_paths))
     if proofs:
         lines += ["", "<details>", "<summary>Proof files (%d)</summary>" % len(proofs), ""]
         lines += _proof_list(root, task, proofs)
         lines += ["", "</details>"]
     return "\n".join(lines)
+
+
+def _decision(record):
+    return "Accepted without full proof by %s on %s: %s" % (record["by"], record["date"], record["reason"])
 
 
 def _latest_with_evidence(root):
