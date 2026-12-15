@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+- Data checks: for a change to SQL, dbt models, pipelines or loads, the agent records a baseline, then checks the row count, that the key is unique and never null, that keys match the source both ways, the columns, new nulls and dbt tests. Queries are read-only and saved with their results (F06).
+- SQL guides for BigQuery, Databricks, DuckDB, MySQL and MariaDB, Oracle, Postgres, Redshift, Snowflake and SQL Server, and a guide to running queries with dbt, the Snowflake CLI, SnowSQL, `duckdb`, `psql`, `bq`, `sqlite3`, `sqlcmd`, `mysql`, `mariadb`, `sqlplus`, `dbsqlcli` or a database tool. The standard queries also work on Oracle, and on MySQL before 8.0.31 through its guide.
+
+### Changed
+- The stop gate also checks that database commands cited in the evidence really ran: `bq`, `sqlite3`, `sqlcmd`, `mysql`, `mariadb`, `sqlplus` and `dbsqlcli`. It recognises a tool given with its full path or `.exe` too.
+
 ## [0.1.5]
 
 

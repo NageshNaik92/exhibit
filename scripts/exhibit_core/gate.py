@@ -21,8 +21,10 @@ ACCEPT = "To accept the work as it is, type /exhibit:accept and why."
 
 # Saving work and installing packages aren't work that needs proof.
 ROUTINE = re.compile(r"\b(?:git\s|(?:npm|pnpm|yarn|bun)\s+(?:install|ci)\b|pip3?\s+(?:un)?install\b)[^;&|\n]*")
-TOOLS = {"dbt", "pytest", "npm", "npx", "pnpm", "yarn", "python", "snow", "snowsql", "duckdb", "psql", "playwright",
-         "make", "go", "cargo", "mvn", "gradle", "node", "dotnet"}
+TOOLS = {"dbt", "pytest", "npm", "npx", "pnpm", "yarn", "python", "playwright", "make", "go", "cargo", "mvn", "gradle", "node",
+         "dotnet",
+         # databases
+         "snow", "snowsql", "duckdb", "psql", "bq", "sqlite3", "sqlcmd", "mysql", "mariadb", "sqlplus", "dbsqlcli"}
 PYTHON = re.compile(r"(?<![\w.-])(?:python[\d.]*|py)(?:\.exe)?[\"']?(?:\s+-[23][\d.]*)?(?=\s)", re.I)
 SAME_TIME = 2  # seconds. Hooks run in the background, so lines this close can be in the wrong order.
 
@@ -179,9 +181,15 @@ def _command_words(cited):
     """Return the first two words of a command that's certain to be one, or nothing."""
     for part in re.split(r"&&|\|\||[;|\n]", PYTHON.sub("python", cited + " ")):
         words = part.split()
-        if words and words[0] in TOOLS:
-            return words[:2]
+        if words and _tool(words[0]) in TOOLS:
+            return [_tool(words[0])] + words[1:2]
     return []
+
+
+def _tool(word):
+    """dbt, "C:/venv/Scripts/dbt.exe" and /usr/bin/dbt are all dbt."""
+    name = re.split(r"[\\/]", word.strip("\"'"))[-1].lower()
+    return re.sub(r"\.(exe|cmd|bat)$", "", name)
 
 
 def _round_commands(root):

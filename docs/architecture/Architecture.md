@@ -55,12 +55,19 @@ flowchart TD
 
 **Limits.** An agent that set out to deceive could still get past it, for example by editing the ledger file or starting another Claude Code session that types the command. The gate is there to catch skipped steps and overconfidence, not an attacker. It also recognises claims by their wording, and lets an unclear message through.
 
+## How data is checked
+
+When a task changes SQL, dbt models, pipelines or loads, the skill sends the agent to the data checks guide. For each changed table, the agent records the row count, key counts and columns before its first edit. After its last edit, it runs the same queries again, plus checks that the key is unique and never null, that keys match the source table both ways, and, in a dbt project, that `dbt build` passes.
+
+Exhibit doesn't connect to any database itself. The agent runs each query with the tool the project already uses, such as dbt, the Snowflake CLI, `duckdb`, `psql` or `sqlcmd`, signed in the way the project already is. Each query and its result are saved in the task folder, and the command goes in the evidence, so the stop gate can check that it really ran.
+
 ## Components
 
 | Part | What it's responsible for | Where |
 |---|---|---|
 | Skill | The six steps, the naming rules, and when to update each document | `skills/exhibit/SKILL.md` |
 | Guides | Detail the agent reads when it needs it: evidence, verdicts, the workbook, UI checks and project documents | `skills/exhibit/references/` |
+| Data checks | Which checks to run on a changed table, the read-only queries for nine databases, from DuckDB to Oracle, and how to run them with the project's own tools | `references/data-checks.md`, `references/sql/`, `references/runners.md` |
 | Templates | Starting points for criteria, evidence and the two Word documents | `skills/exhibit/templates/` |
 | Command line | Reads the arguments and calls the parts below | `scripts/exhibit.py` |
 | Evidence | Finds task folders, fingerprints the code, checks evidence against the rules and reports on it | `paths.py`, `fingerprint.py`, `evidence.py`, `report.py` |
@@ -153,6 +160,7 @@ Rules that must always hold:
 
 | Decision | Why | Turned down |
 |---|---|---|
+| Data checks run with the project's own tools | Each warehouse has its own tool and sign-in, and the agent can already run them | A database driver for each warehouse inside Exhibit |
 | Python standard library only | Works after install with nothing else to set up | `openpyxl`, `python-docx`, which need installing |
 | Text files as the source, Office files built from them | Git can't merge Excel or Word files | Editing the Office files directly |
 | Drive an installed browser directly | Most computers have Chrome or Edge, but not Node | Playwright only, though it's still supported |

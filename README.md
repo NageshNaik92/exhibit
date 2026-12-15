@@ -4,7 +4,7 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-**Status: early release.** Detailed data checks and a demo project are still to come. The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed, and stops it from saying "done" without proof.
+**Status: early release.** A demo project is still to come. The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed, and stops it from saying "done" without proof.
 
 ## Install
 
@@ -57,7 +57,7 @@ Start a new session in your project and ask for something. Exhibit joins in by i
 
 | Ask | What happens |
 |---|---|
-| "Add a discount column to the orders report, and prove the totals still match." | The agent writes down what must be true, records the row counts before it starts, makes the change, and saves the query results that prove each point |
+| "Add the customer's name to fct_orders." | Before it starts, the agent records the row count, key counts and columns. Afterwards it checks that each order is still there once, that no key is null, that every order in the source is in the table and the other way round, and that `dbt build` passes. A join that duplicates orders is caught |
 | "Add an Export button to the Orders page and show me that it works." | It tests the button in a browser, opens and describes the screenshot, and adds test cases to the workbook |
 | "Run an Exhibit test round and tell me what fails." | It runs every automated test case and records who ran them, when, and each result |
 
@@ -95,6 +95,21 @@ The agent's working notes and raw logs go in `.evidence/`. They stay on your com
 
 **In Claude Code, Exhibit also keeps a ledger:** one line for each command the agent runs and each file it edits, in `.evidence/.ledger/`. It's written by a hook, not by the agent. It keeps the text of each command, so it stays on your computer and out of Git. Output is stored only as a hash. You can delete the folder at any time.
 
+## Data checks
+
+For any change to SQL, dbt models, pipelines or loads, the agent checks the data, not just the code, without being asked:
+
+| Check | Passes when |
+|---|---|
+| Row count against the count before the change | It's the same, or the difference is explained |
+| The key is unique, and never null | No key appears twice, and none is missing |
+| Keys match the source table, both ways | None are missing and none are extra |
+| The columns | Only the intended columns changed |
+| Changed columns | They didn't gain nulls |
+| dbt tests, in dbt projects | `dbt build` passes |
+
+It runs read-only queries with the tools your project already uses: dbt, the Snowflake CLI or SnowSQL, `duckdb`, `psql`, `bq`, `sqlite3`, `sqlcmd`, `mysql` or `mariadb`, `sqlplus`, `dbsqlcli`, or a database tool you've given it. There are guides for BigQuery, Databricks, DuckDB, MySQL and MariaDB, Oracle, Postgres, Redshift, Snowflake and SQL Server, and standard SQL for the rest. If it can't reach the database, it says so rather than guessing.
+
 ## The stop gate
 
 In Claude Code, the agent can't finish with "done" or "fixed" if it changed project files and:
@@ -125,11 +140,12 @@ If the agent is still trying, press Esc first.
 | What | Where | Who sees it |
 |---|---|---|
 | The text of each command the agent runs, its exit code, and the path and hash of each file it edits | `.evidence/.ledger/` | Only you. Git ignores it |
-| Evidence, screenshots and command output | `.evidence/` | Only you, unless you choose to share it |
+| Evidence, screenshots, command output, and the data checks' queries and results | `.evidence/` | Only you, unless you choose to share it |
 | Test, architecture and deployment documents, with the Git name of whoever did the work | `docs/` | Anyone who can see your repo |
 
 - When the agent finishes, the stop gate reads its last message to see whether it says the work is done. The message isn't stored.
-- Test rounds run your project's own commands, and screenshots open the page the agent asks for. Those can use the network if your project does.
+- Test rounds run your project's own commands, data checks query your own database with your own tools, and screenshots open the page the agent asks for. Those can use the network if your project does. Exhibit itself connects to nothing.
+- Data checks save counts, sums and keys, not other columns, so customer details stay out of the evidence.
 - A command's text can include a password if one was typed into it. Delete `.evidence/.ledger/` at any time. Exhibit keeps files until you delete them.
 
 ## If something goes wrong
