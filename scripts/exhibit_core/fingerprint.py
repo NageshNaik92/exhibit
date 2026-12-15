@@ -10,7 +10,7 @@ from pathlib import Path
 
 UNAVAILABLE = "UNAVAILABLE"
 # Exhibit writes its own records here, so they don't count as changes.
-IGNORED = (".evidence/", "docs/testing/", "docs/architecture/Architecture.", "docs/architecture/images/",
+IGNORED = (".evidence/", "exhibit.yml", "exhibit.yaml", "exhibit.json", "docs/testing/", "docs/architecture/Architecture.", "docs/architecture/images/",
            "docs/deployment/Deployment.", "docs/deployment/images/")
 SKIP_DIRS = {".git", "node_modules", "target", ".venv"}
 MAX_FILES = 20000
@@ -31,11 +31,19 @@ def fingerprint_details(root):
     """Return (fingerprint, partial). partial is True if files were left out."""
     root = Path(root)
     try:
+        ignored = ignored_for(root)
         if _in_git(root):
-            return _git_fingerprint(root), False
-        return _plain_fingerprint(root)
+            return _git_fingerprint(root, ignored), False
+        return _plain_fingerprint(root, ignored)
     except (GitError, OSError):
         return UNAVAILABLE, False
+
+
+def ignored_for(root):
+    """What doesn't count, including the evidence folder if exhibit.yml moves it."""
+    from .config import evidence_dir_name
+    folder = evidence_dir_name(root).rstrip("/") + "/"
+    return IGNORED if folder in IGNORED else IGNORED + (folder,)
 
 
 def matches(recorded, current):
@@ -72,7 +80,7 @@ def _in_git(root):
     return True
 
 
-def _git_fingerprint(root):
+def _git_fingerprint(root, ignored=IGNORED):
     """Hash every file's path, mode and content, as if it were all committed now."""
     files = {}
     for entry in _split(_git_output(root, "ls-files", "--stage", "-z")):
@@ -89,10 +97,10 @@ def _git_fingerprint(root):
             changed[path] = mode
     for path in _split(_git_output(root, "ls-files", "--others", "--exclude-standard", "-z")):
         changed[path] = _mode(root / os.fsdecode(path))
-    files.update(_current(root, {path: mode for path, mode in changed.items() if _counts(path)}))
+    files.update(_current(root, {path: mode for path, mode in changed.items() if _counts(path, ignored)}))
     digest = hashlib.sha256()
     for path, (mode, content) in sorted(files.items()):
-        if _counts(path):
+        if _counts(path, ignored):
             _add(digest, path)
             _add(digest, mode)
             _add(digest, content)
@@ -125,8 +133,8 @@ def _split(output):
     return [part for part in output.split(b"\0") if part]
 
 
-def _counts(path):
-    return not path.startswith(tuple(prefix.encode("ascii") for prefix in IGNORED))
+def _counts(path, ignored=IGNORED):
+    return not path.startswith(tuple(prefix.encode("utf-8") for prefix in ignored))
 
 
 def _mode(path):
@@ -137,18 +145,18 @@ def _mode(path):
     return b"100755" if executable else b"100644"
 
 
-def _plain_fingerprint(root):
+def _plain_fingerprint(root, ignored=IGNORED):
     """Outside Git, use each file's path, size and modified time."""
     entries, partial = [], False
     for folder, dirs, files in os.walk(str(root)):
         relative = Path(folder).relative_to(root).as_posix() + "/"
         prefix = "" if relative == "./" else relative
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and prefix + d + "/" not in IGNORED)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and prefix + d + "/" not in ignored)
         for name in sorted(files):
             if len(entries) >= MAX_FILES:
                 partial = True
                 break
-            if (prefix + name).startswith(IGNORED):
+            if (prefix + name).startswith(ignored):
                 continue
             path = Path(folder) / name
             try:

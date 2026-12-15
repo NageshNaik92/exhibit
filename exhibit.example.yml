@@ -1,0 +1,53 @@
+# Exhibit settings for this project. Commit this file so the whole team gets the same rules.
+# Every setting is optional: leave one out and Exhibit uses the default shown.
+# Indent with two spaces. Check the file with: exhibit.py config
+version: 1
+
+# Where the agent keeps its private working notes. A folder inside the project.
+evidence_dir: .evidence
+# true shares the task folders through Git. Raw logs (.ledger/) are never shared.
+commit_evidence: false
+
+data:
+  # How the agent runs queries: auto | dbt | snow | snowsql | duckdb | psql | bq | sqlite3 | sqlcmd | mysql | sqlplus | dbsqlcli | mcp
+  runner: auto
+  # Which dbt models to build and test (D7). <model>+ is used if this needs state that isn't there.
+  dbt_select: "state:modified+"
+  defaults:
+    # report: any change is explained. must_equal: the count cannot change. A number such as 5 allows up to 5% without explaining
+    row_count_change: report
+    key_unique: true
+    key_not_null: true
+    measure_checksum: false
+  # The key of each table, when it isn't clear from dbt tests or constraints
+  keys:
+    fct_orders: order_id
+  # Which source each table must reconcile with, both ways
+  reconcile:
+    - model: fct_orders
+      against: stg_orders
+      key: order_id
+      tolerance: 0
+  # The work is never done while any of these is found
+  never_done_if:
+    - nulls_in: [customer_id]
+    - duplicate_keys_in: [fct_orders.order_id]
+
+ui:
+  # The running app, or auto to find it
+  base_url: auto
+  # auto | exhibit | playwright | browser-mcp
+  tool: auto
+  # desktop, mobile, or both
+  viewports: [desktop]
+
+code:
+  # The commands that test and build the project, or auto to find them
+  test_cmd: auto
+  build_cmd: auto
+
+gate:
+  # block: the agent can't say done without proof. warn: it can, and you're told what isn't proved
+  mode: block
+  # How many times one request can be sent back before Exhibit lets the agent go (1 to 8)
+  max_blocks_per_request: 3

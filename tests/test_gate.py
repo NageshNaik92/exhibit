@@ -264,6 +264,73 @@ class LoopTest(GateCase):
                                                                    "To accept the work as it is, type /exhibit:accept and why."})
 
 
+
+class SettingsTest(GateCase):
+    """The gate's mode and limit come from exhibit.yml, and a bad file never stops anything."""
+
+    def settings(self, text):
+        write(self.root / "exhibit.yml", text)
+
+    def test_warn_mode_from_the_file(self):
+        self.settings("gate:\n  mode: warn\n")
+        self.edit()
+        for request in ("p1", "p2"):
+            answer = self.stop(request=request)
+            self.assertNotIn("decision", answer)
+        self.edit("print(3)\n")
+        self.assertIn("this isn't proved", self.stop(request="p3")["systemMessage"])
+
+    def test_limit_from_the_file(self):
+        self.settings("gate:\n  max_blocks_per_request: 1\n")
+        self.edit()
+        self.assertBlocked(self.stop(), "no evidence")
+        self.assertIn("stopped blocking after 1 attempts", self.stop()["systemMessage"])
+
+    def test_a_bad_file_keeps_the_defaults_and_says_so_once(self):
+        self.settings("gate:\n   mode: warn\n")
+        self.edit()
+        first = self.stop()
+        self.assertBlocked(first, "no evidence")
+        self.assertIn("Exhibit couldn't use exhibit.yml, line 2: is indented by 3 spaces", first["systemMessage"])
+        self.assertNotIn("systemMessage", self.stop())
+        self.assertEqual(self.stop("What next?", request="p2"), {})
+
+    def test_said_even_when_there_is_nothing_to_check(self):
+        self.settings("gate:\n  mode: sometimes\n")
+        self.assertIn("block or warn", self.stop("What next?")["systemMessage"])
+        self.assertEqual(self.stop("What next?"), {})
+
+    def test_the_agent_cannot_loosen_its_own_gate(self):
+        self.edit()
+        self.settings("gate:\n  mode: warn\n  max_blocks_per_request: 8\n")
+        self.record("Edit", file_path="exhibit.yml")
+        answer = self.stop()
+        self.assertBlocked(answer, "no evidence")
+        self.assertIn("kept its default rules", answer["systemMessage"])
+        self.stop()
+        self.stop()
+        self.assertIn("stopped blocking after 3 attempts", self.stop()["systemMessage"])
+
+    def test_nor_with_a_command(self):
+        self.settings("gate:\n  mode: block\n")
+        self.edit()
+        self.run_command("sed -i 's/block/warn/' exhibit.yml")
+        self.settings("gate:\n  mode: warn\n")
+        self.assertBlocked(self.stop(), "no evidence")
+
+    def test_changing_only_the_settings_needs_no_proof(self):
+        self.settings("gate:\n  mode: block\n")
+        self.record("Edit", file_path="exhibit.yml")
+        self.assertEqual(self.stop(), {})
+
+    def test_a_stricter_change_by_the_agent_applies(self):
+        self.edit()
+        self.settings("gate:\n  max_blocks_per_request: 1\n")
+        self.record("Edit", file_path="exhibit.yml")
+        self.assertBlocked(self.stop(), "no evidence")
+        self.assertIn("stopped blocking after 1 attempts", self.stop()["systemMessage"])
+
+
 class FaultTest(GateCase):
     def test_a_fault_lets_the_agent_go_with_a_note(self):
         self.edit()
