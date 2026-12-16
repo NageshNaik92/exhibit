@@ -2,10 +2,10 @@
 
 <!-- Built by Exhibit. Edit the .csv files or Test-Cases.xlsx instead. -->
 
-- **Requirements:** 18 active, 15 fully passing
-- **Test cases:** 78 active: 74 passing, 0 failing, 4 not run
-- **Test rounds:** 10 recorded
-- **Latest round:** 2026-12-16 13:37, by Nagesh Naik, version a8e77b9-dirty: 65 passed, 0 failed, 13 not run
+- **Requirements:** 19 active, 15 fully passing
+- **Test cases:** 81 active: 76 passing, 0 failing, 5 not run
+- **Test rounds:** 11 recorded
+- **Latest round:** 2026-12-16 21:44, by Nagesh Naik, version 4062e9e-dirty: 64 passed, 0 failed, 17 not run
 
 ## Requirements
 
@@ -29,6 +29,7 @@
 | REQ-016 | A team can set its rules once, in a file in the repo, and every agent and the stop gate follow them; a mistake in the file never blocks anyone | TC-071, TC-072, TC-075 | PASS |
 | REQ-017 | The user can set up a project, see the latest evidence and get it ready for a pull request by typing one command each | TC-073, TC-074 | PASS |
 | REQ-018 | A new user can watch Exhibit work on a realistic dbt project on their own computer, set it up with one script on Windows, macOS or Linux, and start it again at any time | TC-076, TC-077, TC-078, TC-079 | PASS |
+| REQ-019 | A newcomer can learn what Exhibit does, install it, see how it works on its own and alongside superpowers, and find answers, using only the README and the guides it links to | TC-080, TC-081, TC-082 | PARTLY TESTED |
 
 ## Test cases
 
@@ -113,11 +114,15 @@
 | TC-077 | REQ-018 | start.py sets up the demo from a fresh clone, in a folder of its own | Manual | In a fresh clone, run python examples/duckdb-orders/scripts/start.py with a new folder, using Python 3.11 or later, on Windows, macOS and Linux. | It ends with Ready, fct_orders has 1,204 rows, the folder is a Git repo with one commit tagged demo-start and the documents in docs/, and the line it prints starts Claude Code there | PASS |
 | TC-078 | REQ-018 | reset.py puts the demo back, keeping earlier evidence unless told otherwise | Manual | In the demo folder, change a model and add a file to .evidence/, then run python scripts/reset.py, and then python scripts/reset.py --all. | After the first, the models are as they started and .evidence/ and docs/ are kept; after the second, both are as they started; fct_orders has 1,204 rows both times | PASS |
 | TC-079 | REQ-018 | In a live session, the demo prompt in DEMO.md ends with evidence that passes and the data checked | Manual | Follow DEMO.md: in the demo folder with Claude Code and the plugin, ask: Add total item value to fct_orders. | EVIDENCE.md passes exhibit.py validate, fct_orders has 1,204 rows, and the 1,388.00 of items on orders not yet in stg_orders is reported | PASS |
+| TC-080 | REQ-019 | Every link in the README, CONTRIBUTING, SECURITY, the guides and the demo pages works, and the README, questions, security page and guide to how it works cover what they promise | Automated | `python -m unittest -v tests.test_docs_pages` | exit code 0 | PASS |
+| TC-081 | REQ-019 | In a live session with superpowers and Exhibit both loaded, the demo prompt ends with Exhibit's evidence, which passes | Manual | In the demo folder, start Claude Code with both plugins and ask: Add total item value to fct_orders. | Both plugins load; EVIDENCE.md passes exhibit.py validate; fct_orders has 1,204 rows; docs/with-superpowers.md matches what happened | PASS |
+| TC-082 | REQ-019 | Someone new installs Exhibit and sees the stop gate in under 5 minutes, using only the README | Manual | Give a person who hasn't used Exhibit the README and a project, and time them from the install to the gate's first message. | Under 5 minutes, without help | NOT RUN |
 
 ## Test rounds
 
 | Round | Who | Version tested | Scope | Passed | Failed | Not run | Outcome |
 |---|---|---|---|---|---|---|---|
+| 20261216-2144-nagesh-naik | Nagesh Naik | 4062e9e-dirty | Full | 64 | 0 | 17 | INCOMPLETE |
 | 20261216-1337-nagesh-naik | Nagesh Naik | a8e77b9-dirty | Full | 65 | 0 | 13 | INCOMPLETE |
 | 20261216-0727-nagesh-naik | Nagesh Naik | 2e81142-dirty | Full | 63 | 0 | 11 | INCOMPLETE |
 | 20261216-0632-nagesh-naik | Nagesh Naik | eb781d8-dirty | Full | 58 | 0 | 11 | INCOMPLETE |
@@ -133,81 +138,84 @@
 
 | Test case | What it checks | Result | Actual result | Tester | Notes |
 |---|---|---|---|---|---|
-| TC-001 | All unit tests pass | PASS | exit code 0 · Ran 334 tests in 219.117s · OK (skipped=7) | Nagesh Naik |  |
+| TC-001 | All unit tests pass | PASS | exit code 0 · Ran 342 tests in 196.721s · OK (skipped=7) | Nagesh Naik |  |
 | TC-002 | The plugin passes strict validation | NOT RUN | claude isn't installed on this computer | Nagesh Naik |  |
 | TC-003 | SKILL.md is 200 lines or fewer | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
-| TC-004 | A tagged criterion still matches the spec's pattern | PASS | exit code 0 · Ran 4 tests in 0.002s · OK | Nagesh Naik |  |
+| TC-004 | A tagged criterion still matches the spec's pattern | PASS | exit code 0 · Ran 4 tests in 0.003s · OK | Nagesh Naik |  |
 | TC-005 | Examples list UNVERIFIED rows as #number plus a description | PASS | exit code 0 · Ran 1 test in 0.002s · OK | Nagesh Naik |  |
-| TC-006 | No skill file uses the old "Check by hand" label | PASS | exit code 0 · Ran 1 test in 0.007s · OK | Nagesh Naik |  |
+| TC-006 | No skill file uses the old "Check by hand" label | PASS | exit code 0 · Ran 1 test in 0.013s · OK | Nagesh Naik |  |
 | TC-007 | CRITERIA.md and EVIDENCE.md templates have a By: line | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
 | TC-008 | Name sources are in the same order in the skill and the format guide | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
-| TC-009 | Only three source labels are allowed | PASS | exit code 0 · Ran 1 test in 0.002s · OK | Nagesh Naik |  |
+| TC-009 | Only three source labels are allowed | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
 | TC-010 | Example folder names match the spec's pattern | PASS | exit code 0 · Ran 1 test in 0.001s · OK | Nagesh Naik |  |
-| TC-011 | By default Git offers none of the private working notes | PASS | exit code 0 · Ran 1 test in 0.165s · OK | Nagesh Naik |  |
-| TC-012 | Deleting the marked lines shares the task folders, but never the raw logs | PASS | exit code 0 · Ran 1 test in 0.129s · OK | Nagesh Naik |  |
-| TC-014 | The fingerprint ignores .evidence/ and docs/testing/ | PASS | exit code 0 · Ran 3 tests in 3.219s · OK | Nagesh Naik |  |
-| TC-015 | The fingerprint changes with any tracked, staged, deleted, binary or untracked change | PASS | exit code 0 · Ran 13 tests in 12.696s · OK | Nagesh Naik |  |
-| TC-016 | The fingerprint works outside Git, and is UNAVAILABLE if Git fails | PASS | exit code 0 · Ran 5 tests in 0.303s · OK | Nagesh Naik |  |
-| TC-017 | Criteria are parsed with their [keep] flags and Changed: lines | PASS | exit code 0 · Ran 3 tests in 0.012s · OK | Nagesh Naik |  |
-| TC-018 | validate reports exactly the known problems in every fixture | PASS | exit code 0 · Ran 4 tests in 0.081s · OK | Nagesh Naik |  |
-| TC-019 | The skill's worked examples agree with their verdicts | PASS | exit code 0 · Ran 1 test in 0.017s · OK | Nagesh Naik |  |
-| TC-020 | Task folders are listed newest first | PASS | exit code 0 · Ran 7 tests in 0.457s · OK | Nagesh Naik |  |
-| TC-021 | The report shows the fingerprint status, and the PR report has a summary, table and proof files | PASS | exit code 0 · Ran 7 tests in 8.478s · OK | Nagesh Naik |  |
-| TC-022 | The fingerprint, report and validate commands behave as specified | PASS | exit code 0 · Ran 5 tests in 7.175s · OK | Nagesh Naik |  |
+| TC-011 | By default Git offers none of the private working notes | PASS | exit code 0 · Ran 1 test in 0.185s · OK | Nagesh Naik |  |
+| TC-012 | Deleting the marked lines shares the task folders, but never the raw logs | PASS | exit code 0 · Ran 1 test in 0.177s · OK | Nagesh Naik |  |
+| TC-014 | The fingerprint ignores .evidence/ and docs/testing/ | PASS | exit code 0 · Ran 3 tests in 4.303s · OK | Nagesh Naik |  |
+| TC-015 | The fingerprint changes with any tracked, staged, deleted, binary or untracked change | PASS | exit code 0 · Ran 13 tests in 17.016s · OK | Nagesh Naik |  |
+| TC-016 | The fingerprint works outside Git, and is UNAVAILABLE if Git fails | PASS | exit code 0 · Ran 5 tests in 0.418s · OK | Nagesh Naik |  |
+| TC-017 | Criteria are parsed with their [keep] flags and Changed: lines | PASS | exit code 0 · Ran 3 tests in 0.020s · OK | Nagesh Naik |  |
+| TC-018 | validate reports exactly the known problems in every fixture | PASS | exit code 0 · Ran 4 tests in 0.112s · OK | Nagesh Naik |  |
+| TC-019 | The skill's worked examples agree with their verdicts | PASS | exit code 0 · Ran 1 test in 0.024s · OK | Nagesh Naik |  |
+| TC-020 | Task folders are listed newest first | PASS | exit code 0 · Ran 7 tests in 0.492s · OK | Nagesh Naik |  |
+| TC-021 | The report shows the fingerprint status, and the PR report has a summary, table and proof files | PASS | exit code 0 · Ran 7 tests in 11.233s · OK | Nagesh Naik |  |
+| TC-022 | The fingerprint, report and validate commands behave as specified | PASS | exit code 0 · Ran 5 tests in 10.309s · OK | Nagesh Naik |  |
 | TC-023 | scripts/ imports only the standard library | PASS | exit code 0 · scripts/ uses only the standard library. | Nagesh Naik |  |
-| TC-024 | Setting up docs/testing/ twice changes nothing | PASS | exit code 0 · Ran 3 tests in 0.946s · OK | Nagesh Naik |  |
-| TC-025 | The same text files always build the same workbook, and an up-to-date one isn't rewritten | PASS | exit code 0 · Ran 5 tests in 0.608s · OK | Nagesh Naik |  |
-| TC-026 | Changes made in the workbook are read back, and conflicting changes stop the build | PASS | exit code 0 · Ran 11 tests in 1.183s · OK | Nagesh Naik |  |
-| TC-027 | docs check reports broken links, repeated IDs, missing tests and an out-of-date workbook | PASS | exit code 0 · Ran 5 tests in 0.530s · OK | Nagesh Naik |  |
-| TC-028 | A round records real results; missing tools and manual cases are NOT RUN | PASS | exit code 0 · Ran 13 tests in 17.804s · OK | Nagesh Naik |  |
-| TC-029 | Workbooks saved by other apps can be read | PASS | exit code 0 · Ran 10 tests in 0.009s · OK | Nagesh Naik |  |
-| TC-030 | Manual results can be recorded, and everything read, without a spreadsheet app | PASS | exit code 0 · Ran 4 tests in 0.787s · OK | Nagesh Naik |  |
-| TC-031 | Branches that each add a test case and a round merge without conflicts | PASS | exit code 0 · Ran 1 test in 2.034s · OK | Nagesh Naik |  |
+| TC-024 | Setting up docs/testing/ twice changes nothing | PASS | exit code 0 · Ran 3 tests in 1.508s · OK | Nagesh Naik |  |
+| TC-025 | The same text files always build the same workbook, and an up-to-date one isn't rewritten | PASS | exit code 0 · Ran 5 tests in 0.640s · OK | Nagesh Naik |  |
+| TC-026 | Changes made in the workbook are read back, and conflicting changes stop the build | PASS | exit code 0 · Ran 11 tests in 1.539s · OK | Nagesh Naik |  |
+| TC-027 | docs check reports broken links, repeated IDs, missing tests and an out-of-date workbook | PASS | exit code 0 · Ran 5 tests in 0.709s · OK | Nagesh Naik |  |
+| TC-028 | A round records real results; missing tools and manual cases are NOT RUN | PASS | exit code 0 · Ran 13 tests in 24.386s · OK | Nagesh Naik |  |
+| TC-029 | Workbooks saved by other apps can be read | PASS | exit code 0 · Ran 10 tests in 0.058s · OK | Nagesh Naik |  |
+| TC-030 | Manual results can be recorded, and everything read, without a spreadsheet app | PASS | exit code 0 · Ran 4 tests in 1.318s · OK | Nagesh Naik |  |
+| TC-031 | Branches that each add a test case and a round merge without conflicts | PASS | exit code 0 · Ran 1 test in 11.913s · OK | Nagesh Naik |  |
 | TC-032 | Excel opens the workbook, and results entered there are read back | NOT RUN |  |  |  |
 | TC-033 | LibreOffice opens the workbook, and results entered there are read back | NOT RUN |  |  |  |
 | TC-034 | Numbers opens the workbook, and results entered there are read back | NOT RUN |  |  |  |
-| TC-035 | Committing the same files doesn't change the fingerprint | PASS | exit code 0 · Ran 1 test in 1.794s · OK | Nagesh Naik |  |
-| TC-036 | The workbook guide's example rows and commands are valid | PASS | exit code 0 · Ran 3 tests in 0.006s · OK | Nagesh Naik |  |
-| TC-037 | exhibit.py shot takes a desktop, phone or whole-page picture, and can click and wait first | PASS | exit code 0 · Ran 6 tests in 28.984s · OK | Nagesh Naik |  |
-| TC-038 | With no browser, shot says so and saves nothing | PASS | exit code 0 · Ran 1 test in 0.297s · OK | Nagesh Naik |  |
-| TC-039 | The UI guide covers when and how to take screenshots, and the skill links to it | PASS | exit code 0 · Ran 4 tests in 0.006s · OK | Nagesh Naik |  |
+| TC-035 | Committing the same files doesn't change the fingerprint | PASS | exit code 0 · Ran 1 test in 5.596s · OK | Nagesh Naik |  |
+| TC-036 | The workbook guide's example rows and commands are valid | PASS | exit code 0 · Ran 3 tests in 0.016s · OK | Nagesh Naik |  |
+| TC-037 | exhibit.py shot takes a desktop, phone or whole-page picture, and can click and wait first | PASS | exit code 0 · Ran 6 tests in 42.209s · OK | Nagesh Naik |  |
+| TC-038 | With no browser, shot says so and saves nothing | PASS | exit code 0 · Ran 1 test in 0.467s · OK | Nagesh Naik |  |
+| TC-039 | The UI guide covers when and how to take screenshots, and the skill links to it | PASS | exit code 0 · Ran 4 tests in 0.009s · OK | Nagesh Naik |  |
 | TC-040 | shot.mjs takes a screenshot with Playwright | NOT RUN |  |  |  |
-| TC-041 | Headings, lists, tables, code, pictures and links become a valid Word file | PASS | exit code 0 · Ran 6 tests in 0.253s · OK | Nagesh Naik |  |
-| TC-042 | Simple Mermaid flowcharts are drawn without overlaps, and others are refused | PASS | exit code 0 · Ran 4 tests in 0.003s · OK | Nagesh Naik |  |
-| TC-043 | The same text builds the same Word file, and a file changed by hand is not overwritten | PASS | exit code 0 · Ran 4 tests in 0.342s · OK | Nagesh Naik |  |
-| TC-044 | Captured commands show their real output, and edited output is reported | PASS | exit code 0 · Ran 4 tests in 0.534s · OK | Nagesh Naik |  |
-| TC-045 | Missing sections, broken links and missing pictures are reported with their line | PASS | exit code 0 · Ran 3 tests in 0.072s · OK | Nagesh Naik |  |
-| TC-046 | docs init, build and check cover all three documents and leave the fingerprint alone | PASS | exit code 0 · Ran 3 tests in 3.566s · OK | Nagesh Naik |  |
+| TC-041 | Headings, lists, tables, code, pictures and links become a valid Word file | PASS | exit code 0 · Ran 6 tests in 0.301s · OK | Nagesh Naik |  |
+| TC-042 | Simple Mermaid flowcharts are drawn without overlaps, and others are refused | PASS | exit code 0 · Ran 4 tests in 0.004s · OK | Nagesh Naik |  |
+| TC-043 | The same text builds the same Word file, and a file changed by hand is not overwritten | PASS | exit code 0 · Ran 4 tests in 0.405s · OK | Nagesh Naik |  |
+| TC-044 | Captured commands show their real output, and edited output is reported | PASS | exit code 0 · Ran 4 tests in 2.640s · OK | Nagesh Naik |  |
+| TC-045 | Missing sections, broken links and missing pictures are reported with their line | PASS | exit code 0 · Ran 3 tests in 0.192s · OK | Nagesh Naik |  |
+| TC-046 | docs init, build and check cover all three documents and leave the fingerprint alone | PASS | exit code 0 · Ran 3 tests in 8.331s · OK | Nagesh Naik |  |
 | TC-047 | Word opens both documents without a repair | NOT RUN |  |  |  |
 | TC-048 | LibreOffice opens both Word documents | NOT RUN |  |  |  |
-| TC-049 | Commands are recorded with their exit code, output hashes and size, and edited files with their hash | PASS | exit code 0 · Ran 8 tests in 2.327s · OK | Nagesh Naik |  |
-| TC-050 | Commands that change files are marked, and read-only ones aren't | PASS | exit code 0 · Ran 3 tests in 0.013s · OK | Nagesh Naik |  |
-| TC-051 | The ledger stays out of Git, and lines written at the same time are all kept | PASS | exit code 0 · Ran 5 tests in 7.582s · OK | Nagesh Naik |  |
-| TC-052 | The hook works from sh and PowerShell, and any failure is silent | PASS | exit code 0 · Ran 7 tests in 19.235s · OK | Nagesh Naik |  |
+| TC-049 | Commands are recorded with their exit code, output hashes and size, and edited files with their hash | PASS | exit code 0 · Ran 8 tests in 2.997s · OK | Nagesh Naik |  |
+| TC-050 | Commands that change files are marked, and read-only ones aren't | PASS | exit code 0 · Ran 3 tests in 0.009s · OK | Nagesh Naik |  |
+| TC-051 | The ledger stays out of Git, and lines written at the same time are all kept | PASS | exit code 0 · Ran 5 tests in 9.131s · OK | Nagesh Naik |  |
+| TC-052 | The hook works from sh and PowerShell, and any failure is silent | PASS | exit code 0 · Ran 7 tests in 22.572s · OK | Nagesh Naik |  |
 | TC-053 | Only Claude Code is pointed to the hooks | PASS | exit code 0 · Ran 5 tests in 0.004s · OK | Nagesh Naik |  |
-| TC-054 | Hook input and answers are handled safely | PASS | exit code 0 · Ran 6 tests in 0.560s · OK | Nagesh Naik |  |
+| TC-054 | Hook input and answers are handled safely | PASS | exit code 0 · Ran 6 tests in 1.095s · OK | Nagesh Naik |  |
 | TC-055 | A live Claude Code session records its commands and edits | NOT RUN |  |  |  |
-| TC-056 | Claims are recognised, and questions, requests for access and honest gaps are not | PASS | exit code 0 · Ran 2 tests in 0.003s · OK | Nagesh Naik |  |
-| TC-057 | Work is let through if nothing changed, nothing is claimed or the evidence is complete | PASS | exit code 0 · Ran 9 tests in 5.457s · OK | Nagesh Naik |  |
-| TC-058 | Missing, invalid or out-of-date evidence and documents are blocked with the reason | PASS | exit code 0 · Ran 8 tests in 9.295s · OK | Nagesh Naik |  |
-| TC-059 | Cited commands are compared with what really ran | PASS | exit code 0 · Ran 4 tests in 5.628s · OK | Nagesh Naik |  |
-| TC-060 | The agent is let go after three tries and the user is told | PASS | exit code 0 · Ran 4 tests in 5.851s · OK | Nagesh Naik |  |
-| TC-061 | If the gate itself fails the agent is let go | PASS | exit code 0 · Ran 4 tests in 2.987s · OK | Nagesh Naik |  |
-| TC-062 | An override needs a reason and is recorded and lasts until a file changes | PASS | exit code 0 · Ran 10 tests in 10.990s · OK | Nagesh Naik |  |
+| TC-056 | Claims are recognised, and questions, requests for access and honest gaps are not | PASS | exit code 0 · Ran 2 tests in 0.009s · OK | Nagesh Naik |  |
+| TC-057 | Work is let through if nothing changed, nothing is claimed or the evidence is complete | PASS | exit code 0 · Ran 9 tests in 7.242s · OK | Nagesh Naik |  |
+| TC-058 | Missing, invalid or out-of-date evidence and documents are blocked with the reason | PASS | exit code 0 · Ran 8 tests in 12.928s · OK | Nagesh Naik |  |
+| TC-059 | Cited commands are compared with what really ran | PASS | exit code 0 · Ran 4 tests in 6.671s · OK | Nagesh Naik |  |
+| TC-060 | The agent is let go after three tries and the user is told | PASS | exit code 0 · Ran 4 tests in 7.432s · OK | Nagesh Naik |  |
+| TC-061 | If the gate itself fails the agent is let go | PASS | exit code 0 · Ran 4 tests in 4.285s · OK | Nagesh Naik |  |
+| TC-062 | An override needs a reason and is recorded and lasts until a file changes | PASS | exit code 0 · Ran 10 tests in 16.658s · OK | Nagesh Naik |  |
 | TC-063 | A live Claude Code session is stopped when it claims done without proof | NOT RUN |  |  |  |
 | TC-064 | A live override works for the user, and not for the agent | NOT RUN |  |  |  |
-| TC-065 | The icon, README and file sizes are right, and no file holds a credential | PASS | exit code 0 · Ran 3 tests in 0.148s · OK | Nagesh Naik |  |
-| TC-066 | The data checks guide says when the checks apply, lists D1 to D8 with when each passes, and has a guide for each database | PASS | exit code 0 · Ran 6 tests in 0.010s · OK | Nagesh Naik |  |
-| TC-067 | No query in the data guides changes data or schema | PASS | exit code 0 · Ran 3 tests in 0.011s · OK | Nagesh Naik |  |
-| TC-068 | The standard queries, and the MySQL guide's queries with and without EXCEPT, find a duplicated key, a null key and keys missing from either side | PASS | exit code 0 · Ran 6 tests in 0.009s · OK | Nagesh Naik |  |
-| TC-069 | The stop gate cross-checks every runner in the guide, also when given by its full path | PASS | exit code 0 · Ran 2 tests in 0.002s · OK | Nagesh Naik |  |
+| TC-065 | The icon, README and file sizes are right, and no file holds a credential | PASS | exit code 0 · Ran 3 tests in 0.177s · OK | Nagesh Naik |  |
+| TC-066 | The data checks guide says when the checks apply, lists D1 to D8 with when each passes, and has a guide for each database | PASS | exit code 0 · Ran 6 tests in 0.011s · OK | Nagesh Naik |  |
+| TC-067 | No query in the data guides changes data or schema | PASS | exit code 0 · Ran 3 tests in 0.015s · OK | Nagesh Naik |  |
+| TC-068 | The standard queries, and the MySQL guide's queries with and without EXCEPT, find a duplicated key, a null key and keys missing from either side | PASS | exit code 0 · Ran 6 tests in 0.035s · OK | Nagesh Naik |  |
+| TC-069 | The stop gate cross-checks every runner in the guide, also when given by its full path | PASS | exit code 0 · Ran 2 tests in 0.003s · OK | Nagesh Naik |  |
 | TC-070 | In a live session, a change to a dbt model gets data checks without being asked | NOT RUN |  |  |  |
-| TC-071 | exhibit.yml and exhibit.json are read, and every problem names its line and leaves the defaults in place | PASS | exit code 0 · Ran 15 tests in 2.461s · OK | Nagesh Naik |  |
-| TC-072 | The stop gate follows the mode and limit in exhibit.yml, says once when the file has a problem, and can't be loosened by the agent | PASS | exit code 0 · Ran 8 tests in 6.484s · OK | Nagesh Naik |  |
-| TC-073 | exhibit.py init sets up a project and changes nothing the second time, and the three commands run Exhibit and ask before acting outside the project | PASS | exit code 0 · Ran 10 tests in 2.986s · OK | Nagesh Naik |  |
+| TC-071 | exhibit.yml and exhibit.json are read, and every problem names its line and leaves the defaults in place | PASS | exit code 0 · Ran 15 tests in 3.449s · OK | Nagesh Naik |  |
+| TC-072 | The stop gate follows the mode and limit in exhibit.yml, says once when the file has a problem, and can't be loosened by the agent | PASS | exit code 0 · Ran 8 tests in 9.134s · OK | Nagesh Naik |  |
+| TC-073 | exhibit.py init sets up a project and changes nothing the second time, and the three commands run Exhibit and ask before acting outside the project | PASS | exit code 0 · Ran 10 tests in 4.326s · OK | Nagesh Naik |  |
 | TC-074 | In a live session, /exhibit:init sets up a dbt project and suggests its keys and sources | NOT RUN |  |  |  |
 | TC-075 | In a live session, gate.mode: warn lets an unproved done through and tells the user | NOT RUN |  |  |  |
-| TC-076 | The demo's data is the same on every computer, its settings are valid, nothing in dbt stops an order appearing twice in fct_orders, and the starting model has each order once | PASS | exit code 0 · Ran 21 tests in 0.221s · OK (skipped=1) | Nagesh Naik |  |
-| TC-077 | start.py sets up the demo from a fresh clone, in a folder of its own | PASS | Ready printed; fct_orders 1,204 rows; one commit tagged demo-start; docs/ created; launch line printed | Nagesh Naik | Windows 11 with Python 3.12 only; macOS and Linux not tried |
-| TC-078 | reset.py puts the demo back, keeping earlier evidence unless told otherwise | PASS | reset: models back, .evidence/t1 and the docs edit kept; --all: only .evidence/.gitignore left, clean tree; 1,204 rows both times | Nagesh Naik |  |
-| TC-079 | In a live session, the demo prompt in DEMO.md ends with evidence that passes and the data checked | PASS | 3 of 3 live runs: EVIDENCE.md validates with verdict DONE, fct_orders 1,204 rows, the 1,388.00 of late items reported | Nagesh Naik | Claude Code 2.1.346, Opus 5.5, plugin loaded with --plugin-dir |
+| TC-076 | The demo's data is the same on every computer, its settings are valid, nothing in dbt stops an order appearing twice in fct_orders, and the starting model has each order once | PASS | exit code 0 · Ran 21 tests in 0.312s · OK (skipped=1) | Nagesh Naik |  |
+| TC-077 | start.py sets up the demo from a fresh clone, in a folder of its own | NOT RUN |  |  |  |
+| TC-078 | reset.py puts the demo back, keeping earlier evidence unless told otherwise | NOT RUN |  |  |  |
+| TC-079 | In a live session, the demo prompt in DEMO.md ends with evidence that passes and the data checked | NOT RUN |  |  |  |
+| TC-080 | Every link in the README, CONTRIBUTING, SECURITY, the guides and the demo pages works, and the README, questions, security page and guide to how it works cover what they promise | PASS | exit code 0 · Ran 8 tests in 0.045s · OK | Nagesh Naik |  |
+| TC-081 | In a live session with superpowers and Exhibit both loaded, the demo prompt ends with Exhibit's evidence, which passes | PASS | 2 of 2 runs: superpowers 7.1.0 and Exhibit 0.3.1 loaded; EVIDENCE.md valid, VERDICT DONE; fct_orders 1,204 rows; the 1,388.00 gap reported; matches docs/with-superpowers.md | Nagesh Naik | Claude Code 2.1.346, Opus 5.5, Windows 11; unattended runs |
+| TC-082 | Someone new installs Exhibit and sees the stop gate in under 5 minutes, using only the README | NOT RUN |  |  |  |
