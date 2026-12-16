@@ -1,0 +1,2 @@
+# Needs Python 3.11 or later.
+dbt-duckdb==1.12.0

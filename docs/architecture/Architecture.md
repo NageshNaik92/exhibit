@@ -82,6 +82,7 @@ Exhibit doesn't connect to any database itself. The agent runs each query with t
 | Setup and commands | `exhibit.py init` sets up a project, safe to repeat. `/exhibit:init`, `/exhibit:report` and `/exhibit:pr` tell the agent what to run and what to ask first | `init.py`, `commands/` |
 | Running commands | Run the project's commands, with a time limit, and remove private paths from the output | `shell.py` |
 | Packaging | One manifest for each agent that has a plugin format | `.claude-plugin/`, `.cursor-plugin/`, `.agents/` |
+| Demo project | A dbt project on DuckDB with made-up data, for trying Exhibit. One script sets it up in a folder of its own and another starts it again. It isn't part of the plugin's code | `examples/duckdb-orders/` |
 
 The Python files are in `scripts/exhibit_core/`. They use only the Python standard library.
 
@@ -177,3 +178,6 @@ Rules that must always hold:
 | Mermaid flowcharts, drawn as Word shapes | One source gives a diagram on GitHub and in Word | Sending diagrams to an online service |
 | `PASS`, `FAIL`, and honest gaps | "Should work" hides risk | Partial or confidence scores |
 | Raw logs stay private | They can contain anything | Sharing all evidence through Git |
+| The demo is copied to a folder of its own | Exhibit works from the Git repo that holds the project, so the demo needs a repo of its own | Running it inside the Exhibit repo |
+| The demo's scripts are Python | One script works the same on Windows, macOS and Linux | A shell script and a PowerShell script |
+| The demo's data has the gaps real data has | A model can build and pass its tests while a total leaves something out, and that's what the data checks are for | Clean data with one obvious mistake to find |

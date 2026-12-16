@@ -16,3 +16,4 @@ REQ-014,"The user can accept unproved work, and the decision is recorded with wh
 REQ-015,"For a change to tables or models, the agent checks the data itself: row counts against a baseline, unique and non-null keys, keys that match the source, the columns, and dbt tests",F06,Active,Nagesh Naik,2026-12-15
 REQ-016,"A team can set its rules once, in a file in the repo, and every agent and the stop gate follow them; a mistake in the file never blocks anyone",F08,Active,Nagesh Naik,2026-12-16
 REQ-017,"The user can set up a project, see the latest evidence and get it ready for a pull request by typing one command each",F08,Active,Nagesh Naik,2026-12-16
+REQ-018,"A new user can watch Exhibit work on a realistic dbt project on their own computer, set it up with one script on Windows, macOS or Linux, and start it again at any time",F09,Active,Nagesh Naik,2026-12-16
