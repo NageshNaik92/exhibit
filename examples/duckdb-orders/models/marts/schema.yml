@@ -1,0 +1,8 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: One row per order, for reporting.
+    columns:
+      - name: order_id
+        tests: [not_null]

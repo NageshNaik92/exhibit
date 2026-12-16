@@ -1,0 +1,2 @@
+# The seeds are compared byte for byte with what make_seeds.py writes, on every OS
+*.csv text eol=lf

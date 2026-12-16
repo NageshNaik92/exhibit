@@ -1,0 +1,17 @@
+# Exhibit's rules for this demo. See exhibit.example.yml in the Exhibit repo for every setting.
+version: 1
+
+data:
+  runner: dbt
+  keys:
+    fct_orders: order_id
+  # Every order must be in fct_orders exactly once
+  reconcile:
+    - model: fct_orders
+      against: stg_orders
+      key: order_id
+      tolerance: 0
+
+gate:
+  mode: block
+  max_blocks_per_request: 3

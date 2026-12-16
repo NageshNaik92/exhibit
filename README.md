@@ -4,7 +4,7 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-**Status: early release.** A demo project is still to come. The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed, and stops it from saying "done" without proof.
+**Status: early release.** To watch it work before using it on your own project, try the [demo project](examples/duckdb-orders/). The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed, and stops it from saying "done" without proof.
 
 ## Install
 
@@ -68,6 +68,10 @@ VERDICT: DONE WITH 1 UNVERIFIED
 Test round: 33 passed, 0 failed, 1 not run
 Need to check separately: #5 Export button on a phone
 ```
+
+### The demo project
+
+[examples/duckdb-orders](examples/duckdb-orders/) is a small dbt project on DuckDB, with made-up orders, items and payments. It runs on your computer with no server or account. One script sets it up in a folder of its own on Windows, macOS or Linux, and [DEMO.md](examples/duckdb-orders/DEMO.md) gives the prompts to try and what to expect.
 
 ## What you get
 

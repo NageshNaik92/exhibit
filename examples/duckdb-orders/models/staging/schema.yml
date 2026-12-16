@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: One row per order, as it came from the shop.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+  - name: stg_order_items
+    description: One row per item in an order.
+    columns:
+      - name: order_item_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+  - name: stg_payments
+    description: One row per payment attempt.
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+  - name: stg_customers
+    description: One row per customer.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]

@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.3.1]
+
+### Added
+- A demo project in `examples/duckdb-orders`: a dbt project on DuckDB with made-up orders, items, payments and customers, including the gaps real data has. `scripts/start.py` sets it up in a folder of its own on Windows, macOS or Linux, `scripts/reset.py` starts it again, and `DEMO.md` gives the prompts and what to expect (F09).
+
 ## [0.3.0]
 
 ### Added
