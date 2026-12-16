@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+- Guides: how Exhibit works, questions and answers, Exhibit with superpowers or on its own (with what was seen in real runs), and release notes. `CONTRIBUTING.md` and `SECURITY.md` (F10).
+
+### Changed
+- The README shows the demo, says what problem Exhibit solves, lists every data check, gives a short `exhibit.yml` example, explains how it works with a diagram, and adds questions, a roadmap and how to contribute.
+
 ## [0.3.1]
 
 ### Added

@@ -18,6 +18,16 @@ Every agent gets the same skill: criteria first, then evidence with a verdict, d
 
 `npx skills` copies only the skill folder, so `scripts/exhibit.py` isn't included. Evidence written that way says `Fingerprint: UNAVAILABLE`, and the agent can update the documents' text files but can't run test rounds, take screenshots with `exhibit.py shot`, or build the Excel and Word files.
 
+## Alongside other plugins
+
+| Plugin | Tested |
+|---|---|
+| superpowers 7.1.0 | Yes: both loaded in Claude Code 2.1.346 on Windows 11, in 2 runs of the demo. Both loaded, superpowers' startup hook ran, and Exhibit's evidence passed `exhibit.py validate`. See [Exhibit with superpowers](with-superpowers.md) |
+
+## The Claude Code extension for VS Code
+
+The extension uses the same plugins as Claude Code in a terminal. The live tests ran the Claude Code program that ships with the extension (2.1.346), but the stop gate hasn't yet been tried from the extension's own chat panel.
+
 ## Hooks: the ledger, the stop gate and the override
 
 These are for Claude Code. They need Python 3.8 or later as `python3`, `python` or `py`. Without one, nothing is recorded or blocked, and `/exhibit:accept` says that it did nothing. The override relies on Claude Code's `UserPromptExpansion` hook. It was tested with 2.1.346, and older versions may not have it.

@@ -2,9 +2,19 @@
 
 > **Exhibit A: proof your agent actually did it.**
 
+[![CI](https://github.com/nageshnaik92/exhibit/actions/workflows/ci.yml/badge.svg)](https://github.com/nageshnaik92/exhibit/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnageshnaik92%2Fexhibit%2Fmaster%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version)](CHANGELOG.md)
+
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-**Status: early release.** To watch it work before using it on your own project, try the [demo project](examples/duckdb-orders/). The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed, and stops it from saying "done" without proof.
+![The demo: without Exhibit the agent says done; with Exhibit its checks find 1,388.00 left out of a new total; the stop gate sends back an unproved done](docs/demo_replay.gif)
+
+*A replay of the [demo project](examples/duckdb-orders/DEMO.md), drawn from the text of recorded runs.*
+
+**The problem.** Coding agents say "done" when the build is green. For data work, a green build proves little: a model can build, pass its tests and still drop rows, duplicate keys or leave money out of a total. In the demo, the agent's join was right and `dbt build` passed, yet the new total left out 1,388.00, and the agent didn't mention it. Exhibit makes the agent check the numbers, save the proof and give a verdict that follows from it. In Claude Code, it also stops the agent from saying "done" without that proof.
+
+**Status: early release.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed.
 
 ## Install
 
@@ -38,7 +48,7 @@ copilot plugin install exhibit@nageshnaik92
 npx skills add nageshnaik92/exhibit
 ```
 
-Only Claude Code has been tested so far. See [compatibility](docs/compatibility.md) for what each agent gets.
+**Other agents get the method and the evidence table, not the stop gate.** The gate, the ledger and `/exhibit:accept` need Claude Code's hooks. Only Claude Code has been tested so far. See [compatibility](docs/compatibility.md) for what each agent gets.
 
 ## Update
 
@@ -69,9 +79,16 @@ Test round: 33 passed, 0 failed, 1 not run
 Need to check separately: #5 Export button on a phone
 ```
 
-### The demo project
+### Try the demo
 
-[examples/duckdb-orders](examples/duckdb-orders/) is a small dbt project on DuckDB, with made-up orders, items and payments. It runs on your computer with no server or account. One script sets it up in a folder of its own on Windows, macOS or Linux, and [DEMO.md](examples/duckdb-orders/DEMO.md) gives the prompts to try and what to expect.
+[examples/duckdb-orders](examples/duckdb-orders/) is a small dbt project on DuckDB, with made-up orders, items and payments. It runs on your computer with no server or account. You need Git, Python 3.11 or later, and Claude Code:
+
+```
+git clone https://github.com/nageshnaik92/exhibit
+python exhibit/examples/duckdb-orders/scripts/start.py ~/exhibit-demo
+```
+
+Then paste the line that `start.py` prints, which starts Claude Code in the demo with Exhibit loaded. On Windows, use `py -3.12` in place of `python`. [DEMO.md](examples/duckdb-orders/DEMO.md) gives the prompts to try and what to expect.
 
 ## What you get
 
@@ -111,6 +128,7 @@ For any change to SQL, dbt models, pipelines or loads, the agent checks the data
 | The columns | Only the intended columns changed |
 | Changed columns | They didn't gain nulls |
 | dbt tests, in dbt projects | `dbt build` passes |
+| A total, when the task is about one | It still adds up, or the difference is explained |
 
 It runs read-only queries with the tools your project already uses: dbt, the Snowflake CLI or SnowSQL, `duckdb`, `psql`, `bq`, `sqlite3`, `sqlcmd`, `mysql` or `mariadb`, `sqlplus`, `dbsqlcli`, or a database tool you've given it. There are guides for BigQuery, Databricks, DuckDB, MySQL and MariaDB, Oracle, Postgres, Redshift, Snowflake and SQL Server, and standard SQL for the rest. If it can't reach the database, it says so rather than guessing.
 
@@ -139,7 +157,43 @@ These are for Claude Code. In other agents, ask in words, such as "set up Exhibi
 | `gate.max_blocks_per_request` | How often one request can be sent back, from 1 to 8. The default is 3 |
 | `evidence_dir`, `commit_evidence` | Where the agent's working notes go, and whether the team shares them |
 
+A short example:
+
+```yaml
+data:
+  keys:
+    fct_orders: order_id
+  reconcile:
+    - model: fct_orders
+      against: stg_orders
+      key: order_id
+      tolerance: 0
+gate:
+  mode: block
+```
+
 Ask the agent to run `exhibit.py config` to check the file. A file with a problem is ignored, and Exhibit says why, so a typo never blocks anyone. The agent follows the file but doesn't change it unless you ask. If it does change it, the stop gate keeps its default rules until the next session, so the agent can't loosen its own checks. `exhibit.json`, with the same settings, works too.
+
+## With superpowers, or on its own
+
+Exhibit works on its own, with whatever way of working you already have. It also works alongside [superpowers](https://github.com/obra/superpowers), and they do different jobs. Superpowers shapes how the work is done: questions first, a plan, tests first, code review. Exhibit checks that the result is true and leaves the proof in the repo, and in Claude Code it enforces that. With both installed, a check is run once and recorded in Exhibit's evidence.
+
+[Exhibit with superpowers](docs/with-superpowers.md) shows both ways, with what we saw in real runs.
+
+## How it works
+
+```mermaid
+flowchart LR
+  ask([You ask for a change]) --> criteria[Criteria and baseline first]
+  criteria --> work[The change]
+  work --> checks[Checks run after the last edit]
+  checks --> evidence[EVIDENCE.md and a verdict]
+  evidence --> gate{Stop gate: proved?}
+  gate -->|yes| done([Done, with the evidence])
+  gate -->|no| work
+```
+
+The skill tells the agent the method, in any agent. In Claude Code, a hook records every command and edit, and the stop gate checks the evidence against that record before the agent can say "done". [How it works](docs/how-it-works.md) explains each step.
 
 ## The stop gate
 
@@ -193,9 +247,24 @@ If the agent is still trying, press Esc first.
 
 Anything else: [open an issue](https://github.com/nageshnaik92/exhibit/issues) with the message you saw. Leave out anything private.
 
-## Development
+## Questions
 
-Python 3.8+, standard library only.
+Credentials, speed, turning it off, Windows, VS Code and other agents: see the [questions](docs/faq.md).
+
+## Roadmap
+
+Planned, not promised:
+- A GitHub Action that flags pull requests with missing or out-of-date evidence
+- A second agent that checks the evidence independently
+- Deeper checks for Snowflake and Databricks
+- A published comparison of false "done" claims with no plugin, with superpowers and with Exhibit
+- Testing in Cursor, Codex, GitHub Copilot CLI and others
+
+Ideas and votes are welcome in the [issues](https://github.com/nageshnaik92/exhibit/issues).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Python 3.8+, standard library only:
 
 ```
 python -m unittest discover -s tests -v
@@ -207,6 +276,8 @@ Users only get an update when the version changes. Before merging something they
 python scripts/set_version.py 0.1.2
 ```
 
+For security problems, see [SECURITY.md](SECURITY.md).
+
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). Made by [Nagesh Naik](https://github.com/nageshnaik92), a data architect.

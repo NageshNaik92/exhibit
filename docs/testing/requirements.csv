@@ -17,3 +17,4 @@ REQ-015,"For a change to tables or models, the agent checks the data itself: row
 REQ-016,"A team can set its rules once, in a file in the repo, and every agent and the stop gate follow them; a mistake in the file never blocks anyone",F08,Active,Nagesh Naik,2026-12-16
 REQ-017,"The user can set up a project, see the latest evidence and get it ready for a pull request by typing one command each",F08,Active,Nagesh Naik,2026-12-16
 REQ-018,"A new user can watch Exhibit work on a realistic dbt project on their own computer, set it up with one script on Windows, macOS or Linux, and start it again at any time",F09,Active,Nagesh Naik,2026-12-16
+REQ-019,"A newcomer can learn what Exhibit does, install it, see how it works on its own and alongside superpowers, and find answers, using only the README and the guides it links to",F10,Active,Nagesh Naik,2026-12-16
