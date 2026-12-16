@@ -2,6 +2,7 @@
 """Exhibit command-line entry point."""
 import argparse
 import datetime
+import json
 import sys
 from pathlib import Path
 
@@ -10,7 +11,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
     from exhibit_core import hookio
     sys.exit(hookio.main())
 
-from exhibit_core import __version__, browser, config, init, projectdocs, rounds, testdocs
+from exhibit_core import __version__, agents, browser, config, init, projectdocs, rounds, testdocs
 from exhibit_core.evidence import validate_task
 from exhibit_core.fingerprint import MIN_LENGTH, UNAVAILABLE, fingerprint_details
 from exhibit_core.paths import evidence_dir, latest_task, repo_root
@@ -134,6 +135,21 @@ def cmd_docs_result(args, root):
     return 0
 
 
+def cmd_agents_facts(args, root):
+    found = agents.facts(root)
+    print(json.dumps(found, indent=2) if args.json else agents.render_facts(found))
+    return 0
+
+
+def cmd_agents_check(args, root):
+    if not (root / args.file).is_file():
+        print("There's no %s. To write one, start from: exhibit.py agents facts" % args.file, file=sys.stderr)
+        return 2
+    findings = agents.check(root, args.file)
+    print(agents.render_check(findings, args.file))
+    return 1 if any(f.problem for f in findings) else 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="exhibit", description="Proof your agent actually did it.")
     parser.add_argument("--version", action="version", version="exhibit " + __version__)
@@ -167,6 +183,17 @@ def build_parser():
     command.add_argument("--viewport", choices=sorted(browser.VIEWPORTS), default="desktop")
     command.add_argument("--full", action="store_true", help="the whole page, not only what fits on the screen")
     command.set_defaults(run=cmd_shot)
+
+    instructions = commands.add_parser("agents", help="the agent instructions file, AGENTS.md: facts to write it from, "
+                                                     "and a check that it still matches the project")
+    actions = instructions.add_subparsers(dest="action", metavar="<action>")
+    actions.required = True
+    command = actions.add_parser("facts", help="the project's commands, languages, folders, rules and documents")
+    command.add_argument("--json", action="store_true", help="print JSON")
+    command.set_defaults(run=cmd_agents_facts)
+    command = actions.add_parser("check", help="report what's out of date in AGENTS.md; exits 1 if there are problems")
+    command.add_argument("file", nargs="?", default=agents.NAME, help="the file to check (default: AGENTS.md)")
+    command.set_defaults(run=cmd_agents_check)
 
     docs = commands.add_parser("docs", help="the project documents: testing, architecture and deployment")
     actions = docs.add_subparsers(dest="action", metavar="<action>")
