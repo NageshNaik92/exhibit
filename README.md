@@ -140,6 +140,7 @@ It runs read-only queries with the tools your project already uses: dbt, the Sno
 | `/exhibit:report` | Shows the latest evidence, and whether the code changed after it was checked |
 | `/exhibit:pr` | Turns the latest evidence into Markdown for a pull request. If `gh` is installed, it offers to add it to the open pull request, and does so only if you say yes |
 | `/exhibit:accept <why>` | Accepts work that isn't fully proved, and records why. See [the stop gate](#the-stop-gate) |
+| `/exhibit:agents` | Writes or updates `AGENTS.md`, the instructions coding agents read, from your project's real commands. It shows a draft or numbered suggestions first and writes only after your yes. On an existing file, it names each command, script or folder that's gone, with its line |
 
 These are for Claude Code. In other agents, ask in words, such as "set up Exhibit".
 

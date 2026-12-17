@@ -51,6 +51,8 @@ If `python3` isn't available, use `python` or `py -3`. If the path doesn't exist
 
 **Follow the team's settings.** If the repo has `exhibit.yml` or `exhibit.json`, read it at the start of each task and follow it, as [references/config.md](references/config.md) explains. Never change it to get past a check.
 
+**The agent instructions file.** Only when the user asks to set up or fix `AGENTS.md`, follow [references/agents-md.md](references/agents-md.md). Never write it unasked.
+
 **Set up the project once**, without waiting to be asked:
 - If `requirements.csv`, `Architecture.md` or `Deployment.md` is missing, run `exhibit.py docs init`. It creates only what's missing.
 - If `.evidence/.gitignore` doesn't exist, create it as an exact copy of [templates/evidence.gitignore](templates/evidence.gitignore). If it exists, never change it: the user may have chosen to share more.

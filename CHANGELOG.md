@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- `/exhibit:agents`, `exhibit.py agents facts` and `exhibit.py agents check`: write or update `AGENTS.md` from the project's real commands. The command shows a draft or numbered suggestions and writes only after your yes. The check names each script, make target or path that no longer exists, a missing definition of done, a file over 150 lines and anything that looks like a secret, with its line (F13).
+
 ## [0.4.0]
 
 ### Added

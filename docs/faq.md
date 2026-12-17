@@ -46,6 +46,12 @@ The extension uses the same plugins as the terminal. The live tests ran the Clau
 
 They get the skill: criteria, evidence, data checks and documents. The stop gate, the ledger and `/exhibit:accept` need Claude Code's hooks, so elsewhere nothing enforces the method. None of the other agents has been tested yet. See [compatibility](compatibility.md).
 
+## Can it write our AGENTS.md?
+
+Yes, when you ask. Type `/exhibit:agents`. With no `AGENTS.md`, it finds the project's commands, runs them, and shows you a draft with a definition of done. With one, it lists numbered suggestions, such as a script that `package.json` no longer has, each with its line. Either way it writes nothing until you say yes, and it edits only the suggestions you pick. To check the file yourself, or in CI, run `exhibit.py agents check`: it exits 1 if anything in the file no longer matches the project.
+
+Claude Code reads `AGENTS.md` only when there's no `CLAUDE.md`. If you have both, add a line `@AGENTS.md` to `CLAUDE.md`, and the command suggests it.
+
 ## Can I use it with superpowers?
 
 Yes. They do different jobs, and a check is run once and recorded in Exhibit's evidence. See [Exhibit with superpowers](with-superpowers.md).
