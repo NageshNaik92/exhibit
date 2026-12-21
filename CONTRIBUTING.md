@@ -44,6 +44,17 @@ The rules that keep Exhibit easy to install:
 5. Add a line to `CHANGELOG.md` under **Unreleased**.
 6. Open a pull request using the template. Paste the evidence table (from `/exhibit:pr`) into it. Don't change the version: the maintainer sets it when releasing.
 
+## Changing the skill, or supporting a new model
+
+Every line of the skill costs tokens in every task, so a change must catch more, cost less or fix a risk. Otherwise it comes out.
+
+1. Read `SKILL.md` and the guides from start to finish. Each instruction should be a plain sentence with its reason, agree with the others, and still be needed by the newest model. Remove what isn't.
+2. Run the evals on Haiku, Sonnet and Opus: the **Evals** workflow on GitHub, or `claude plugin eval . --no-publish` on macOS or Linux.
+3. Run the [benchmark](benchmark/README.md) before and after, and keep the change only if it earns its place.
+4. Update the model and the date in [compatibility](docs/compatibility.md#models).
+
+Do this before each release, and again when a new Claude model comes out.
+
 ## Writing for users
 
 The skill, the guides and the README are read by people new to Exhibit and by agents. Keep sentences short and plain, say what the user sees and does, and say plainly what hasn't been tested.

@@ -80,7 +80,7 @@ What this shows:
 
   Someone who never saw the session can check all of it. In Claude Code, the gate makes this happen every time, rather than when the agent remembers.
 - **Together, they didn't get in each other's way.** With both loaded, the agent used Exhibit's method for this task. The result matched Exhibit on its own and took a little longer.
-- **It costs time.** Exhibit's runs took four to five times as many turns as the others, because of the extra checks and the documents.
+- **It costs time.** Exhibit's runs took four to five times as many turns as the others, because of the extra checks and the documents. Exhibit has since been cut to about 19 turns on this task. The [benchmark](../benchmark/README.md) has newer runs of all four setups, on more tasks.
 
 ### About these runs
 

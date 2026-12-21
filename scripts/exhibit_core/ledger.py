@@ -8,9 +8,10 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 
-from .fingerprint import fingerprint
+from .fingerprint import IGNORED, fingerprint, is_git_ignored
 from .paths import evidence_dir
 
 VERSION = 1
@@ -45,6 +46,57 @@ def record(event, root):
     if first and not line["changes_files"]:
         # The gate uses this to tell whether later commands really changed anything.
         mark(path, "start", fingerprint=fingerprint(root))
+    elif not first and line.get("file_path") and line["changes_files"] and not line["file_path"].startswith(IGNORED):
+        _say_if_stale(path, root, line["file_path"], event.get("hook_event_name") or "PostToolUse")
+    if line["changes_files"] and not str(line.get("file_path") or "").startswith(IGNORED):
+        _freeze_criteria(path, root)
+
+
+def _freeze_criteria(path, root):
+    """At the first change to the project, record the criteria, so the gate can tell if they change silently later."""
+    from .evidence import parse_criteria
+    from .paths import task_dirs
+    folders = task_dirs(evidence_dir(root))
+    criteria = folders[0] / "CRITERIA.md" if folders else None
+    if criteria is None or not criteria.is_file():
+        return
+    if any(line.get("event") == "criteria" and line.get("task") == folders[0].name for line in read(path)):
+        return
+    found = parse_criteria(criteria)
+    mark(path, "criteria", task=folders[0].name, items={str(n): found.items[n] for n in found.numbers},
+         changed=len(found.changed))
+
+
+def _say_if_stale(path, root, changed, hook):
+    """Tell the agent, once, that an edit made the evidence it wrote in this session out of date.
+
+    The stop gate would find it anyway, but only when the agent says it's done. Telling it now saves a round trip.
+    """
+    from .paths import task_dirs
+    folders = task_dirs(evidence_dir(root))
+    evidence = folders[0] / "EVIDENCE.md" if folders else None
+    if evidence is None or not evidence.is_file():
+        return
+    written = evidence.stat().st_mtime
+    started = _first_time(path)
+    if started is None or written < started or written > time.time() - 2:
+        return  # from another session, or written at the same moment
+    key = "%s@%d" % (folders[0].name, written)
+    if any(line.get("event") == "stale_note" and line.get("evidence") == key for line in read(path)):
+        return
+    mark(path, "stale_note", evidence=key)
+    from .hookio import emit_note_to_agent
+    emit_note_to_agent(hook, "Exhibit: you changed %s after writing %s/EVIDENCE.md, so that evidence is out of date. Run "
+                             "the checks again and update it before you say the work is done." % (changed, folders[0].name))
+
+
+def _first_time(path):
+    try:
+        with open(str(path), encoding="utf-8") as file:
+            first = json.loads(file.readline())
+        return datetime.datetime.fromisoformat(first["ts"]).timestamp()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def mark(path, event, **details):
@@ -66,6 +118,8 @@ def describe(event, root):
         details = _command(event, given, failed, root)
     elif tool in FILE_TOOLS and not failed:
         details = _file(given, root)
+        if details and event.get("prompt_id"):
+            details["prompt"] = str(event["prompt_id"])[:100]
     else:
         details = None
     if details is None:
@@ -85,11 +139,16 @@ def _command(event, given, failed, root):
     command = given.get("command")
     if not isinstance(command, str):
         return None
-    details = {"command": command[:MAX_COMMAND], "exit_code": None}
+    from . import masking
+    details = {"command": masking.mask(command, masking.team_patterns(root))[:MAX_COMMAND], "exit_code": None}
+    if event.get("prompt_id"):
+        details["prompt"] = str(event["prompt_id"])[:100]
     if failed:
         error = str(event.get("error") or "")
         code = re.match(r"(?:Error: )?Exit code (-?\d+)", error)
         details["exit_code"] = int(code.group(1)) if code else None
+        if not event.get("is_interrupt"):  # the user pressed Esc, so the command didn't fail
+            details["failed"] = True
         details["output_bytes"] = len(_bytes(error))
     else:
         response = event.get("tool_response")
@@ -111,11 +170,15 @@ def _file(given, root):
     path = Path(os.path.realpath(os.path.join(str(root), name)))
     inside = _relative(path, root)
     if inside is not None and _relative(path, evidence_dir(root)) is not None:
-        return None  # writing evidence isn't changing code
+        # Writing evidence isn't changing code, but a check that failed before it may pass after it.
+        return {"file_path": inside, "changes_files": False, "evidence": True}
     try:
         content = _hash(path.read_bytes())
     except OSError:
         content = None
+    if inside is not None and is_git_ignored(root, inside):
+        # Git ignores it, so the fingerprint leaves it out: it isn't a change that needs proof.
+        return {"file_path": inside, "post_sha256": content, "changes_files": False, "ignored": True}
     return {"file_path": inside or path.as_posix(), "post_sha256": content, "changes_files": inside is not None}
 
 

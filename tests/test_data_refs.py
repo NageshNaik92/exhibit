@@ -134,9 +134,9 @@ class RunTest(unittest.TestCase):
         """)
         self.queries = queries(read("data-checks.md"))
 
-    def run_check(self, prefix, table, key="order_id"):
+    def run_check(self, prefix, table, key="order_id", source="src"):
         (query,) = [q for c, q in self.queries.items() if c.startswith(prefix)]
-        query = query.replace("{t}", table).replace("{k}", key).replace("{src}", "src")
+        query = query.replace("{t}", table).replace("{k}", key).replace("{src}", source)
         return self.db.execute(query.replace("{c}", "discount").replace("{m}", "amount")).fetchone()
 
     def test_nothing_oracle_rejects(self):
@@ -157,25 +157,22 @@ class RunTest(unittest.TestCase):
         self.assertEqual(got["D6 nulls in each changed column"], [(2,)])
 
     def test_the_guide_has_each_query(self):
-        self.assertEqual(sorted(c.split()[0] for c in self.queries), ["D1", "D2", "D2", "D3", "D4", "D4", "D6", "D8"])
+        self.assertEqual(sorted(c.split()[0] for c in self.queries), ["D1", "D2", "D4", "D6", "D8"])
+        self.assertLess(len(read("data-checks.md").encode("utf-8")), 7000, "it's read in every data task")
 
     def test_a_correct_table_passes(self):
-        self.assertEqual(self.run_check("D1", "good"), (4,))
-        self.assertEqual(self.run_check("D2 key is unique: rows", "good"), (4, 4))
+        self.assertEqual(self.run_check("D1 to D3", "good"), (4, 4, 0))
         self.assertEqual(self.run_check("D2 key is unique: duplicated", "good"), (0,))
-        self.assertEqual(self.run_check("D3", "good"), (0,))
         self.assertEqual(self.run_check("D4 keys in the source", "good"), (0,))
-        self.assertEqual(self.run_check("D4 keys in the table", "good"), (0,))
+        self.assertEqual(self.run_check("D4 keys in the source", "src", source="good"), (0,))
         self.assertEqual(self.run_check("D6", "good"), (0,))
         self.assertEqual(self.run_check("D8", "good"), (100,))
 
     def test_a_wrong_table_fails(self):
-        self.assertEqual(self.run_check("D1", "bad"), (5,))
-        self.assertEqual(self.run_check("D2 key is unique: rows", "bad"), (5, 3))
+        self.assertEqual(self.run_check("D1 to D3", "bad"), (5, 3, 1))
         self.assertEqual(self.run_check("D2 key is unique: duplicated", "bad"), (1,))
-        self.assertEqual(self.run_check("D3", "bad"), (1,))
         self.assertEqual(self.run_check("D4 keys in the source", "bad"), (2,))  # 3 and 4
-        self.assertEqual(self.run_check("D4 keys in the table", "bad"), (2,))  # 9 and the null
+        self.assertEqual(self.run_check("D4 keys in the source", "src", source="bad"), (2,))  # 9 and the null
         self.assertEqual(self.run_check("D6", "bad"), (2,))
         self.assertEqual(self.run_check("D8", "bad"), (145,))
 

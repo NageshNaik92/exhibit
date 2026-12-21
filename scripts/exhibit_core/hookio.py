@@ -20,7 +20,14 @@ def _run():
     # Each one loads only what it needs, because the ledger runs after every tool call.
     if name in ("PostToolUse", "PostToolUseFailure"):
         from . import ledger
-        ledger.record(event, project_root(event))
+        root = project_root(event)
+        ledger.record(event, root)
+        from . import limits
+        path = ledger.ledger_path(root, event.get("session_id"))
+        if name == "PostToolUseFailure":
+            limits.after_failure(event, root, path)
+        else:
+            limits.after_call(event, root, path)
     elif name == "Stop":
         from . import gate
         gate.stop(event, project_root(event))
@@ -60,10 +67,20 @@ def emit_block(reason, note=None):
     _emit(answer)
 
 
+def emit_stop(reason):
+    """End the agent's turn, and tell the user why. Only works from a hook that the agent waits for."""
+    _emit({"continue": False, "stopReason": reason})
+
+
 def emit_allow(note=None):
     """Carry on. The note is shown to the user."""
     if note:
         _emit({"systemMessage": note})
+
+
+def emit_note_to_agent(event_name, context):
+    """Tell only the agent something, without stopping it. From a background hook it arrives on the next turn."""
+    _emit({"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": context}})
 
 
 def emit_context(event_name, context, note):

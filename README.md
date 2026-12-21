@@ -128,9 +128,9 @@ For any change to SQL, dbt models, pipelines or loads, the agent checks the data
 | The columns | Only the intended columns changed |
 | Changed columns | They didn't gain nulls |
 | dbt tests, in dbt projects | `dbt build` passes |
-| A total, when the task is about one | It still adds up, or the difference is explained |
+| A total, when the task is about one | It equals the raw source's total, or the difference is explained in money and rows |
 
-It runs read-only queries with the tools your project already uses: dbt, the Snowflake CLI or SnowSQL, `duckdb`, `psql`, `bq`, `sqlite3`, `sqlcmd`, `mysql` or `mariadb`, `sqlplus`, `dbsqlcli`, or a database tool you've given it. There are guides for BigQuery, Databricks, DuckDB, MySQL and MariaDB, Oracle, Postgres, Redshift, Snowflake and SQL Server, and standard SQL for the rest. If it can't reach the database, it says so rather than guessing.
+It runs read-only queries with the tools your project already uses: dbt, the Snowflake CLI or SnowSQL, `duckdb`, `psql`, `bq`, `sqlite3`, `sqlcmd`, `mysql` or `mariadb`, `sqlplus`, `dbsqlcli`, or a database tool you've given it. There are guides for BigQuery, Databricks, DuckDB, MySQL and MariaDB, Oracle, Postgres, Redshift, Snowflake and SQL Server, and standard SQL for the rest. If it can't reach the database, it says so rather than guessing. Exhibit refuses to run a check that would change or delete data.
 
 ## Commands
 
@@ -144,6 +144,8 @@ It runs read-only queries with the tools your project already uses: dbt, the Sno
 
 These are for Claude Code. In other agents, ask in words, such as "set up Exhibit".
 
+The agent runs the rest itself, through `exhibit.py`. Three commands do most of a task: `start` sets it up, `verify` runs every check named in the criteria and writes the evidence, and `results` records what the agent judged. A small code change takes a shorter path, `start --small`.
+
 ## Team settings
 
 `exhibit.yml` at the root of your repo holds the team's rules. Commit it so everyone gets the same ones. `/exhibit:init` creates it from [the example](exhibit.example.yml), where every setting is explained. All of them are optional:
@@ -156,6 +158,8 @@ These are for Claude Code. In other agents, ask in words, such as "set up Exhibi
 | `ui`, `code` | The app's address, screenshot sizes, and the commands that test and build the project |
 | `gate.mode` | `block` (the default) or `warn`, which only tells you what isn't proved |
 | `gate.max_blocks_per_request` | How often one request can be sent back, from 1 to 8. The default is 3 |
+| `limits` | Stops the agent when the same command keeps failing with nothing changed (5 times by default), and can cap the commands and edits in one request. A token budget only warns |
+| `skills` | A skill of your own, or your agent provider's, to use in place of one of Exhibit's guides. For your own choice only, use `exhibit.local.yml`, which Git ignores |
 | `evidence_dir`, `commit_evidence` | Where the agent's working notes go, and whether the team shares them |
 
 A short example:
@@ -174,6 +178,21 @@ gate:
 ```
 
 Ask the agent to run `exhibit.py config` to check the file. A file with a problem is ignored, and Exhibit says why, so a typo never blocks anyone. The agent follows the file but doesn't change it unless you ask. If it does change it, the stop gate keeps its default rules until the next session, so the agent can't loosen its own checks. `exhibit.json`, with the same settings, works too.
+
+## Check pull requests
+
+A GitHub Action can fail a pull request whose evidence is missing, invalid or out of date. It needs `commit_evidence: true` in `exhibit.yml`, so that the evidence is in the repo:
+
+```yaml
+jobs:
+  exhibit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nageshnaik92/exhibit/ci@master
+```
+
+It only reads files. With `recheck: "true"`, it also runs the saved checks again, which are the pull request's own commands.
 
 ## With superpowers, or on its own
 
@@ -219,6 +238,10 @@ Exhibit tells the agent what's missing, and the agent carries on working. Questi
 
 If the agent is still trying, press Esc first.
 
+## What it costs
+
+In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $0.54 with Exhibit, and 12 turns and $0.37 with no plugin, on Claude Opus 5.5. That's 40% less than the version before. On the benchmark's planted faults, Exhibit hasn't been shown to catch more than Claude does on its own: what you pay for is the saved proof and the gate. The page has every result and a way to work out what it's worth to you.
+
 ## Privacy
 
 **Exhibit collects nothing and sends nothing.** It has no server, account or telemetry. Everything it writes is a file in your own project:
@@ -232,7 +255,8 @@ If the agent is still trying, press Esc first.
 - When the agent finishes, the stop gate reads its last message to see whether it says the work is done. The message isn't stored.
 - Test rounds run your project's own commands, data checks query your own database with your own tools, and screenshots open the page the agent asks for. Those can use the network if your project does. Exhibit itself connects to nothing.
 - Data checks save counts, sums and keys, not other columns, so customer details stay out of the evidence.
-- A command's text can include a password if one was typed into it. Delete `.evidence/.ledger/` at any time. Exhibit keeps files until you delete them.
+- Exhibit never runs a check, test case or captured command that would delete, drop, truncate, update, insert, force-push or fully refresh. It marks the case as not run and says why.
+- A command's text can include a password if one was typed into it. Exhibit masks private keys, well-known tokens, passwords in database addresses, and any `mask:` patterns you set, in the ledger and in the output it saves. It can't recognise every secret. Delete `.evidence/.ledger/` at any time. Exhibit keeps files until you delete them.
 
 ## If something goes wrong
 
@@ -243,6 +267,7 @@ If the agent is still trying, press Esc first.
 | "The project documents need attention" | Ask the agent to run `exhibit.py docs check` and fix what it lists |
 | "can't be written" | Close the workbook or Word document, then try again |
 | "Exhibit couldn't use exhibit.yml" | Ask the agent to run `exhibit.py config` and fix the line it names. Until then the defaults apply |
+| You want to see if the checks still give the same results | Ask the agent to run `exhibit.py recheck`, read the list, then `exhibit.py recheck --run`. It runs only checks that read |
 | You want warnings instead of stops | Set `gate.mode: warn` in `exhibit.yml` |
 | You want to turn it off | `/plugin disable exhibit@nageshnaik92` |
 
@@ -255,10 +280,10 @@ Credentials, speed, turning it off, Windows, VS Code and other agents: see the [
 ## Roadmap
 
 Planned, not promised:
-- A GitHub Action that flags pull requests with missing or out-of-date evidence
-- A second agent that checks the evidence independently
+- Criteria taken from your tickets and documents, through connectors you already have
+- What a change affects downstream, beyond dbt
 - Deeper checks for Snowflake and Databricks
-- A published comparison of false "done" claims with no plugin, with superpowers and with Exhibit
+- Harder benchmark tasks, on more models
 - Testing in Cursor, Codex, GitHub Copilot CLI and others
 
 Ideas and votes are welcome in the [issues](https://github.com/nageshnaik92/exhibit/issues).

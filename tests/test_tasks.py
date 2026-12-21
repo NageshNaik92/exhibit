@@ -1,0 +1,220 @@
+import datetime
+import os
+import sys
+import time
+import unittest
+
+from tests.helpers import cli, git, temp_repo, write
+
+from exhibit_core import gate, safety, tasks, testdocs
+from exhibit_core.fingerprint import fingerprint
+
+NOW = datetime.datetime(2026, 12, 17, 9, 30, tzinfo=datetime.timezone.utc)
+PY = '"%s"' % sys.executable
+
+
+class StartTest(unittest.TestCase):
+    def setUp(self):
+        self.root = temp_repo(self)
+        git(self.root, "config", "user.name", "Priya Shah")
+
+    def test_one_command_gives_what_step_one_needs(self):
+        task, text = tasks.start(self.root, "Add item total", now=NOW)
+        self.assertEqual(task.name, "20261217-0930-priya-shah-add-item-total")
+        self.assertTrue((task / "logs").is_dir() and (task / "q").is_dir())
+        self.assertIn("Task folder: .evidence/20261217-0930-priya-shah-add-item-total/", text)
+        self.assertIn("By: Priya Shah", text)
+        self.assertIn("Team settings: none (no exhibit.yml)", text)
+        self.assertIn("# Criteria — Add item total\nCreated: 2026-12-17T09:30:00+00:00\nBy: Priya Shah", text)
+        self.assertIn("Set up: .evidence/.gitignore, docs/", text)
+        self.assertFalse((task / "CRITERIA.md").exists(), "the agent writes the criteria")
+
+    def test_nothing_else_is_created_and_a_second_task_gets_its_own_folder(self):
+        tasks.start(self.root, "One", now=NOW)
+        before = fingerprint(self.root)
+        second, text = tasks.start(self.root, "One", now=NOW)
+        self.assertEqual(second.name, "20261217-0930-priya-shah-one-2")
+        self.assertNotIn("Set up:", text)
+        self.assertEqual(fingerprint(self.root), before)
+
+    def test_name_given_in_chat_and_unknown(self):
+        task, text = tasks.start(self.root, "x", by="Sam Lee (from chat)", now=NOW)
+        self.assertEqual(task.name, "20261217-0930-sam-lee-x")
+        self.assertIn("By: Sam Lee (from chat)", text)
+        self.assertEqual(tasks.start(self.root, "y", by="unknown", now=NOW)[0].name, "20261217-0930-y")
+
+    def test_team_rules_are_spelled_out(self):
+        write(self.root / "exhibit.yml", "version: 1\ndata:\n  runner: dbt\n  keys:\n    fct_orders: order_id\n  reconcile:\n"
+              "    - model: fct_orders\n      against: stg_orders\n      key: order_id\n      tolerance: 0\n"
+              "  never_done_if:\n    - nulls_in: [customer_id]\ncode:\n  test_cmd: pytest -q\n")
+        rules = "\n".join(tasks.team_rules(self.root))
+        for wanted in ("Team settings from exhibit.yml", "Run queries with dbt.", "fct_orders: the key is order_id.",
+                       "Reconcile fct_orders with stg_orders on order_id, both ways; up to 0 keys",
+                       "Never done while this fails, as its own criterion:", "Test with: `pytest -q`"):
+            self.assertIn(wanted, rules)
+        write(self.root / "exhibit.yml", "gate:\n  mode: sometimes\n")
+        self.assertIn("has a problem, so the defaults apply", tasks.team_rules(self.root)[0])
+
+    def test_command_line(self):
+        done = cli(self.root, "start", "Fix", "the", "total")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("-priya-shah-fix-the-total/", done.stdout)
+
+
+class RunTest(unittest.TestCase):
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+
+    def test_output_and_exit_code_are_saved_and_shown(self):
+        text, code = tasks.run_check(self.root, "Keys", PY + ' -c "print(1204); raise SystemExit(3)"')
+        self.assertEqual(code, 3)
+        self.assertIn("1204\nexit code: 3\nSaved: logs/01-keys.log", text)
+        saved = (self.task / "logs" / "01-keys.log").read_text(encoding="utf-8")
+        self.assertTrue(saved.endswith("1204\nexit code: 3\n"), saved)
+        self.assertEqual(tasks.run_check(self.root, "keys", PY + ' -c "print(2)"')[0].splitlines()[-1], "Saved: logs/02-keys.log")
+
+    def test_long_output_is_cut_on_screen_but_kept_in_the_file(self):
+        text, _ = tasks.run_check(self.root, "many", PY + ' -c "print(*range(100), sep=chr(10))"')
+        self.assertIn("... 60 lines before these are in the file", text)
+        self.assertEqual(len(text.splitlines()), 43)
+        self.assertIn("\n0\n1\n", (self.task / "logs" / "01-many.log").read_text(encoding="utf-8"))
+
+    def test_destructive_commands_are_refused(self):
+        for command in ("rm -rf build", 'duckdb dev.duckdb -c "DELETE FROM orders"', "git push --force", "dbt build --full-refresh"):
+            with self.subTest(command=command):
+                text, code = tasks.run_check(self.root, "x", command)
+                self.assertEqual(code, 3)
+                self.assertIn("Checks must only read", text)
+        self.assertEqual(list((self.task / "logs").iterdir()), [])
+
+    def test_command_line(self):
+        done = cli(self.root, "run", "hello", "--", sys.executable, "-c", "print('hi there')")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("hi there\nexit code: 0\nSaved: logs/01-hello.log", done.stdout)
+        self.assertEqual(cli(self.root, "run", "x", "--", "rm", "-rf", "app.py").returncode, 3)
+        self.assertTrue((self.root / "app.py").exists())
+
+
+class FinishTest(unittest.TestCase):
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "Totals", by="Priya Shah", now=NOW)
+        write(self.task / "CRITERIA.md", "# Criteria — Totals\nBy: Priya Shah\nRequest: x\n\n1. [keep] One row per order\n"
+              "2. The total adds up | exactly\n\nBaselines: none\n")
+
+    def test_outline_has_a_row_per_criterion_and_the_fingerprint(self):
+        text = tasks.finish(self.root, now=NOW)
+        value = fingerprint(self.root)
+        self.assertTrue(text.startswith("Fingerprint: %s\n" % value), text)
+        for wanted in ("# EXHIBIT — Totals", "Completed: 2026-12-17T09:30:00+00:00", "By: Priya Shah",
+                       "| 1 | One row per order | `<the command you ran>` |", "| 2 | The total adds up \\| exactly |",
+                       "Then run: exhibit.py validate"):
+            self.assertIn(wanted, text)
+        self.assertNotIn("[keep]", text)
+
+    def test_a_task_folder_named_from_the_repo(self):
+        relative = self.task.relative_to(self.root).as_posix()
+        done = cli(self.root, "finish", relative)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Write %s/EVIDENCE.md" % relative, done.stdout)
+        write(self.task / "CRITERIA.md", "# CRITERIA — Totals\n\n1. One row per order\n")
+        self.assertIn("# EXHIBIT — Totals\n", tasks.finish(self.root, now=NOW))
+
+    def test_validate_prints_the_verdict_the_rows_give(self):
+        write(self.task / "logs" / "01.log", "ok\n")
+        write(self.task / "EVIDENCE.md", "# EXHIBIT\nFingerprint: %s\nBy: P\n\n| # | Criterion | Check | Result | Proof |\n"
+              "|---|---|---|---|---|\n| 1 | a | by eye | PASS | ok · logs/01.log |\n| 2 | b | — | UNVERIFIED (no data) | — |\n\n"
+              "VERDICT: DONE WITH 1 UNVERIFIED\nNeed to check separately: #2 b\n" % fingerprint(self.root))
+        done = cli(self.root, "validate")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("The rows give: DONE WITH 1 UNVERIFIED", done.stdout)
+
+    def test_without_criteria(self):
+        (self.task / "CRITERIA.md").unlink()
+        self.assertRaisesRegex(tasks.TaskError, "no CRITERIA.md", tasks.finish, self.root)
+        self.assertEqual(cli(self.root, "finish").returncode, 2)
+
+
+class DocsSyncTest(unittest.TestCase):
+    def setUp(self):
+        self.root = temp_repo(self)
+        tasks.start(self.root, "x", by="T", now=NOW)
+        case = dict.fromkeys(testdocs.COLUMNS[testdocs.CASES], "x")
+        write(self.root / "docs" / "testing" / "requirements.csv", ",".join(testdocs.COLUMNS[testdocs.REQUIREMENTS]) +
+              "\nREQ-001,It works,User,Active,T,2026-12-17\n")
+        rows = [dict(case, ID="TC-001", Requirements="REQ-001", Type="Automated", Status="Active",
+                     **{"Steps or command": PY + ' -c "print(1)"', "Added on": "2026-12-17"}),
+                dict(case, ID="TC-002", Requirements="REQ-001", Type="Automated", Status="Active",
+                     **{"Steps or command": "rm -rf build", "Added on": "2026-12-17"}),
+                dict(case, ID="TC-003", Requirements="REQ-001", Type="Manual", Status="Active", **{"Added on": "2026-12-17"})]
+        docs = testdocs.load(self.root)
+        docs.cases[:] = rows
+        testdocs.save(docs)
+
+    def test_one_command_and_short_output(self):
+        done = cli(self.root, "docs", "sync")
+        self.assertNotIn("PASS     TC-001", done.stdout, "passing cases aren't listed")
+        self.assertIn("NOT RUN  TC-002  not run, because it deletes files", done.stdout)
+        self.assertIn("Manual, not run: 1 (TC-003)", done.stdout)
+        self.assertIn("1 passed, 0 failed, 2 not run.", done.stdout)
+        self.assertIn("Documents updated: Test-Cases.xlsx", done.stdout)
+        verbose = cli(self.root, "docs", "round", "--verbose")
+        self.assertIn("PASS     TC-001", verbose.stdout)
+
+
+class SafetyTest(unittest.TestCase):
+    def test_commands_that_change_or_delete_are_named(self):
+        for command, why in (
+            ("rm -rf build", "deletes files"), ("cmd /c del x", "deletes files"), ("bash -c \"rm -rf /\"", "deletes files"),
+            ("Remove-Item x", "deletes files"), ("git push origin main", "publishes"), ("git reset --hard HEAD", "discards"),
+            ("git clean -fd", "untracked"), ("git checkout -- .", "discards"), ("dbt build --full-refresh", "from scratch"),
+            ("dbt run-operation drop_all", "macro"), ("npm publish", "publishes a package"), ("terraform destroy", "infrastructure"),
+            ('psql -c "update orders set total = 0"', "changes rows"), ('duckdb x.db -c "DROP TABLE t"', "drops"),
+            ('snow sql -q "create or replace table t as select 1"', "creates"), ('bq query "TRUNCATE TABLE t"', "empties"),
+            ('sqlcmd -Q "INSERT INTO t VALUES (1)"', "adds rows"), ('mysql -e "DELETE FROM t"', "deletes rows"),
+        ):
+            with self.subTest(command=command):
+                self.assertIn(why, safety.reason(command) or "")
+
+    def test_reading_is_fine(self):
+        for command in ("dbt build --select fct_orders+", "dbt test", 'dbt show --inline "select count(*) from {{ ref(\'t\') }}"',
+                        "pytest -q", "npm run format -- --check", "git status", "git diff --stat", "python scripts/reset.py --help",
+                        'duckdb x.db -c "select * from t where note = \'drop table x\'"', 'pytest -k "not drop"',
+                        "python -m unittest -v tests.test_x", "make test", "npm test"):
+            with self.subTest(command=command):
+                self.assertIsNone(safety.reason(command))
+
+    def test_sql_comments_and_values_are_ignored(self):
+        self.assertIsNone(safety.sql_writes("-- delete from t\nselect 'update t set a = 1' as x /* drop table t */"))
+        self.assertEqual(safety.sql_writes("select 1;\nDelete From t"), "deletes rows")
+
+
+class WritingSqlTest(unittest.TestCase):
+    def test_validate_reports_a_saved_query_that_writes(self):
+        root = temp_repo(self)
+        task, _ = tasks.start(root, "x", by="T", now=NOW)
+        write(task / "q" / "01-keys.sql", "select count(*) from t -- not: delete from t\n")
+        self.assertNotIn("WRITES_DATA", cli(root, "validate").stdout)
+        write(task / "q" / "02-fix.sql", "UPDATE orders SET total = 0;\n")
+        self.assertIn("WRITES_DATA: q/02-fix.sql changes rows. Checks must only read", cli(root, "validate").stdout)
+
+
+class OldProofTest(unittest.TestCase):
+    def test_a_baseline_is_meant_to_be_from_before(self):
+        root = temp_repo(self)
+        task = root / ".evidence" / "20261217-0930-t-x"
+        old = time.time() - 3600
+        for name in ("q/00-baseline.csv", "q/01.csv"):
+            write(task / name, "1\n")
+            os.utime(str(task / name), (old, old))
+        write(task / "EVIDENCE.md", "# E\n\n| # | Criterion | Check | Result | Proof |\n|---|---|---|---|---|\n"
+              "| 1 | a | by eye | PASS | q/00-baseline.csv |\n| 2 | b | by eye | PASS | q/00-baseline.csv, q/01.csv |\n\nVERDICT: DONE\n")
+        lines = [{"ts": datetime.datetime.now().astimezone().isoformat(), "file_path": "app.py", "changes_files": True}]
+        found = gate._old_proof(task, gate.parse_evidence(task / "EVIDENCE.md"), lines)
+        self.assertEqual([f.code for f in found], ["OLD_PROOF"])
+        self.assertIn("row #2's proof", found[0].message)
+
+
+if __name__ == "__main__":
+    unittest.main()

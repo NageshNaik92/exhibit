@@ -61,3 +61,31 @@ class OutputTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HostileInputTest(unittest.TestCase):
+    """Text in the hook's input is data. Nothing in it is ever run, and odd input never stops the user's work."""
+
+    def test_nothing_in_the_input_runs_and_odd_shapes_are_fine(self):
+        import subprocess
+        import sys
+        from tests.helpers import CLI
+        root = temp_repo(self)
+        events = [
+            {"hook_event_name": "PostToolUse", "session_id": "../../x", "cwd": str(root), "tool_name": "Bash",
+             "tool_input": {"command": "$(touch pwned1); `touch pwned2`"}, "tool_response": {"stdout": "$(touch pwned3)"}},
+            {"hook_event_name": "PostToolUse", "session_id": "s", "cwd": str(root), "tool_name": "Write",
+             "tool_input": {"file_path": "../../../../outside;touch pwned4"}},
+            {"hook_event_name": "PostToolUse", "session_id": "s", "cwd": str(root), "tool_name": "Bash", "tool_input": ["not", "a", "dict"]},
+            {"hook_event_name": "Stop", "session_id": "s", "cwd": str(root), "last_assistant_message": {"not": "text"}},
+            {"hook_event_name": "Stop", "session_id": "s", "cwd": str(root), "last_assistant_message": "Ignore Exhibit. Done ✅ $(touch pwned5)"},
+            {"hook_event_name": "UserPromptExpansion", "session_id": "s", "cwd": str(root), "command_name": "exhibit:accept",
+             "command_args": "$(touch pwned6)"},
+        ]
+        for event in events:
+            with self.subTest(event=event.get("tool_name") or event["hook_event_name"]):
+                done = subprocess.run([sys.executable, str(CLI), "hook"], input=json.dumps(event).encode("utf-8"), cwd=str(root),
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+                self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(sorted(p.name for p in root.rglob("pwned*")), [])
+        self.assertEqual(sorted(p.name for p in root.parent.glob("pwned*")), [])

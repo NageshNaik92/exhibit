@@ -39,7 +39,10 @@ class CriteriaTest(unittest.TestCase):
 
     def test_baselines_may_come_first(self):
         for start in ("Request: x\nBaselines: n/a\n", "Task: x\nBaselines: n/a\n\nCriteria:\n"):
-            self.assertEqual(self.parse(start + "1. A\n2. B\nChanged: #2 added\n3. Not a criterion\n").numbers, [1, 2])
+            # A Changed: line between two criteria must not hide the ones after it. Another list starts again at 1.
+            for line in ("Changed: #2 added", "   Changed: #2 reworded", "Baselines: none (new model)"):
+                parsed = self.parse(start + "1. A\n2. B\n%s\n3. C\n4. D\n\nNotes\n1. Not a criterion\n7. Nor this\n" % line)
+                self.assertEqual(parsed.items, {1: "A", 2: "B", 3: "C", 4: "D"})
 
 
 class EvidenceTest(unittest.TestCase):

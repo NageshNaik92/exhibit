@@ -6,6 +6,35 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 - `/exhibit:agents`, `exhibit.py agents facts` and `exhibit.py agents check`: write or update `AGENTS.md` from the project's real commands. The command shows a draft or numbered suggestions and writes only after your yes. The check names each script, make target or path that no longer exists, a missing definition of done, a file over 150 lines and anything that looks like a secret, with its line (F13).
+- `exhibit.py start`, `run`, `finish` and `docs sync`: each does in one command what took the agent several turns, so a task costs fewer tokens: on the demo, about 45 turns instead of 62. `start` makes the task folder and prints the team's rules and an outline of the criteria; `run` saves a check's output and exit code; `finish` prints the fingerprint and an outline of the evidence; `docs sync` captures, builds, runs the round and checks.
+- Exhibit never runs a check, test case or captured command that would delete, drop, truncate, update, insert, force-push or fully refresh. The case is `NOT RUN`, with the reason. `exhibit.py validate` reports saved SQL that writes.
+- The stop gate reports proof saved before the last edit. If the agent edits a file after writing its evidence, the ledger hook tells it once, at once.
+- An eval suite for `claude plugin eval` in `evals/`.
+- `exhibit.py run --report <file>` records the passed, failed and skipped counts from the JUnit XML file a test runner writes (pytest, Maven, Gradle, Jest, Go, .NET, Playwright). dbt's `target/run_results.json` is read without being asked. Only a file written during the run counts; console text is never read.
+- `exhibit.py recheck` lists a task's saved checks without running anything. With `--run` it runs the safe ones again and says whether each exit code and count is the same; it never runs a command Exhibit would refuse.
+- `exhibit.py run` masks private keys and AWS, GitHub, GitLab, Anthropic and Slack tokens in what it saves and shows, plus the team's own patterns from `mask:` in `exhibit.yml`. `validate` reports a proof file that holds one of those secrets (`SECRET_IN_EVIDENCE`).
+- The stop gate reports a criterion changed, added or removed after the work began without a new `Changed:` line (`CRITERIA_CHANGED`). The ledger records the criteria at the first change to the project.
+- `exhibit.py verify` runs every check written in `CRITERIA.md` (`test:` or `check:` under a criterion), adds test cases, updates the documents and writes the evidence, in one command. `baseline` records the table before the change and `results` takes the agent's judgments. On the demo this took 40% fewer turns and cost 41% less than the previous version, measured on the same day.
+- `exhibit.py start --small`: a shorter path for a small code-only change. The stop gate refuses it when data, UI or more than three files changed.
+- `exhibit.py start` names large data files so the agent queries them, and, in a project with SQL, two checks against the raw source that agents often miss.
+- A loop breaker in Claude Code: the same command failing 5 times in a row with nothing changed ends the turn. `limits:` in `exhibit.yml` changes it, caps the commands and edits in one request, or warns at a number of tokens.
+- `skills:` in `exhibit.yml`, or `exhibit.local.yml` for one person, names a skill to use in place of one of Exhibit's guides.
+- `exhibit.py ci` and a GitHub Action in `ci/` that fail a pull request whose evidence is missing, invalid or out of date.
+- A benchmark in `benchmark/` with planted faults and clean tasks, graded by a script, its results, and a formula for what Exhibit is worth. A third eval, and a workflow that runs the evals on three models.
+- In a dbt project, `exhibit.py start` lists the models downstream of a model named in the task title, from dbt's own `target/manifest.json`, so the criteria can cover what must not break.
+
+### Changed
+- The read-only filter also refuses SQL in single quotes, SQL files that write, `find -delete`, `DELETE` requests, `git checkout .`, `git stash`, `gh` and cloud deletes, and `shutil.rmtree`.
+- The ledger masks secrets too. Masking now covers Stripe and Google keys, passwords in URLs and settings such as `PGPASSWORD=`, and bearer tokens.
+- The skill is half the size (86 lines, from 195), and its description, which is in every session, is 258 characters, from 455. The detail is in the guides and in what the commands print.
+- `docs round` prints the totals and what didn't pass; `--verbose` lists every case.
+- A section left from the template in `Architecture.md` or `Deployment.md` is a note, not a problem, so a small change no longer makes the agent write both documents in full. `/exhibit:init` offers to write them.
+- `agents facts` leaves out script names that read like instructions to an agent.
+
+### Fixed
+- A `Changed:` line between two criteria hid every criterion after it, so the gate could pass work with unproved criteria.
+- Editing a file Git ignores no longer counts as work or as the last edit. The fingerprint already left such files out, but the stop gate treated the edit as new, so every check from before it stopped counting.
+- Two test rounds in the same minute: the second is now the latest, so a passing rerun no longer shows the first one's failures.
 
 ## [0.4.0]
 

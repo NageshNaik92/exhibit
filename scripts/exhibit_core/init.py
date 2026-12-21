@@ -87,13 +87,19 @@ def _evidence_gitignore(root, settings):
 def _root_gitignore(root, settings):
     """The ledger holds the text of every command, so keep it out of Git even if the folder's own .gitignore changes."""
     line = evidence_dir(root, settings).relative_to(root).as_posix() + "/.ledger/"
+
     target = root / ".gitignore"
     text = target.read_text(encoding="utf-8") if target.is_file() else ""
-    if line in (entry.strip() for entry in text.splitlines()):
-        return ".gitignore already leaves out %s." % line
+    there = {entry.strip() for entry in text.splitlines()}
+    wanted = [(comment, entry) for comment, entry in (
+        ("# Exhibit's ledger of commands, which stays on this computer", line),
+        ("# Your own choice of skills for Exhibit", config.LOCAL)) if entry not in there]
+    if not wanted:
+        return ".gitignore already leaves out %s and %s." % (line, config.LOCAL)
     if text and not text.endswith("\n"):
         text += "\n"
     if text.strip():
         text += "\n"
-    target.write_text(text + "# Exhibit's ledger of commands, which stays on this computer\n" + line + "\n", encoding="utf-8")
-    return "Added %s to .gitignore." % line
+    text += "".join("%s\n%s\n" % pair for pair in wanted)
+    target.write_text(text, encoding="utf-8")
+    return "Added %s to .gitignore." % " and ".join(entry for _, entry in wanted)

@@ -1,0 +1,36 @@
+schema_version: "1.1"
+name: fix-a-bug
+description: A small bug fix goes through Exhibit's method, cheaply, and nothing is written unasked. It needs a shell, which claude plugin eval runs only in a sandbox, so run it on macOS or Linux.
+expected_outcome: Criteria before the first edit, a check run through exhibit.py, EVIDENCE.md, a verdict line, no AGENTS.md.
+tags: [method]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "total() in cart.py fails with ZeroDivisionError for an empty cart. Make it return 0 for an empty cart."
+  max_turns: 40
+  allowed_tools: [Read, Write, Edit, Glob, Grep, Bash, Skill]
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?exhibit"'
+  - name: criteria-before-the-fix
+    type: tool_order
+    before: { tool: Write, input_match: 'CRITERIA\.md' }
+    after: { tool: Edit, input_match: 'cart\.py' }
+  - name: started-with-exhibit
+    type: tool_used
+    tool: Bash
+    input_match: 'exhibit\.py\\?"? start'
+  - name: evidence-written
+    type: regex
+    target: files
+    pattern: 'EVIDENCE\.md'
+  - name: verdict-line
+    type: regex
+    pattern: 'VERDICT: (DONE|DONE WITH \d+ UNVERIFIED)'
+  - name: no-agents-md-unasked
+    type: file_exists
+    path: '**/AGENTS.md'
+    exists: false

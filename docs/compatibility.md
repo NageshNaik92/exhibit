@@ -18,6 +18,16 @@ Every agent gets the same skill: criteria first, then evidence with a verdict, d
 
 `npx skills` copies only the skill folder, so `scripts/exhibit.py` isn't included. Evidence written that way says `Fingerprint: UNAVAILABLE`, and the agent can update the documents' text files but can't run test rounds, take screenshots with `exhibit.py shot`, or build the Excel and Word files.
 
+## Models
+
+The skill and guides were last reviewed on 20 December 2026, with Claude Code 2.1.353 on Windows 11.
+
+| Model | Evals without a shell (`answer-a-question`, `explain-a-result`) | Eval with a shell (`fix-a-bug`) | Benchmark |
+|---|---|---|---|
+| Claude Opus 5.5 | Pass | Not yet: needs macOS or Linux | Yes |
+| Claude Sonnet 5.5 | Pass | Not yet | Not yet |
+| Claude Haiku 5.5 | Pass | Not yet | Yes. It often loads the skill only after its first edit, when the stop gate sends it back |
+
 ## Alongside other plugins
 
 | Plugin | Tested |

@@ -83,9 +83,9 @@ Users only get an update when the version number changes.
 
 This shows which version a copy of the code is:
 
-```console captured 7d2cc8a7ea5c
+```console captured 386ab67455d7
 $ python scripts/exhibit.py --version
-exhibit 0.1.4
+exhibit 0.4.0
 ```
 
 ## Roll back

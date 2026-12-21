@@ -63,6 +63,15 @@ class RunTest(RoundCase):
         names = {rounds.run_round(self.root, note=str(n))["round"] for n in range(2)}
         self.assertEqual(len(names), 2)
 
+    def test_a_later_round_in_the_same_minute_wins(self):
+        self.use(self.command(1, "python fails.py"))
+        first = rounds.run_round(self.root)
+        write(self.root / "fails.py", "print('fixed')\n")
+        second = rounds.run_round(self.root)
+        self.assertTrue(second["round"] == first["round"] + "-2" or second["date"] > first["date"])
+        self.assertEqual(testdocs.load(self.root).rounds[-1]["round"], second["round"])
+        self.assertNotIn("Failing: TC-001.", testdocs.check(self.root)[1])
+
     def test_chosen_cases(self):
         self.use(self.command(1, "python passes.py"), self.command(2, "python fails.py"))
         record = rounds.run_round(self.root, only=["TC-001"])

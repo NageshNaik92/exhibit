@@ -7,6 +7,7 @@ import subprocess
 import unicodedata
 from pathlib import Path
 
+from . import safety
 from .fingerprint import fingerprint
 from .paths import evidence_dir
 from .shell import execute, is_missing, tidy
@@ -65,6 +66,10 @@ def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, pr
 
 def run_command(root, command, log, timeout=TIMEOUT):
     """Run one test command and save its output. Return (result, short description)."""
+    refused = safety.reason(command, root)
+    if refused:
+        log.write_bytes(("$ %s\nNot run: it %s.\n" % (command, refused)).encode("utf-8"))
+        return "NOT RUN", "not run, because it %s; checks must only read. Run it by hand if it's safe" % refused
     output, code = execute(root, command, timeout)
     outcome = "stopped after %d seconds" % timeout if code is None else "exit code %d" % code
     log.write_bytes(("$ %s\n%s\n%s\n" % (command, output, outcome)).encode("utf-8"))

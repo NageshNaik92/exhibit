@@ -69,7 +69,6 @@ class BuildTest(ProjectDocsCase):
 class CheckTest(ProjectDocsCase):
     def test_each_problem_is_named_with_its_line(self):
         for text, wanted in (
-            ("<!-- TODO: the purpose\nof it -->", "line 1 still has to be written: the purpose of it"),
             ("![A](images/none.png)", "images/none.png doesn't exist"),
             ("![](images/shop.png)", "line 1: the picture has no caption"),
             ("![A](https://example.com/a.png)", "save the picture in images/"),
@@ -84,6 +83,17 @@ class CheckTest(ProjectDocsCase):
             with self.subTest(text=text):
                 self.write(text)
                 self.assertIn(wanted, self.problems())
+
+    def test_a_section_left_from_the_template_is_a_note(self):
+        self.write("<!-- TODO: the purpose\nof it -->\n\n<!-- TODO: more -->")
+        projectdocs.build(self.root)
+        self.assertEqual(self.problems(), "")
+        self.assertIn("Architecture.md has 2 sections from the template still to write (line 1, 4).",
+                      projectdocs.check(self.root)[1][0])
+
+    def test_destructive_capture_is_refused(self):
+        self.write("```console captured\n$ rm -rf build\n```")
+        self.assertRaisesRegex(DocsError, "because it deletes files", projectdocs.capture, self.root)
 
     def test_unused_pictures_are_mentioned(self):
         write(self.markdown.parent / "images" / "old.png", png())
@@ -143,8 +153,9 @@ class SetupTest(unittest.TestCase):
             self.assertTrue((root / "docs" / name).is_file(), name)
         self.assertEqual(fingerprint(root), before, "documents aren't code")
         check = cli(root, "docs", "check")
-        self.assertEqual(check.returncode, 1)
-        self.assertIn("Architecture.md, line 5 still has to be written", check.stdout)
+        self.assertIn("Note: Architecture.md has 6 sections from the template still to write (line 5, 9, 13, 17, 21, 25)",
+                      check.stdout)
+        self.assertNotIn("Problem: Architecture", check.stdout, "a blank section isn't a problem")
         self.assertIn("already set up", cli(root, "docs", "init").stdout)
 
         for name in ("architecture/Architecture.md", "deployment/Deployment.md"):

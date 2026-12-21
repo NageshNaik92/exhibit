@@ -100,7 +100,7 @@ class LoadTest(unittest.TestCase):
         values, problem = config.settings(self.root)
         self.assertIsNone(problem)
         self.assertEqual(values, {"evidence_dir": "proof", "commit_evidence": True,
-                                  "gate": {"mode": "warn", "max_blocks_per_request": 3}})
+                                  "gate": {"mode": "warn", "max_blocks_per_request": 3}, "limits": config.DEFAULTS["limits"]})
 
     def test_bad_values(self):
         for text, words in (
@@ -144,7 +144,7 @@ class EvidenceFolderTest(unittest.TestCase):
     def test_writing_evidence_is_not_work(self):
         line = ledger.describe({"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Write",
                                 "tool_input": {"file_path": "proof/x/EVIDENCE.md"}, "tool_response": {}}, self.root)
-        self.assertIsNone(line)  # nothing worth recording
+        self.assertEqual((line["changes_files"], line["evidence"]), (False, True))  # not work
         self.assertFalse(ledger.changes_files("duckdb -csv dev.duckdb -c 'select 1' > proof/x/q/01.csv", self.root))
         self.assertTrue(ledger.changes_files("duckdb -csv dev.duckdb -c 'select 1' > out.csv", self.root))
 

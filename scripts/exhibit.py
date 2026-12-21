@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Exhibit command-line entry point."""
 import argparse
+import contextlib
 import datetime
+import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -11,7 +14,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
     from exhibit_core import hookio
     sys.exit(hookio.main())
 
-from exhibit_core import __version__, agents, browser, config, init, projectdocs, rounds, testdocs
+from exhibit_core import __version__, agents, browser, checks, ci, config, init, projectdocs, rounds, tasks, testdocs
 from exhibit_core.evidence import validate_task
 from exhibit_core.fingerprint import MIN_LENGTH, UNAVAILABLE, fingerprint_details
 from exhibit_core.paths import evidence_dir, latest_task, repo_root
@@ -41,7 +44,84 @@ def cmd_validate(args, root):
         print("%s: %s" % (problem.code, problem.message))
     if not problems:
         print("No problems found in %s." % task.name)
+    verdict = tasks.verdict_line(task) if (task / "EVIDENCE.md").is_file() else None
+    if verdict:
+        print(verdict)
     return 1 if problems else 0
+
+
+def cmd_start(args, root):
+    _, text = tasks.start(root, " ".join(args.title), args.by, small=args.small)
+    print(text)
+    return 0
+
+
+def cmd_baseline(args, root):
+    return _checks(lambda: checks.baseline(root, args.task, args.timeout))
+
+
+def cmd_verify(args, root):
+    def documents():
+        if not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
+            return [], True
+        shown = io.StringIO()
+        with contextlib.redirect_stdout(shown):
+            code = cmd_docs_sync(argparse.Namespace(timeout=args.timeout), root)
+        return shown.getvalue().rstrip("\n").split("\n"), code == 0
+    return _checks(lambda: checks.verify(root, args.task, args.timeout, documents))
+
+
+def cmd_results(args, root):
+    return _checks(lambda: checks.results(root, args.result, args.task))
+
+
+def _checks(action):
+    try:
+        text, fine = action()
+    except tasks.TaskError as error:
+        print(error, file=sys.stderr)
+        return 2
+    print(text)
+    return 0 if fine else 1
+
+
+def cmd_run(args, root):
+    words = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not words:
+        print("Give the command after --, for example: exhibit.py run keys -- dbt show --inline \"select 1\"", file=sys.stderr)
+        return 2
+    try:
+        text, code = tasks.run_check(root, args.name, tasks.command_line(words), args.task, args.timeout, args.report)
+    except tasks.TaskError as error:
+        print(error, file=sys.stderr)
+        return 2
+    print(text)
+    return code
+
+
+def cmd_recheck(args, root):
+    try:
+        text, same = tasks.recheck(root, args.task, args.again, args.timeout)
+    except tasks.TaskError as error:
+        print(error, file=sys.stderr)
+        return 2
+    print(text)
+    return 0 if same else 1
+
+
+def cmd_ci(args, root):
+    lines, passed = ci.check(root, args.recheck, not args.no_unverified, args.timeout)
+    print("\n".join(lines))
+    return 0 if passed else 1
+
+
+def cmd_finish(args, root):
+    try:
+        print(tasks.finish(root, args.task))
+    except tasks.TaskError as error:
+        print(error, file=sys.stderr)
+        return 2
+    return 0
 
 
 def cmd_init(args, root):
@@ -121,10 +201,63 @@ def cmd_docs_round(args, root):
         for case in rounds.choose(testdocs.load(root), args.only):
             print("%s  %s: %s" % (case["ID"], case["Type"], case["Steps or command"]))
         return 0
-    record = rounds.run_round(root, args.only, args.by, args.app_version, args.note, args.timeout,
-                              progress=lambda line: print(line, flush=True))
-    print("Round %s: %d passed, %d failed, %d not run." % ((record["round"],) + testdocs.round_counts(record)))
+    record = _round(root, args)
     return 1 if testdocs.round_counts(record)[1] else 0
+
+
+def _round(root, args):
+    """Run a round. Show every case only with --verbose: the totals and what didn't pass are what matter."""
+    shown = (lambda line: print(line, flush=True)) if getattr(args, "verbose", False) else (lambda line: None)
+    record = rounds.run_round(root, args.only, args.by, args.app_version, args.note, args.timeout, progress=shown)
+    if not getattr(args, "verbose", False):
+        for item in record["results"]:
+            if item["Result"] == "FAIL" or (item["Result"] == "NOT RUN" and item["Recorded by"] == testdocs.COMMAND):
+                print("%-8s %s  %s" % (item["Result"], item["Test case"], item["Actual result"]))
+        manual = [item["Test case"] for item in record["results"] if item["Result"] == "NOT RUN"
+                  and item["Recorded by"] != testdocs.COMMAND]
+        if manual:
+            print("Manual, not run: %d (%s)" % (len(manual), _ranges(manual)))
+    print("Round %s: %d passed, %d failed, %d not run." % ((record["round"],) + testdocs.round_counts(record)))
+    return record
+
+
+def _ranges(ids):
+    """TC-001, TC-002, TC-003, TC-007 becomes TC-001 to TC-003, TC-007."""
+    numbers = sorted(int(i.split("-")[1]) for i in ids if re.match(r"TC-\d+$", i))
+    parts, start = [], None
+    for i, n in enumerate(numbers):
+        if start is None:
+            start = n
+        if i + 1 == len(numbers) or numbers[i + 1] != n + 1:
+            parts.append("TC-%03d" % start if start == n else "TC-%03d to TC-%03d" % (start, n))
+            start = None
+    return ", ".join(parts + [i for i in ids if not re.match(r"TC-\d+$", i)])
+
+
+def cmd_docs_sync(args, root):
+    """Everything the documents need after a change, in one command: capture, build, round and check."""
+    failed = False
+    try:
+        projectdocs.capture(root, 60)
+    except testdocs.DocsError as error:
+        print("Capture: %s" % error)
+        failed = True
+    changes, rebuilt = testdocs.build(root)
+    done = ([testdocs.WORKBOOK] if rebuilt else []) + projectdocs.build(root)
+    if testdocs.load(root).cases:
+        args.only, args.by, args.app_version, args.note, args.timeout = [], None, None, "", args.timeout
+        record = _round(root, args)
+        failed = failed or testdocs.round_counts(record)[1] > 0
+        done = sorted(set(done) | {testdocs.WORKBOOK})
+    print("Documents updated: %s." % ", ".join(done) if done else "The documents were already up to date.")
+    problems, notes = [a + b for a, b in zip(testdocs.check(root), projectdocs.check(root))]
+    for problem in problems:
+        print("Problem: %s" % problem)
+    for note in notes:
+        print("Note: %s" % note)
+    if not problems:
+        print("The project documents are complete and up to date.")
+    return 1 if failed or problems else 0
 
 
 def cmd_docs_result(args, root):
@@ -166,6 +299,52 @@ def build_parser():
     command = commands.add_parser("validate", help="check a task's evidence; exits 1 if there are problems")
     command.add_argument("task_dir", nargs="?", help="task folder (default: the latest)")
     command.set_defaults(run=cmd_validate)
+
+    command = commands.add_parser("start", help="start a task: its folder, who it's for, the team's rules and a CRITERIA.md outline")
+    command.add_argument("title", nargs="+", help="a short name for the task")
+    command.add_argument("--by", help="the user's name, if it isn't the Git name; add (from chat) or (from profile)")
+    command.add_argument("--small", action="store_true", help="a small change to code only: at most 3 files, no data or UI")
+    command.set_defaults(run=cmd_start)
+
+    command = commands.add_parser("baseline", help="before the first edit: run the checks CRITERIA.md marks [baseline]")
+    command.add_argument("--task", help="task folder (default: the latest)")
+    command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each check")
+    command.set_defaults(run=cmd_baseline)
+
+    command = commands.add_parser("verify", help="after the last edit: run every check in CRITERIA.md, update the documents "
+                                                 "and write EVIDENCE.md")
+    command.add_argument("--task", help="task folder (default: the latest)")
+    command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each check")
+    command.set_defaults(run=cmd_verify)
+
+    command = commands.add_parser("results", help="say what the checks you had to read show, and write EVIDENCE.md")
+    command.add_argument("result", nargs="+", help="such as '3 PASS 1,204 rows before and after' or '4 UNVERIFIED no phone here'")
+    command.add_argument("--task", help="task folder (default: the latest)")
+    command.set_defaults(run=cmd_results)
+
+    command = commands.add_parser("run", help="run a read-only check and save its output with the exit code in the task folder")
+    command.add_argument("name", help="a short name for the saved file, such as keys")
+    command.add_argument("command", nargs=argparse.REMAINDER, help="-- then the command")
+    command.add_argument("--task", help="task folder (default: the latest)")
+    command.add_argument("--timeout", type=int, default=900, help="seconds allowed")
+    command.add_argument("--report", help="the JUnit XML file the command writes, to record its test counts (dbt's is read anyway)")
+    command.set_defaults(run=cmd_run)
+
+    command = commands.add_parser("recheck", help="list a task's saved checks; with --run, run the safe ones again and compare")
+    command.add_argument("task", nargs="?", help="task folder (default: the latest)")
+    command.add_argument("--run", dest="again", action="store_true", help="run them again; exits 1 if any result is different")
+    command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each")
+    command.set_defaults(run=cmd_recheck)
+
+    command = commands.add_parser("finish", help="print the fingerprint and an EVIDENCE.md outline with a row per criterion")
+    command.add_argument("task", nargs="?", help="task folder (default: the latest)")
+    command.set_defaults(run=cmd_finish)
+
+    command = commands.add_parser("ci", help="in CI: exits 1 unless committed evidence is valid and matches these files")
+    command.add_argument("--recheck", action="store_true", help="also run the saved checks again and compare")
+    command.add_argument("--no-unverified", action="store_true", help="fail if any criterion is UNVERIFIED")
+    command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each check with --recheck")
+    command.set_defaults(run=cmd_ci)
 
     command = commands.add_parser("init", help="set up this project: exhibit.yml, .gitignore and the documents; safe to repeat")
     command.add_argument("--share-evidence", action="store_true", help="share the task folders through Git (raw logs never are)")
@@ -218,7 +397,12 @@ def build_parser():
     command.add_argument("--note", default="", help="a note about this round")
     command.add_argument("--timeout", type=int, default=rounds.TIMEOUT, help="seconds allowed for each command")
     command.add_argument("--dry-run", action="store_true", help="list the test cases without running them")
+    command.add_argument("--verbose", action="store_true", help="show every test case, not only those that didn't pass")
     command.set_defaults(run=cmd_docs_round)
+
+    command = actions.add_parser("sync", help="after a change: capture, build, run a round and check, in one step")
+    command.add_argument("--timeout", type=int, default=rounds.TIMEOUT, help="seconds allowed for each test command")
+    command.set_defaults(run=cmd_docs_sync)
 
     command = actions.add_parser("result", help="record a manual result without opening the workbook")
     command.add_argument("case", metavar="TC-001")

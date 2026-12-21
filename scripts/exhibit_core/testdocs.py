@@ -92,7 +92,8 @@ def load(root):
             raise DocsError("%s/%s doesn't exist. Run: exhibit.py docs init" % (FOLDER, name))
         docs.tables[table] = _load_csv(path, COLUMNS[table])
     docs.rounds = [_load_round(path) for path in sorted((docs.folder / "rounds").glob("*.json"))]
-    docs.rounds.sort(key=lambda record: record["date"])
+    # Rounds in the same minute are named base, base-2, base-3 ... so a longer name is a later round.
+    docs.rounds.sort(key=lambda record: (record["date"], len(record["round"]), record["round"]))
     docs.accepted = load_accepted(root)
     return docs
 

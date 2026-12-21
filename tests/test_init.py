@@ -19,7 +19,7 @@ class InitTest(unittest.TestCase):
         self.assertEqual(self.read("exhibit.yml"), init.starter(init.EXAMPLE.read_text(encoding="utf-8")))
         self.assertEqual(self.read(".evidence/.gitignore"), init.EVIDENCE_GITIGNORE.read_text(encoding="utf-8"))
         self.assertEqual(self.read(".gitignore"), "ignored.txt\n\n# Exhibit's ledger of commands, which stays on this computer\n"
-                                                  ".evidence/.ledger/\n")
+                                                  ".evidence/.ledger/\n# Your own choice of skills for Exhibit\nexhibit.local.yml\n")
 
     def test_the_examples_rules_are_only_comments(self):
         example = config.parse(init.EXAMPLE.read_text(encoding="utf-8"))
@@ -54,7 +54,7 @@ class InitTest(unittest.TestCase):
         self.assertEqual(self.read("proof/.gitignore"), "/*\n!/.gitignore\n")
         self.assertIn("says to share them", done[1])
         self.assertEqual(self.read(".gitignore"), "keep.me\n\n# Exhibit's ledger of commands, which stays on this computer\n"
-                                                  "proof/.ledger/\n")
+                                                  "proof/.ledger/\n# Your own choice of skills for Exhibit\nexhibit.local.yml\n")
 
     def test_a_bad_settings_file_is_reported(self):
         write(self.root / "exhibit.yml", "gate:\n   mode: warn\n")

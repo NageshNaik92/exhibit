@@ -50,19 +50,22 @@ def parse_criteria(path):
     criteria = Criteria()
     lines = _read_lines(path)
     in_list = not any(_field(line, "Request") is not None for line in lines)
+    ended = False  # after the list, only the next number is a criterion, so none is dropped and other lists don't count
     for line in lines:
         changed = _field(line, "Changed")
         if _field(line, "Request") is not None:
             in_list = True
         elif changed is not None:
-            in_list = in_list and not criteria.numbers
+            ended = bool(criteria.numbers)
             criteria.changed.append(changed)
         elif _field(line, "Baselines") is not None:
-            in_list = in_list and not criteria.numbers  # some agents put this line above the list
+            ended = bool(criteria.numbers)  # some agents put this line above the list
         elif in_list:
             match = re.match(r"\s*(\d+)\.\s+(.+)$", line)
             if match:
                 number, text = int(match.group(1)), match.group(2).strip()
+                if ended and number != max(criteria.numbers) + 1:
+                    continue
                 tag = re.match(r"\[\s*keep\s*\]\s*", text, re.IGNORECASE)
                 if tag:
                     criteria.keep.add(number)
@@ -161,7 +164,36 @@ def validate_task(task_dir):
     task_dir = Path(task_dir)
     evidence = parse_evidence(task_dir / "EVIDENCE.md") if (task_dir / "EVIDENCE.md").is_file() else Evidence()
     criteria = parse_criteria(task_dir / "CRITERIA.md") if (task_dir / "CRITERIA.md").is_file() else None
-    return validate(evidence, criteria, task_dir)
+    return validate(evidence, criteria, task_dir) + _writing_sql(task_dir) + _secrets(task_dir)
+
+
+def _secrets(task_dir):
+    """A secret in a task folder is a problem: the folder may be shared. Only certain formats count."""
+    from .masking import find
+    found = []
+    for path in sorted(task_dir.rglob("*")) if task_dir.is_dir() else ():
+        if not path.is_file() or path.suffix.lower() in BINARY or path.stat().st_size > 20 * 1024 * 1024:
+            continue
+        kind = find(path.read_text(encoding="utf-8", errors="replace"))
+        if kind:
+            found.append(Problem("SECRET_IN_EVIDENCE", "%s holds %s. Remove it from the file, and tell the user it may need "
+                                                     "replacing." % (path.relative_to(task_dir).as_posix(), kind)))
+    return found
+
+
+BINARY = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".xlsx", ".docx", ".zip", ".parquet", ".duckdb"}
+
+
+def _writing_sql(task_dir):
+    """Checks must only read. A saved query that changes data is a problem, even if it was never run."""
+    from .safety import sql_writes
+    found = []
+    for path in sorted(task_dir.rglob("*.sql")) if task_dir.is_dir() else ():
+        why = sql_writes(path.read_text(encoding="utf-8", errors="replace"))
+        if why:
+            found.append(Problem("WRITES_DATA", "%s %s. Checks must only read: change it to a query that reads, and "
+                                                "don't run the old one." % (path.relative_to(task_dir).as_posix(), why)))
+    return found
 
 
 def _check_verdict(evidence, add):

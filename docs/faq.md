@@ -10,17 +10,19 @@ No. It has no server, account or telemetry. Everything it writes is a file in yo
 
 ## How much slower is a task?
 
-It depends on the task. In the [demo](../examples/duckdb-orders/DEMO.md), adding one column took under a minute without Exhibit. With it, the same task took 2 to 3 minutes and four to five times as many turns, because the agent:
+It depends on the task. In the [demo](../examples/duckdb-orders/DEMO.md), adding one column took about 30 seconds, 12 turns and $0.37 without Exhibit. With it, the same task took about 2 minutes, 19 turns and $0.54, because the agent:
 - recorded the table first
 - ran its checks and saved their results
 - added test cases and ran them
 - updated the documents
 
+Most of those steps are one command, `exhibit.py verify`. That made the demo 40% cheaper than in the version before. The time hardly changed, because most of it is dbt running. Opening a large data file can cost more than anything Exhibit adds, so Exhibit names those files and tells the agent to query them. The [benchmark](../benchmark/README.md) has all the figures.
+
 Questions and tasks that change no files skip all of this.
 
 ## Is it worth it for a one-line change?
 
-Often not, and Exhibit still asks for criteria and evidence when files change. For quick changes you're happy to check yourself, set `gate.mode: warn` in `exhibit.yml` and the gate only tells you what isn't proved. Or type `/exhibit:accept` and why, which is recorded with your name.
+Often not, and Exhibit still asks for criteria and evidence when files change. A small code change takes a shorter path: one to three criteria, and no new documents. For quick changes you're happy to check yourself, set `gate.mode: warn` in `exhibit.yml` and the gate only tells you what isn't proved. Or type `/exhibit:accept` and why, which is recorded with your name.
 
 ## How do I turn it off?
 
@@ -51,6 +53,18 @@ They get the skill: criteria, evidence, data checks and documents. The stop gate
 Yes, when you ask. Type `/exhibit:agents`. With no `AGENTS.md`, it finds the project's commands, runs them, and shows you a draft with a definition of done. With one, it lists numbered suggestions, such as a script that `package.json` no longer has, each with its line. Either way it writes nothing until you say yes, and it edits only the suggestions you pick. To check the file yourself, or in CI, run `exhibit.py agents check`: it exits 1 if anything in the file no longer matches the project.
 
 Claude Code reads `AGENTS.md` only when there's no `CLAUDE.md`. If you have both, add a line `@AGENTS.md` to `CLAUDE.md`, and the command suggests it.
+
+## Does it catch more mistakes than the agent alone?
+
+Our [benchmark](../benchmark/README.md) hasn't shown that. Current models handle most planted faults by themselves, and on the two hardest, Exhibit's lead was too small to count. What it adds is proof you can check, and a gate that makes the agent produce it every time.
+
+## Can I stop an agent that goes round in circles?
+
+In Claude Code, yes. When the same command fails 5 times in a row and nothing changed in between, Exhibit ends the turn and says why. Change the number under `limits` in `exhibit.yml`. You can also cap the commands and edits in one request, or be warned at a number of tokens. To cap spending in unattended runs, use Claude Code's own `--max-budget-usd`.
+
+## Can it use my own skill for the checks?
+
+Yes. Name it under `skills` in `exhibit.yml` for the team, or in `exhibit.local.yml` for yourself. Exhibit still decides what counts as proof. Without a name there, it uses its own guides.
 
 ## Can I use it with superpowers?
 

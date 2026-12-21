@@ -1,0 +1,40 @@
+name: Evals
+
+# Started by hand only: it uses the repo's ANTHROPIC_API_KEY, which costs money.
+on:
+  workflow_dispatch:
+    inputs:
+      max_cost:
+        description: Most dollars to spend on each model
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    name: evals (${{ matrix.model }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Claude Code and the sandbox tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap socat
+          npm install -g @anthropic-ai/claude-code
+      - name: Run
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ matrix.model }}
+          MAX_COST: ${{ inputs.max_cost }}
+        run: >
+          claude plugin eval . --model "$MODEL" --trust-plugin --no-publish --scaffold --ablation none --max-cost-usd "$MAX_COST"
+          --allow-tools Bash Write Edit --json "$RUNNER_TEMP/evals.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evals-${{ matrix.model }}
+          path: ${{ runner.temp }}/evals.json

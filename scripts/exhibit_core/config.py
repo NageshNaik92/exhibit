@@ -13,7 +13,11 @@ import re
 from pathlib import Path, PurePosixPath
 
 NAMES = ("exhibit.yml", "exhibit.yaml", "exhibit.json")
-DEFAULTS = {"evidence_dir": ".evidence", "commit_evidence": False, "gate": {"mode": "block", "max_blocks_per_request": 3}}
+LOCAL = "exhibit.local.yml"  # one person's choice of skills, kept out of Git
+DEFAULTS = {"evidence_dir": ".evidence", "commit_evidence": False, "gate": {"mode": "block", "max_blocks_per_request": 3},
+            "limits": {"same_failure": 5, "tool_calls": 0, "tokens": 0}}
+SKILL_NAME = r"[A-Za-z0-9][\w.-]{0,63}(?::[A-Za-z0-9][\w.-]{0,63})?\Z"
+SKILLS = ("verify", "ui", "data")
 MODES = ("block", "warn")
 MOST_BLOCKS = 8  # Claude Code stops asking after 8 anyway
 
@@ -73,7 +77,32 @@ def settings(root):
     gate = dict(DEFAULTS["gate"], **(data.get("gate") or {}))
     return {"evidence_dir": data.get("evidence_dir", DEFAULTS["evidence_dir"]),
             "commit_evidence": data.get("commit_evidence", DEFAULTS["commit_evidence"]),
-            "gate": gate}, None
+            "gate": gate, "limits": dict(DEFAULTS["limits"], **(data.get("limits") or {}))}, None
+
+
+def local_skills(root):
+    """Return (one person's `skills:` from exhibit.local.yml, problem or None). It can't change anything else."""
+    path = Path(root) / LOCAL
+    if not path.is_file():
+        return {}, None
+    try:
+        data = parse(path.read_text(encoding="utf-8-sig")) or {}
+        if not isinstance(data, dict) or set(data) - {"skills"}:
+            raise ConfigError(0, "can only hold skills:. The rest are the team's settings, in exhibit.yml", LOCAL)
+        _check_skills(data.get("skills"), LOCAL)
+        return data.get("skills") or {}, None
+    except (OSError, UnicodeDecodeError, ConfigError) as error:
+        return {}, getattr(error, "message", str(error))
+
+
+def _check_skills(skills, name):
+    if skills is None:
+        return
+    if not isinstance(skills, dict) or set(skills) - set(SKILLS):
+        raise ConfigError(0, "skills can hold %s" % ", ".join("%s:" % s for s in SKILLS), name)
+    for activity, value in skills.items():
+        if value is not None and not (isinstance(value, str) and re.match(SKILL_NAME, value)):
+            raise ConfigError(0, "skills.%s must be exhibit, or a skill's name such as my-plugin:browser-check" % activity, name)
 
 
 def evidence_dir_name(root):
@@ -101,6 +130,23 @@ def _check(data, name):
         data["evidence_dir"] = "/".join(p for p in parts if p != ".")
     if "commit_evidence" in data and not isinstance(data["commit_evidence"], bool):
         fail("commit_evidence must be true or false")
+    if "mask" in data:
+        patterns = data["mask"]
+        if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
+            fail("mask must be a list of regular expressions, such as ['[\\w.+-]+@[\\w-]+\\.[\\w.]+']")
+        for pattern in patterns:
+            try:
+                re.compile(pattern)
+            except re.error as error:
+                fail("mask: %s isn't a valid regular expression (%s)" % (pattern, error))
+    _check_skills(data.get("skills"), name)
+    limits = data.get("limits")
+    if limits is not None:
+        if not isinstance(limits, dict) or set(limits) - set(DEFAULTS["limits"]):
+            fail("limits can hold same_failure:, tool_calls: and tokens:")
+        for key, value in limits.items():
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0 or (key == "same_failure" and value == 1):
+                fail("limits.%s must be a whole number%s. 0 turns it off" % (key, " from 2" if key == "same_failure" else ""))
     gate = data.get("gate")
     if gate is None:
         return

@@ -11,7 +11,7 @@ The Markdown is a complete document too, so nobody needs Word. Other apps that o
 
 ## Writing them
 
-- **The first time,** `docs init` creates both from a template. Read the code, then replace every `<!-- TODO -->`. `docs check` lists the ones that are left. If a section doesn't apply, say why in one line instead of deleting it.
+- **The first time,** `docs init` creates both from a template, with a `<!-- TODO -->` in each section. During a task, write only the sections your change affects: `docs check` notes the rest, and they don't hold the work up. When the user asks, or during `/exhibit:init`, read the code and write them all. If a section doesn't apply, say why in one line instead of deleting it.
 - **After that,** change only what your task changed. Correct or remove what's no longer true. Don't add a history: Git has that.
 - Describe what exists, not what's planned. Check names, paths and commands against the code.
 - Write for someone new to the project. They should be able to deploy it using only `Deployment.md`.
