@@ -8,7 +8,7 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-![The demo: without Exhibit the agent says done; with Exhibit its checks find 1,388.00 left out of a new total; the stop gate sends back an unproved done](docs/demo_replay.gif)
+![The demo: without Exhibit the agent says done; with Exhibit its checks find 1,388.00 left out of a new total; the stop gate sends back an unproved done](assets/demo_replay.gif)
 
 *A replay of the [demo project](examples/duckdb-orders/DEMO.md), drawn from the text of recorded runs.*
 
@@ -48,7 +48,7 @@ copilot plugin install exhibit@nageshnaik92
 npx skills add nageshnaik92/exhibit
 ```
 
-**Other agents get the method and the evidence table, not the stop gate.** The gate, the ledger and `/exhibit:accept` need Claude Code's hooks. Only Claude Code has been tested so far. See [compatibility](docs/compatibility.md) for what each agent gets.
+**Other agents get the method and the evidence table, not the stop gate.** The gate, the ledger and `/exhibit:accept` need Claude Code's hooks. Only Claude Code has been tested so far. See [compatibility](docs/guide.md#compatibility) for what each agent gets.
 
 ## Update
 
@@ -100,7 +100,7 @@ As your agent works, Exhibit builds up the project's documents in `docs/`:
 | `architecture/Architecture.docx` | How the project fits together, with diagrams, and screenshots of the real app or real command output | `Architecture.md`, `images/` |
 | `deployment/Deployment.docx` | How to set it up, configure it, release it, check it and roll it back | `Deployment.md`, `images/` |
 
-They're built from text files so that Git can merge everyone's changes. This repo has its own: see the [test report](docs/testing/Test-Report.md), [architecture](docs/architecture/Architecture.md) and [deployment](docs/deployment/Deployment.md).
+Git keeps only the text files they're built from, so everyone's changes merge cleanly: `docs/.gitignore` leaves out the Word and Excel files, and `exhibit.py docs build` makes them. Each person's newest test rounds are kept, 5 by default (`rounds.keep` in `exhibit.yml`), in `rounds/<person>/`; an older round stays while it holds a test case's latest result. This repo has its own: see the [test cases](docs/testing/test-cases.csv), [architecture](docs/architecture/Architecture.md) and [deployment](docs/deployment/Deployment.md). Each release has the Word and Excel files attached.
 
 **You don't need Excel or Word.** Exhibit writes the files itself on Windows, macOS and Linux. Open them in any app that supports `.xlsx` and `.docx`, or read the same information as Markdown.
 
@@ -158,7 +158,7 @@ The agent runs the rest itself, through `exhibit.py`. Three commands do most of 
 | `ui`, `code` | The app's address, screenshot sizes, and the commands that test and build the project |
 | `gate.mode` | `block` (the default) or `warn`, which only tells you what isn't proved |
 | `gate.max_blocks_per_request` | How often one request can be sent back, from 1 to 8. The default is 3 |
-| `limits` | Stops the agent when the same command keeps failing with nothing changed (5 times by default), and can cap the commands and edits in one request. A token budget only warns |
+| `limits` | Stops the agent when the same command keeps failing with nothing changed (5 times by default), and warns when it changes a file back to an earlier version twice. It tells the agent to stop and report after 400 commands and edits in one request, above the busiest real request measured (294). A token budget only warns. The report and the pull request text list each limit reached |
 | `skills` | A skill of your own, or your agent provider's, to use in place of one of Exhibit's guides. For your own choice only, use `exhibit.local.yml`, which Git ignores |
 | `evidence_dir`, `commit_evidence` | Where the agent's working notes go, and whether the team shares them |
 
@@ -198,7 +198,7 @@ It only reads files. With `recheck: "true"`, it also runs the saved checks again
 
 Exhibit works on its own, with whatever way of working you already have. It also works alongside [superpowers](https://github.com/obra/superpowers), and they do different jobs. Superpowers shapes how the work is done: questions first, a plan, tests first, code review. Exhibit checks that the result is true and leaves the proof in the repo, and in Claude Code it enforces that. With both installed, a check is run once and recorded in Exhibit's evidence.
 
-[Exhibit with superpowers](docs/with-superpowers.md) shows both ways, with what we saw in real runs.
+[Exhibit with superpowers](docs/guide.md#exhibit-with-superpowers-or-on-its-own) shows both ways, with what we saw in real runs.
 
 ## How it works
 
@@ -213,7 +213,7 @@ flowchart LR
   gate -->|no| work
 ```
 
-The skill tells the agent the method, in any agent. In Claude Code, a hook records every command and edit, and the stop gate checks the evidence against that record before the agent can say "done". [How it works](docs/how-it-works.md) explains each step.
+The skill tells the agent the method, in any agent. In Claude Code, a hook records every command and edit, and the stop gate checks the evidence against that record before the agent can say "done". [How it works](docs/guide.md#how-it-works) explains each step.
 
 ## The stop gate
 
@@ -275,7 +275,7 @@ Anything else: [open an issue](https://github.com/nageshnaik92/exhibit/issues) w
 
 ## Questions
 
-Credentials, speed, turning it off, Windows, VS Code and other agents: see the [questions](docs/faq.md).
+Credentials, speed, turning it off, Windows, VS Code and other agents: see the [questions](docs/guide.md#questions).
 
 ## Roadmap
 
@@ -293,7 +293,7 @@ Ideas and votes are welcome in the [issues](https://github.com/nageshnaik92/exhi
 See [CONTRIBUTING.md](CONTRIBUTING.md). Python 3.8+, standard library only:
 
 ```
-python -m unittest discover -s tests -v
+python tests/run.py
 ```
 
 Users only get an update when the version changes. Before merging something they should receive, set the next version for every agent's plugin with one command:

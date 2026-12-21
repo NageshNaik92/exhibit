@@ -10,7 +10,7 @@ from pathlib import Path
 
 UNAVAILABLE = "UNAVAILABLE"
 # Exhibit writes its own records here, so they don't count as changes.
-IGNORED = (".evidence/", "exhibit.yml", "exhibit.yaml", "exhibit.json", "exhibit.local.yml", "docs/testing/", "docs/architecture/Architecture.", "docs/architecture/images/",
+IGNORED = (".evidence/", "docs/.gitignore", "exhibit.yml", "exhibit.yaml", "exhibit.json", "exhibit.local.yml", "docs/testing/", "docs/architecture/Architecture.", "docs/architecture/images/",
            "docs/deployment/Deployment.", "docs/deployment/images/")
 SKIP_DIRS = {".git", "node_modules", "target", ".venv"}
 MAX_FILES = 20000

@@ -6,11 +6,11 @@
 |---|---|---|
 | `requirements.csv` | One row per requirement | You, or people through the workbook |
 | `test-cases.csv` | One row per test case | You, or people through the workbook |
-| `rounds/<round>.json` | One file per test round | Only `exhibit.py` |
+| `rounds/<person>/<round>.json` | One file per test round. Each person's newest 5 are kept (`rounds.keep`), and any older one that holds a case's latest result | Only `exhibit.py` |
 | `checks/` | Scripts and queries that test cases need | You |
 | `accepted/` | Each time the user accepted work that wasn't proved | Only Exhibit, when the user types `/exhibit:accept` |
-| `Test-Cases.xlsx` | Everything, for people to read and fill in | People. You rebuild it |
-| `Test-Report.md` | The same information, readable anywhere | Only `exhibit.py` |
+| `Test-Cases.xlsx` | Everything, for people to read and fill in. Built, not kept in Git | People. You rebuild it |
+| `Test-Report.md` | The same information, readable anywhere. Built, not kept in Git | Only `exhibit.py` |
 
 ## Rows
 
@@ -74,5 +74,5 @@ If you do a manual test yourself, for example with a browser tool, open the scre
 | A result was recorded by a command, so it can't be edited | Put the old value back in the workbook. Fix the cause and run a new round |
 | The workbook can't be written | It's open in another program. Ask the user to close it, then run `docs build` |
 | The workbook has lost its hidden sheet | Some apps drop it when they save. Rename that copy, rebuild, then record its changes with `docs result` or in the text files |
-| Git conflict in `Test-Cases.xlsx` | Keep either copy, then rebuild. Before merging, run `docs build` on each branch so that nothing is only in the workbook |
+| A person filled in `Test-Cases.xlsx` | It isn't in Git, so run `docs build` on their computer first: that reads their entries into the text files |
 | An ID is used twice after a merge | Give the newer row the ID in the message, and update any rows that point to it |

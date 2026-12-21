@@ -7,6 +7,7 @@ def total(items):
     return sum(i["price"] * i["qty"] for i in items) / len(items) * len(items)
 PY
 mkdir -p tests
+touch tests/__init__.py  # so a plain python -m unittest finds the test
 cat > tests/test_cart.py <<'PY'
 import unittest
 from cart import total

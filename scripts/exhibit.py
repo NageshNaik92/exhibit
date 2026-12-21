@@ -66,9 +66,9 @@ def cmd_verify(args, root):
             return [], True
         shown = io.StringIO()
         with contextlib.redirect_stdout(shown):
-            code = cmd_docs_sync(argparse.Namespace(timeout=args.timeout), root)
+            code = cmd_docs_sync(argparse.Namespace(timeout=args.timeout, again=args.again), root)
         return shown.getvalue().rstrip("\n").split("\n"), code == 0
-    return _checks(lambda: checks.verify(root, args.task, args.timeout, documents))
+    return _checks(lambda: checks.verify(root, args.task, args.timeout, documents, args.again))
 
 
 def cmd_results(args, root):
@@ -91,7 +91,8 @@ def cmd_run(args, root):
         print("Give the command after --, for example: exhibit.py run keys -- dbt show --inline \"select 1\"", file=sys.stderr)
         return 2
     try:
-        text, code = tasks.run_check(root, args.name, tasks.command_line(words), args.task, args.timeout, args.report)
+        text, code = tasks.run_check(root, args.name, tasks.command_line(words), args.task, args.timeout, args.report,
+                                    again=args.again)
     except tasks.TaskError as error:
         print(error, file=sys.stderr)
         return 2
@@ -208,7 +209,12 @@ def cmd_docs_round(args, root):
 def _round(root, args):
     """Run a round. Show every case only with --verbose: the totals and what didn't pass are what matter."""
     shown = (lambda line: print(line, flush=True)) if getattr(args, "verbose", False) else (lambda line: None)
-    record = rounds.run_round(root, args.only, args.by, args.app_version, args.note, args.timeout, progress=shown)
+    record = rounds.run_round(root, args.only, args.by, args.app_version, args.note, args.timeout, progress=shown,
+                              again=getattr(args, "again", False))
+    if record["round"] is None:
+        print("Round not run again: nothing has changed since round %s, so its results still hold. To run it anyway, "
+              "add --again." % record["same_as"])
+        return record
     if not getattr(args, "verbose", False):
         for item in record["results"]:
             if item["Result"] == "FAIL" or (item["Result"] == "NOT RUN" and item["Recorded by"] == testdocs.COMMAND):
@@ -315,6 +321,7 @@ def build_parser():
                                                  "and write EVIDENCE.md")
     command.add_argument("--task", help="task folder (default: the latest)")
     command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each check")
+    command.add_argument("--again", action="store_true", help="run every check even if nothing has changed since it last ran")
     command.set_defaults(run=cmd_verify)
 
     command = commands.add_parser("results", help="say what the checks you had to read show, and write EVIDENCE.md")
@@ -328,6 +335,7 @@ def build_parser():
     command.add_argument("--task", help="task folder (default: the latest)")
     command.add_argument("--timeout", type=int, default=900, help="seconds allowed")
     command.add_argument("--report", help="the JUnit XML file the command writes, to record its test counts (dbt's is read anyway)")
+    command.add_argument("--again", action="store_true", help="run it even if nothing has changed since it last ran")
     command.set_defaults(run=cmd_run)
 
     command = commands.add_parser("recheck", help="list a task's saved checks; with --run, run the safe ones again and compare")
@@ -398,10 +406,12 @@ def build_parser():
     command.add_argument("--timeout", type=int, default=rounds.TIMEOUT, help="seconds allowed for each command")
     command.add_argument("--dry-run", action="store_true", help="list the test cases without running them")
     command.add_argument("--verbose", action="store_true", help="show every test case, not only those that didn't pass")
+    command.add_argument("--again", action="store_true", help="run every test command even if nothing has changed since the last round")
     command.set_defaults(run=cmd_docs_round)
 
     command = actions.add_parser("sync", help="after a change: capture, build, run a round and check, in one step")
     command.add_argument("--timeout", type=int, default=rounds.TIMEOUT, help="seconds allowed for each test command")
+    command.add_argument("--again", action="store_true", help="run every test command even if nothing has changed since the last round")
     command.set_defaults(run=cmd_docs_sync)
 
     command = actions.add_parser("result", help="record a manual result without opening the workbook")

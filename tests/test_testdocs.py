@@ -91,6 +91,18 @@ class InitTest(DocsCase):
         self.assertEqual(testdocs.init(self.root), [])
         self.assertEqual(self.files(), before)
 
+    def test_the_built_files_are_left_out_of_git_without_losing_the_teams_lines(self):
+        ignore = self.root / "docs" / ".gitignore"
+        self.assertEqual(ignore.read_text(encoding="utf-8").splitlines()[1:], [
+            "/testing/Test-Cases.xlsx", "/testing/Test-Report.md", "/architecture/Architecture.docx", "/deployment/Deployment.docx"])
+        write(ignore, "drafts/\n/testing/Test-Report.md")
+        self.assertTrue(testdocs.ignore_built(self.root))
+        lines = ignore.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines[:2], ["drafts/", "/testing/Test-Report.md"], "the team's lines stay")
+        self.assertEqual(lines.count("/testing/Test-Report.md"), 1)
+        self.assertEqual(lines[-3:], ["/testing/Test-Cases.xlsx", "/architecture/Architecture.docx", "/deployment/Deployment.docx"])
+        self.assertFalse(testdocs.ignore_built(self.root), "then nothing more to add")
+
     def test_command_creates_an_empty_workbook(self):
         root = temp_dir(self)
         self.assertEqual(cli(root, "docs", "init").returncode, 0)
@@ -262,15 +274,17 @@ class CheckTest(DocsCase):
 
     def test_out_of_date_files(self):
         self.edit_text(lambda docs: docs.cases[0].update(Area="New"))
-        self.assertIn("out of date", self.found())
+        self.assertEqual(self.found(), "", "built files aren't kept in Git, so an old one is only a note")
+        self.assertIn("out of date", "\n".join(testdocs.check(self.root)[1]))
         testdocs.build(self.root)
         self.edit_workbook(lambda book: book.set(CASES, "TC-001", "Area", "Newer"))
         self.assertIn("aren't in the text files yet (TC-001, Area)", self.found())
         testdocs.build(self.root)
         write(self.folder / testdocs.REPORT, "old")
-        self.assertIn("out of date", self.found())
+        self.assertIn("out of date", "\n".join(testdocs.check(self.root)[1]))
         self.workbook.unlink()
-        self.assertIn("doesn't exist", self.found())
+        self.assertEqual(self.found(), "")
+        self.assertIn("Test-Cases.xlsx isn't built here", "\n".join(testdocs.check(self.root)[1]))
 
     def test_notes(self):
         text = "\n".join(testdocs.check(self.root)[1])
@@ -331,7 +345,7 @@ class MergeTest(DocsCase):
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "merge", "-q", "one"],
                        cwd=str(self.root), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         conflicts = subprocess.check_output(["git", "diff", "--name-only", "--diff-filter=U"], cwd=str(self.root)).decode().split()
-        self.assertEqual(conflicts, ["docs/testing/Test-Cases.xlsx"], "only the built file may conflict")
+        self.assertEqual(conflicts, [], "the built files aren't in Git, and the text files merge")
         testdocs.build(self.root)
         docs = testdocs.load(self.root)
         self.assertEqual(sorted(row["ID"] for row in docs.cases), ["TC-%03d" % n for n in range(1, 6)])
@@ -347,13 +361,13 @@ class FormatTest(DocsCase):
         self.assertEqual(rows[0], COLUMNS[REQUIREMENTS])
 
     def test_windows_line_endings_do_not_matter(self):
-        for path in list(self.folder.glob("*.csv")) + [self.folder / testdocs.REPORT] + list(self.folder.glob("rounds/*.json")):
+        for path in list(self.folder.glob("*.csv")) + [self.folder / testdocs.REPORT] + list(self.folder.glob("rounds/*/*.json")):
             path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
         self.assertEqual(testdocs.check(self.root)[0], [])
         self.assertEqual(testdocs.build(self.root), ([], False))
 
     def test_round_file_must_match_its_name(self):
-        record = json.loads((self.folder / "rounds" / (ROUND + ".json")).read_text(encoding="utf-8"))
+        record = json.loads((self.folder / "rounds" / "priya-shah" / (ROUND + ".json")).read_text(encoding="utf-8"))
         write(self.folder / "rounds" / "other.json", json.dumps(record))
         self.assertRaises(DocsError, testdocs.load, self.root)
 

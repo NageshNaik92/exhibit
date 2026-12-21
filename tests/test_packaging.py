@@ -109,5 +109,15 @@ class SetVersionTest(unittest.TestCase):
         self.assertEqual(self.versions(), {__version__})
 
 
+class TestHelpersTest(unittest.TestCase):
+    def test_no_helper_hides_a_method_of_unittest(self):
+        """A helper called fail once made every failed assertion in its class pass, since assertEqual calls self.fail."""
+        own = {name for name in dir(unittest.TestCase) if not name.startswith("__")}
+        own -= {"setUp", "tearDown", "setUpClass", "tearDownClass"}
+        found = ["%s: %s" % (path.name, name) for path in sorted((ROOT / "tests").glob("test_*.py"))
+                 for name in re.findall(r"(?m)^    def (\w+)\(", path.read_text(encoding="utf-8")) if name in own]
+        self.assertEqual(found, [])
+
+
 if __name__ == "__main__":
     unittest.main()

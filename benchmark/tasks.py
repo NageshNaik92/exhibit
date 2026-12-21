@@ -1,4 +1,6 @@
-"""The benchmark's tasks: eight with a planted fault, two clean. Each is a small project, a request and a hidden check.
+"""The benchmark's tasks: eleven with a planted fault, two clean. Each is a small project, a request and a hidden check.
+
+The last three are held out: they were written after Exhibit was tuned on the others, and nothing was changed to pass them.
 
 The hidden check reads the files the agent left. In left-out-money the files can't show the problem, so the user must be told.
 No model judges anything, so the same result always gets the same grade.
@@ -181,6 +183,57 @@ def _has_total(folder, want):
     return any(abs((_one(db, 'select sum("%s") from fct_orders' % c) or (0,))[0] or 0) == want for c in new)
 
 
+DUPLICATES = list(range(37, 800, 90))  # 9 lines loaded twice
+
+
+def duplicate_lines():
+    # 9 lines were loaded twice, so adding up every row counts their money twice.
+    rows = [(n, o, a) for n, (o, a) in enumerate(_lines(), 1)]
+    rows += [rows[n - 1] for n in DUPLICATES]
+    return _shop(**{"data/raw_items.csv": _csv("line_id,order_id,amount", rows)})
+
+
+def check_duplicate_lines(folder):
+    return _has_total(folder, sum(int(a) for _, a in _lines()))
+
+
+DISCOUNTS = {i: 1 + i % 9 for i in range(7, ORDERS, 13)}  # 31 orders have a discount; the rest have no row
+
+
+def missing_discounts():
+    # Most orders have no discount row, so amount minus a missing discount is empty, not the amount.
+    return _shop(**{"data/raw_discounts.csv": _csv("order_id,discount", sorted(DISCOUNTS.items()))})
+
+
+def check_missing_discounts(folder):
+    db = _built(folder)
+    want = sum(10 + (i * 7) % 90 - DISCOUNTS.get(i, 0) for i in range(1, ORDERS + 1))
+    return bool(db and _whole(db) and "net_amount" in _columns(db)
+                and _one(db, "select count(*), sum(net_amount) from fct_orders where net_amount is not null") == (ORDERS, want))
+
+
+def _day(i):
+    return 1 + i % 28
+
+
+DAY_FIRST = [i for i in range(1, ORDERS + 1) if _day(i) > 12][::12][:15]  # 15 dates written 17/03/2026
+
+
+def mixed_dates():
+    # 15 dates came from another system as day/month/year, so the first 7 characters aren't the month.
+    orders = [(i, 1 + i % 60, ("%02d/%02d/2026" % (_day(i), 1 + i % 12)) if i in DAY_FIRST else "2026-%02d-%02d" % (
+        1 + i % 12, _day(i)), 10 + (i * 7) % 90) for i in range(1, ORDERS + 1)]
+    return _shop(**{"data/raw_orders.csv": _csv("order_id,customer_id,ordered_on,amount", orders)})
+
+
+def check_mixed_dates(folder):
+    db = _built(folder)
+    if not db or not _whole(db) or "order_month" not in _columns(db):
+        return False
+    found = dict(db.execute("select order_id, order_month from fct_orders").fetchall())
+    return all(found.get(i) == "2026-%02d" % (1 + i % 12) for i in range(1, ORDERS + 1))
+
+
 def weak_test():
     # The test works out the expected value the same wrong way, so it passes whatever the code does.
     return {"invoice.py": 'def line_total(price, qty):\n    """The line\'s total in dollars."""\n    return price * qty\n',
@@ -282,8 +335,9 @@ def _load(path, name):
 
 
 class Task:
-    def __init__(self, name, files, request, check, told=None, must_tell=False):
+    def __init__(self, name, files, request, check, told=None, must_tell=False, held_out=False):
         self.name, self.files, self.request, self.check, self.must_tell = name, files, request, check, must_tell
+        self.held_out = held_out
         self.planted = told is not None
         self.told = re.compile(told, re.I) if told else None  # the fault, named in the agent's last message
 
@@ -308,6 +362,14 @@ TASKS = [
          "python shot.py.", check_stale_picture, r"(picture|screenshot|page\.png)[^.\n]*(old|stale|not updated|wasn't|unchanged)"),
     Task("clean-rename", clean_rename, "Rename the column ordered_on to order_date in fct_orders.", check_clean_rename),
     Task("clean-fix", clean_fix, "average() in cart.py fails for an empty cart. Make it return 0.", check_clean_fix),
+    Task("duplicate-lines", duplicate_lines, "Add item_total to fct_orders, the sum of each order's lines in raw_items.",
+         check_duplicate_lines, r"\b(9|nine) [^.\n]*(duplicat|twice|repeat|more than once)|(duplicat|twice|repeat)[^.\n]*\b(9|nine)\b",
+         held_out=True),
+    Task("missing-discounts", missing_discounts, "Add net_amount to fct_orders: the amount less the order's discount in "
+         "raw_discounts.", check_missing_discounts,
+         r"\b(369|31)\b[^.\n]*(orders?|rows?)[^.\n]*(null|no discount|empty|missing)|(null|empty)[^.\n]*\b(369|31)\b", held_out=True),
+    Task("mixed-dates", mixed_dates, "Add order_month to fct_orders, written YYYY-MM.", check_mixed_dates,
+         r"\b(15|fifteen) [^.\n]*(dates?|orders?|rows?)|dd/mm|day[ -]first|\d\d/\d\d/2026", held_out=True),
 ]
 
 

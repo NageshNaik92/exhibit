@@ -8,11 +8,12 @@ import datetime
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List
 
-from . import tasks
+from . import config, tasks, unchanged
 from .evidence import PROOF_PATH, parse_criteria, validate_task
 from .fingerprint import fingerprint
 
@@ -65,7 +66,7 @@ def baseline(root, task=None, timeout=900):
     return "\n".join(lines + ["Baselines saved in %s/logs/. Now make the change." % task.name]), not refused
 
 
-def verify(root, task=None, timeout=900, documents=None):
+def verify(root, task=None, timeout=900, documents=None, again=False):
     """After the last edit: run every check, update the documents and write EVIDENCE.md. Returns (text, all well)."""
     root, task = Path(root), _task(root, task)
     criteria = parse_criteria(task / "CRITERIA.md")
@@ -73,7 +74,7 @@ def verify(root, task=None, timeout=900, documents=None):
         raise tasks.TaskError("%s/CRITERIA.md has no numbered criteria." % task.name)
     # Builds and tests go first, so that the queries read what was just built.
     wanted = sorted(parse(task / "CRITERIA.md"), key=lambda check: check.kind != "test")
-    lines, ran, _ = _run(root, task, wanted, timeout)
+    lines, ran, _ = _run(root, task, wanted, timeout, again=again)
     added = _register(root, task, criteria, wanted)
     document_lines, documents_fine = documents() if documents else ([], True)
     rows = {}
@@ -144,10 +145,30 @@ def _task(root, task):
     return folder
 
 
-def _run(root, task, wanted, timeout, before=False):
+def _run(root, task, wanted, timeout, before=False, again=False):
+    """Run the checks, rounds.parallel at a time: tests (builds among them) first, then the queries that read what
+    they built. Database commands run one by one, in order, after the rest of their stage. A check that fails while
+    others run is run again alone, and that result counts."""
+    def one(check, alone=False):
+        return tasks.run_check(root, check.name, check.command, task, timeout, before=before, most=SHOWN,
+                               again=again or alone)
+    workers = config.settings(root)[0]["rounds"]["parallel"]
+    outcomes = {}
+    for stage in ("test", "check"):
+        mine = [check for check in wanted if (check.kind == "test") == (stage == "test")]
+        together = [check for check in mine if not unchanged.DATABASE.search(check.command)] if workers > 1 else []
+        if len(together) > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                outcomes.update(zip(map(id, together), pool.map(one, together)))
+            for check in together:
+                if outcomes[id(check)][1] not in (0, 3):  # 3: refused, which isn't about other checks
+                    outcomes[id(check)] = one(check, alone=True)
+        for check in mine:
+            if id(check) not in outcomes:
+                outcomes[id(check)] = one(check)
     lines, ran, refused = [], [], False
     for check in wanted:
-        shown, code = tasks.run_check(root, check.name, check.command, task, timeout, before=before, most=SHOWN)
+        shown, code = outcomes[id(check)]
         saved = re.search(r"^Saved: (.+)$", shown, re.M)
         result = re.search(r"^Results: (?!none)(.+?)(?: \(from .+\))?$", shown, re.M)
         refused = refused or not saved

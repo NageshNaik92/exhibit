@@ -108,8 +108,9 @@ def check(root):
             state = _state(path.with_suffix(".docx"), _parts(root, name))
             if state == "edited":
                 problems.append("%s.docx was changed by hand. Put those changes in %s.md, then run: exhibit.py docs build --overwrite" % (name, name))
-            elif state != "current":
-                problems.append("%s.docx %s. Run: exhibit.py docs build" % (name, "doesn't exist" if state == "missing" else "is out of date"))
+            elif state != "current":  # built, not kept in Git, so it's only a note
+                notes.append("%s.docx %s. To read it in Word, run: exhibit.py docs build" % (
+                    name, "isn't built here" if state == "missing" else "is out of date"))
         used = {_key(path.parent / unquote(b.info)) for b in parse(_read(path)) if b.kind == "picture"}
         spare = [p.name for p in sorted((path.parent / "images").glob("*")) if p.is_file() and _key(p) not in used]
         if spare:

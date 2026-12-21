@@ -4,14 +4,16 @@ Each of these saves the agent several turns: finding the time and the user's nam
 settings, saving output with its exit code, and fingerprinting the files. Fewer turns cost fewer tokens.
 """
 import datetime
+import json
 import os
 import re
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
-from . import config, masking, results, safety
+from . import config, masking, results, safety, unchanged
 from .evidence import parse_criteria, parse_evidence, expected_verdict
 from .fingerprint import UNAVAILABLE, fingerprint
 from .paths import evidence_dir, latest_task
@@ -212,11 +214,13 @@ def team_rules(root):
 
 # --- Run a check -------------------------------------------------------------
 
-def run_check(root, name, command, task=None, timeout=900, report=None, before=False, most=SHOWN_LINES):
+def run_check(root, name, command, task=None, timeout=900, report=None, before=False, most=SHOWN_LINES, again=False):
     """Run a read-only check, save its output with the exit code, and return (text to show, exit code).
 
     The test counts come from a result file the tool wrote during the run: `report` (JUnit XML), or dbt's own.
     With before, it's a baseline: saved as 00-, which the gate expects to be older than the edit.
+    If the same check already ran in this task and nothing has changed since (see unchanged.py), its saved result is
+    given instead, unless again.
     """
     root = Path(root)
     refused = safety.refusal(command, root)
@@ -227,19 +231,60 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
         raise TaskError("There's no task folder yet. Run: exhibit.py start \"<task title>\"")
     logs = task / "logs"
     logs.mkdir(exist_ok=True)
-    number = 1 + max([int(m.group(1)) for m in (re.match(r"(\d+)-", p.name) for p in logs.iterdir()) if m] or [0])
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "check"
-    log = logs / ("00-%s.log" % slug if before else "%02d-%s.log" % (number, slug))
+    shown_command = masking.mask(command, masking.team_patterns(root))
+    with _LOCK:  # checks can run at the same time: each takes its own number
+        if not before and not again and not report:
+            reused = _reuse(root, task, shown_command)
+            if reused:
+                return reused
+        number = 1 + max([int(m.group(1)) for m in (re.match(r"(\d+)-", p.name) for p in logs.iterdir()) if m] or [0])
+        log = logs / ("00-%s.log" % slug if before else "%02d-%s.log" % (number, slug))
+        log.write_bytes(b"")
+    start = None if before or report else unchanged.state(root)  # baselines are never given again
     output, code, found = _execute(root, command, timeout, report)
     outcome = "stopped after %d seconds" % timeout if code is None else "exit code: %d" % code
     tail = [found, outcome] if found else [outcome]
-    shown_command = masking.mask(command, masking.team_patterns(root))
     log.write_bytes(("$ %s\n%s\n%s\n" % (shown_command, output.rstrip("\n"), "\n".join(tail))).encode("utf-8"))
+    if start and code is not None:  # if the check changed files, the state no longer matches, so it runs again
+        with _LOCK:
+            _remember(logs, log.name, start)
     lines = output.rstrip("\n").split("\n")
     if len(lines) > most:
         lines = ["... %d lines before these are in the file" % (len(lines) - most)] + lines[-most:]
     shown = "\n".join(lines + tail + ["Saved: %s" % log.relative_to(task).as_posix()])
     return shown, 1 if code is None else code
+
+
+_LOCK = threading.Lock()
+STATES = ".unchanged.json"  # in logs/: the project's files when each check ran
+
+
+def _reuse(root, task, command):
+    """Return (text, exit code) from the newest saved run of this command if nothing has changed since, else None."""
+    logs = Path(task) / "logs"
+    try:
+        states = json.loads((logs / STATES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    same = [check for check in saved_checks(task) if check[1] == command and not check[0].startswith("00-")]
+    if not same or not isinstance(states, dict):
+        return None
+    name, _, code, result, _ = same[-1]
+    if code is None or not unchanged.can_skip(root, command, states.get(name), (logs / name).stat().st_mtime):
+        return None
+    lines = ["Not run again: nothing has changed since it ran. To run it anyway, add --again."]
+    return "\n".join(lines + ([result] if result else []) + ["exit code: %d" % code, "Saved: logs/%s" % name]), code
+
+
+def _remember(logs, name, state):
+    path = logs / STATES
+    try:
+        states = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        states = {}
+    states[name] = state
+    path.write_text(json.dumps(states, indent=1) + "\n", encoding="utf-8")
 
 
 def _execute(root, command, timeout, report=None):

@@ -3,6 +3,7 @@ import unittest
 
 from tests.helpers import ROOT, cli, git, temp_repo, write
 
+from exhibit_core import ledger
 from exhibit_core.fingerprint import fingerprint
 from exhibit_core.report import NO_EVIDENCE, render_latest, render_pr
 
@@ -69,6 +70,32 @@ class RenderTest(ReportCase):
         self.add_task("done-with-fail")
         self.assertIn("Problem: verdict says DONE but row #2 is FAIL", render_latest(self.repo))
         self.assertIn("- verdict says DONE but row #2 is FAIL", render_pr(self.repo))
+
+
+class LimitsReachedTest(ReportCase):
+    """A person reading the report or the pull request learns what Exhibit's limits did while the task was worked on."""
+
+    def setUp(self):
+        super().setUp()
+        self.add_task("good-done")
+        self.path = ledger.ledger_path(self.repo, "s1")
+
+    def test_nothing_is_said_when_no_limit_was_reached(self):
+        ledger.mark(self.path, "start", fingerprint="x")
+        self.assertNotIn("Limits reached", render_latest(self.repo))
+        self.assertNotIn("Limits reached", render_pr(self.repo))
+
+    def test_each_limit_reached_since_the_task_began_is_listed(self):
+        ledger.append(self.path, {"ts": "2026-12-12T09:00:00.000+11:00", "event": "limit", "limit": "same_failure",
+                                  "command": "npm test", "count": 5})
+        ledger.mark(self.path, "limit", limit="same_failure", prompt="p1", command="pytest -q", count=5)
+        ledger.mark(ledger.ledger_path(self.repo, "s2"), "circle", prompt="p1", file="app.py", times=2)
+        stopped = "Stopped the agent: `pytest -q` failed 5 times in a row, with no file changed in between"
+        circle = "Warned the agent that `app.py` went back to an earlier version twice in one request"
+        latest = render_latest(self.repo)
+        self.assertIn("Limits reached since this task began:\n- %s\n- %s" % (stopped, circle), latest)
+        self.assertNotIn("npm test", latest, "it was before the task began")
+        self.assertIn("**Limits reached**\n\n- %s\n- %s" % (stopped, circle), render_pr(self.repo))
 
 
 class CliTest(ReportCase):

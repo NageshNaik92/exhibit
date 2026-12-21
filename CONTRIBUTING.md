@@ -29,9 +29,15 @@ The rules that keep Exhibit easy to install:
 3. Run the tests:
 
    ```
-   python -m unittest discover -s tests -v
+   python tests/run.py
    python scripts/check_stdlib.py
    ```
+
+   `tests/run.py` runs the same tests as `python -m unittest discover -s tests`, 4 modules at a time, in under half the time.
+
+   If you meant to change what Exhibit tells the agent, the recorded sessions in `tests/fixtures/sessions/` will fail. Record their answers again with `EXHIBIT_UPDATE_REPLAYS=1 python -m unittest tests.test_replay`, and read the diff before you commit it.
+
+   To add a session captured from a live run: set `EXHIBIT_RECORD` to an empty folder outside the project, start Claude Code with this plugin and do one task, then run `python tests/record_replay.py <folder>/<session>.jsonl <name> "<what it shows>"`. It writes the test only if every replayed answer matches the live one. The file holds the project's files and command output, masked for known secret formats: read it before you commit it.
 
 4. Use Exhibit on its own work. Load your copy of the plugin, then ask for the change as you would in any project:
 
@@ -51,7 +57,7 @@ Every line of the skill costs tokens in every task, so a change must catch more,
 1. Read `SKILL.md` and the guides from start to finish. Each instruction should be a plain sentence with its reason, agree with the others, and still be needed by the newest model. Remove what isn't.
 2. Run the evals on Haiku, Sonnet and Opus: the **Evals** workflow on GitHub, or `claude plugin eval . --no-publish` on macOS or Linux.
 3. Run the [benchmark](benchmark/README.md) before and after, and keep the change only if it earns its place.
-4. Update the model and the date in [compatibility](docs/compatibility.md#models).
+4. Update the model and the date in [the guide](docs/guide.md#models).
 
 Do this before each release, and again when a new Claude model comes out.
 

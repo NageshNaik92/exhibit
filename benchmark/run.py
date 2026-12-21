@@ -1,11 +1,14 @@
 """Run the benchmark: the same tasks with and without Exhibit, graded by a script.
 
-    python benchmark/run.py --arm none --arm exhibit=. --runs 3 --model claude-haiku-5-5 --out results.jsonl
+    python benchmark/run.py --arm none --arm exhibit=. --runs 3 --out results.jsonl
     python benchmark/run.py --table results.jsonl
 
 An arm is a name and the plugin folders it loads, separated by commas. It uses your own Claude account, so set --max-cost.
 Each run is an agent with python, git and file access in a new temporary folder: run it on a computer you're happy for it
 to use. Runs that are already in --out are skipped, so it can be stopped and started again.
+
+No model is fixed. By default it uses the cheapest tier, by its alias, which Claude Code maps to the provider's own model
+(Anthropic, Bedrock, Vertex, Foundry or a gateway). Set EXHIBIT_MODEL, or --model, to any model the provider serves.
 """
 import argparse
 import concurrent.futures
@@ -109,12 +112,15 @@ def load(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line] if path.is_file() else []
 
 
+CHEAPEST = os.environ.get("EXHIBIT_MODEL") or "haiku"  # an alias, so no provider or version is fixed
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--arm", action="append", default=[], help="name, or name=plugin folder,plugin folder")
     parser.add_argument("--task", action="append", choices=[t.name for t in TASKS], help="only this task; repeat for several")
+    parser.add_argument("--held-out", action="store_true", help="only the tasks that weren't used to tune Exhibit")
     parser.add_argument("--runs", type=int, default=3, help="runs of each task for each arm")
-    parser.add_argument("--model", action="append", help="repeat for several")
+    parser.add_argument("--model", action="append", help="repeat for several (default: EXHIBIT_MODEL, else the cheapest tier)")
     parser.add_argument("--claude", default=shutil.which("claude") or "claude", help="the claude program")
     parser.add_argument("--max-cost", type=float, default=5, help="start nothing new after this many dollars")
     parser.add_argument("-j", type=int, default=1, help="runs at once")
@@ -132,11 +138,11 @@ def main(argv=None):
     rows, lock, spent = load(args.out), threading.Lock(), [0.0]
     jobs = []
     for number in range(args.runs):  # one of everything first, so stopping early still leaves a fair comparison
-        for model in args.model or ["claude-haiku-5-5"]:
+        for model in args.model or [CHEAPEST]:
             for task in TASKS:
                 for arm, plugins in arms.items():
                     have = sum((r["task"], r["arm"], r["model"]) == (task.name, arm, model) and r["grade"] != "error" for r in rows)
-                    if (not args.task or task.name in args.task) and have <= number:
+                    if (not args.task or task.name in args.task) and (task.held_out or not args.held_out) and have <= number:
                         jobs.append((task, arm, plugins, model))
 
     def work(job):

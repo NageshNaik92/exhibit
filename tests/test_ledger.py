@@ -309,4 +309,51 @@ class StaleNoteTest(unittest.TestCase):
         self.assertEqual(self.edit("docs/testing/test-cases.csv"), "")
         before = time.time() - 600
         os.utime(str(self.evidence), (before, before))
-        self.assertEqual(self.edit(), "", "evidence from before this session")
+        self.assertNotIn("out of date", self.edit(), "evidence from before this session")
+
+
+class CriteriaFirstTest(unittest.TestCase):
+    """The session's first edit to the project, with no task open, tells the agent once to write criteria first."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.evidence = self.root / ".evidence"
+
+    def edit(self, name="app.py", session="s1"):
+        event = {"hook_event_name": "PostToolUse", "session_id": session, "tool_name": "Write", "tool_input": {"file_path": name}}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            said = ledger.record(event, self.root)
+        self.assertEqual(said, bool(out.getvalue()))
+        return out.getvalue()
+
+    def test_told_once_at_the_first_edit(self):
+        said = json.loads(self.edit())
+        self.assertIn("you changed app.py before writing this task's criteria", said["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("systemMessage", said, "for the agent only")
+        self.assertEqual([self.edit(), self.edit("b.py")], ["", ""])
+        self.assertIn("criteria", self.edit(session="s2"), "once in each session")
+
+    def test_not_for_exhibits_own_files(self):
+        self.assertEqual(self.edit(".evidence/20261221-0900-x/CRITERIA.md"), "")
+        self.assertEqual(self.edit("docs/testing/test-cases.csv"), "")
+        self.assertIn("criteria", self.edit(), "the first edit to the project itself")
+
+    def test_not_with_a_task_open(self):
+        write(self.evidence / "20261201-0900-going" / "CRITERIA.md", "# C\n")
+        self.assertEqual(self.edit(), "", "criteria without evidence: the task is still going")
+
+    def test_a_finished_task_from_before_is_not_open(self):
+        old = self.evidence / "20261201-0900-done"
+        write(old / "CRITERIA.md", "# C\n")
+        write(old / "EVIDENCE.md", "# E\n")
+        self.assertIn("criteria", self.edit())
+
+    def test_a_task_started_in_this_session_is_open_even_when_finished(self):
+        self.edit("notes/a.txt", session="s0")  # nothing to do with this session
+        folder = self.evidence / time.strftime("%Y%m%d-%H%M-new")
+        write(folder / "CRITERIA.md", "# C\n")
+        write(folder / "EVIDENCE.md", "# E\n")
+        event = {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls"},
+                 "tool_response": {"stdout": ""}}
+        ledger.record(event, self.root)
+        self.assertEqual(self.edit(), "")

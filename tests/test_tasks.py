@@ -6,7 +6,7 @@ import unittest
 
 from tests.helpers import cli, git, temp_repo, write
 
-from exhibit_core import gate, safety, tasks, testdocs
+from exhibit_core import gate, ledger, safety, tasks, testdocs
 from exhibit_core.fingerprint import fingerprint
 
 NOW = datetime.datetime(2026, 12, 17, 9, 30, tzinfo=datetime.timezone.utc)
@@ -94,6 +94,71 @@ class RunTest(unittest.TestCase):
         self.assertIn("hi there\nexit code: 0\nSaved: logs/01-hello.log", done.stdout)
         self.assertEqual(cli(self.root, "run", "x", "--", "rm", "-rf", "app.py").returncode, 3)
         self.assertTrue((self.root / "app.py").exists())
+
+
+class UnchangedTest(unittest.TestCase):
+    """A check that already ran in this task isn't run again while nothing has changed."""
+    COUNT = PY + ' -c "import pathlib; print(len(pathlib.Path(\'app.py\').read_text()))"'
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+        self.note({"tool": "Bash", "command": "ls", "changes_files": False})
+
+    def note(self, line):
+        line["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        ledger.append(self.root / ".evidence" / ".ledger" / "s1.jsonl", line)
+
+    def test_the_saved_result_is_given_when_nothing_changed(self):
+        first, code = tasks.run_check(self.root, "count", self.COUNT)
+        again, same = tasks.run_check(self.root, "count", self.COUNT)
+        self.assertEqual((code, same), (0, 0))
+        self.assertIn("Not run again: nothing has changed since it ran.", again)
+        self.assertTrue(again.endswith("exit code: 0\nSaved: logs/01-count.log"), again)
+        self.assertEqual(sorted(p.name for p in (self.task / "logs").glob("*.log")), ["01-count.log"])
+        self.assertIn("Saved: logs/02-count.log", tasks.run_check(self.root, "count", self.COUNT, again=True)[0])
+
+    def test_a_failed_check_keeps_its_exit_code(self):
+        tasks.run_check(self.root, "fail", PY + ' -c "raise SystemExit(4)"')
+        text, code = tasks.run_check(self.root, "fail", PY + ' -c "raise SystemExit(4)"')
+        self.assertEqual(code, 4)
+        self.assertIn("Not run again", text)
+
+    def test_it_runs_again_after_any_change(self):
+        tasks.run_check(self.root, "count", self.COUNT)
+        time.sleep(0.05)
+        write(self.root / "app.py", "changed\n")
+        self.assertNotIn("Not run again", tasks.run_check(self.root, "count", self.COUNT)[0])
+
+    def test_it_runs_again_after_an_edit_the_ledger_records_even_if_undone(self):
+        tasks.run_check(self.root, "count", self.COUNT)
+        self.note({"tool": "Edit", "file_path": "app.py", "changes_files": True})
+        self.assertNotIn("Not run again", tasks.run_check(self.root, "count", self.COUNT)[0])
+
+    def test_evidence_edits_dont_count(self):
+        tasks.run_check(self.root, "count", self.COUNT)
+        self.note({"tool": "Write", "file_path": ".evidence/%s/CRITERIA.md" % self.task.name, "changes_files": True})
+        self.assertIn("Not run again", tasks.run_check(self.root, "count", self.COUNT)[0])
+
+    def test_it_always_runs_without_a_ledger_a_database_or_a_check_that_changes_files(self):
+        import shutil
+        shutil.rmtree(str(self.root / ".evidence" / ".ledger"))
+        tasks.run_check(self.root, "count", self.COUNT)
+        self.assertNotIn("Not run again", tasks.run_check(self.root, "count", self.COUNT)[0])
+        self.note({"tool": "Bash", "command": "ls", "changes_files": False})
+        database = PY + ' -c "print(1)" # duckdb'
+        tasks.run_check(self.root, "db", database)
+        self.assertNotIn("Not run again", tasks.run_check(self.root, "db", database)[0])
+        writes = PY + ' -c "import pathlib; pathlib.Path(\'out.txt\').write_text(\'x\')"'
+        tasks.run_check(self.root, "w", writes)
+        self.assertNotIn("Not run again", tasks.run_check(self.root, "w", writes)[0])
+
+    def test_command_line_again(self):
+        cli(self.root, "run", "count", "--", *self.COUNT_WORDS)
+        self.assertIn("Not run again", cli(self.root, "run", "count", "--", *self.COUNT_WORDS).stdout)
+        self.assertNotIn("Not run again", cli(self.root, "run", "count", "--again", "--", *self.COUNT_WORDS).stdout)
+
+    COUNT_WORDS = (sys.executable, "-c", "import pathlib; print(len(pathlib.Path('app.py').read_text()))")
 
 
 class FinishTest(unittest.TestCase):

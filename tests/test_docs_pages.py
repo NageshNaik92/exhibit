@@ -49,7 +49,7 @@ class ReadmeTest(unittest.TestCase):
                         "With superpowers, or on its own", "How it works", "The stop gate", "Privacy",
                         "If something goes wrong", "Questions", "Roadmap", "Contributing", "Licence"):
             self.assertIn("\n## %s\n" % heading, self.text)
-        for words in ("actions/workflows/ci.yml/badge.svg", "docs/demo_replay.gif", "**The problem.**",
+        for words in ("actions/workflows/ci.yml/badge.svg", "assets/demo_replay.gif", "**The problem.**",
                       "Other agents get the method and the evidence table, not the stop gate", "```mermaid",
                       "```yaml", "scripts/start.py"):
             self.assertIn(words, self.text)
@@ -64,7 +64,7 @@ class PagesTest(unittest.TestCase):
         return (ROOT / name).read_text(encoding="utf-8")
 
     def test_faq_answers_the_usual_questions(self):
-        text = self.read("docs/faq.md")
+        text = self.read("docs/guide.md").split("## Questions")[1].split("\n## ")[0]
         for topic in ("credentials", "slower", "turn it off", "Windows", "VS Code", "Cursor", "superpowers"):
             self.assertIn(topic, text)
 
@@ -74,12 +74,22 @@ class PagesTest(unittest.TestCase):
             self.assertIn(words, text)
 
     def test_how_it_works_has_a_diagram_and_the_steps(self):
-        text = self.read("docs/how-it-works.md")
+        text = self.read("docs/guide.md").split("## How it works")[1].split("\n## Questions")[0]
         self.assertIn("```mermaid", text)
         self.assertEqual(len(re.findall(r"(?m)^[1-6]\. \*\*", text)), 6)
 
-    def test_release_notes_leave_the_version_to_the_maintainer(self):
-        self.assertIsNone(re.search(r"\b\d+\.\d+\.\d+\b", self.read("docs/release-notes.md")))
+    def test_docs_holds_one_guide_and_the_project_documents(self):
+        names = sorted(p.name for p in (ROOT / "docs").iterdir())
+        self.assertEqual(names, [".gitignore", "architecture", "deployment", "guide.md", "testing"])
+        guide = self.read("docs/guide.md")
+        for heading in ("How it works", "Questions", "Compatibility", "Exhibit with superpowers, or on its own", "Known limits"):
+            self.assertIn("\n## %s\n" % heading, guide)
+
+    def test_every_link_to_a_file_in_the_repo_works(self):
+        for path in [ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "docs" / "guide.md"]:
+            for target in re.findall(r"\]\(([^)#:]+)(?:#[^)]*)?\)", path.read_text(encoding="utf-8")):
+                with self.subTest(page=path.name, link=target):
+                    self.assertTrue((path.parent / target).exists())
 
 
 if __name__ == "__main__":

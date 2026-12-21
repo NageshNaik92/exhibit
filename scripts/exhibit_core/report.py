@@ -1,10 +1,10 @@
 """Show the latest evidence, for a person or for a pull request."""
 import subprocess
 
-from . import accepted
+from . import accepted, limits
 from .evidence import parse_evidence, validate_task
 from .fingerprint import UNAVAILABLE, fingerprint, matches
-from .paths import evidence_dir, task_dirs
+from .paths import _created, evidence_dir, task_dirs
 
 NO_EVIDENCE = "No evidence yet for this repo."
 
@@ -20,6 +20,9 @@ def render_latest(root):
     if newer:
         lines.append("Newer task without evidence: %s" % _relative(root, newer))
     lines += ["Problem: %s" % p.message for p in validate_task(task)]
+    reached = _reached(root, task)
+    if reached:
+        lines += ["Limits reached since this task began:"] + ["- " + text for text in reached]
     if decision:
         lines.append(_decision(decision))
     return "\n".join(lines)
@@ -45,6 +48,9 @@ def render_pr(root):
     status = _fingerprint_status(root, evidence)
     if status != "yes":
         lines += ["", "Fingerprint matches: %s" % status]
+    reached = _reached(root, task)
+    if reached:
+        lines += ["", "**Limits reached**", ""] + ["- " + text for text in reached]
     if decision:
         lines += ["", "**%s**" % _decision(decision)]
     proofs = list(dict.fromkeys(path for row in evidence.rows for path in row.proof_paths))
@@ -53,6 +59,11 @@ def render_pr(root):
         lines += _proof_list(root, task, proofs)
         lines += ["", "</details>"]
     return "\n".join(lines)
+
+
+def _reached(root, task):
+    """What Exhibit's limits did since the task folder was made. Folder names only keep the minute, so from its start."""
+    return limits.reached(root, _created(task))
 
 
 def _decision(record):

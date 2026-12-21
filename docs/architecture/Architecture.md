@@ -83,7 +83,7 @@ Exhibit doesn't connect to any database itself. The agent runs each query with t
 | Agent instructions | Finds the project's commands, languages and folders, and checks an `AGENTS.md` against them: a removed script, make target or path, a missing definition of done, a file that's too long, or a secret, each with its line. `/exhibit:agents` shows a draft or suggestions and writes only after a yes | `agents.py`, `commands/agents.md`, `references/agents-md.md` |
 | Task steps | Start a task, save a check's output with its exit code, and print the outlines of the criteria and the evidence, so the agent spends fewer turns. `recheck` lists the saved checks and can run the safe ones again to compare | `tasks.py` |
 | Checks in the criteria | Runs the `test:` and `check:` commands written under each criterion, for the baseline and for `verify`, then writes `EVIDENCE.md` from the results | `checks.py` |
-| Limits | Ends the turn when the same command keeps failing with nothing changed, and tells the agent to stop at the team's cap | `limits.py` |
+| Limits | Ends the turn when the same command keeps failing with nothing changed, warns when a file goes back to an earlier version twice, and tells the agent to stop at the cap (400 by default). Each is written to the ledger, and the report and pull request text list them | `limits.py`, `report.py`, `ledger.py` (the running count) |
 | Skill choice | Says which skill to follow for a step: the team's or the user's choice, else Exhibit's own guide | `skillchoice.py`, `tested-skills.json` |
 | Pull request check | Checks committed evidence in CI, with a GitHub Action | `ci.py`, `ci/action.yml` |
 | Benchmark | Runs small tasks with planted faults, with and without Exhibit, and grades the files. It isn't part of the plugin's code | `benchmark/` |
@@ -181,9 +181,10 @@ There is no database. Everything is a file in the user's own project:
 
 | Where | What | Shared through Git |
 |---|---|---|
-| `docs/testing/` | Requirements, test cases, rounds, the workbook and a Markdown report | Yes |
+| `docs/testing/` | Requirements, test cases and each person's newest test rounds | Yes |
+| `Test-Cases.xlsx`, `Test-Report.md`, `Architecture.docx`, `Deployment.docx` | Built from the text files by `docs build`; attached to each GitHub release | No: `docs/.gitignore` leaves them out |
 | `docs/testing/accepted/` | One file for each time the user accepted work that wasn't proved: who, when, why and what was missing | Yes |
-| `docs/architecture/`, `docs/deployment/` | Markdown, pictures and Word files | Yes |
+| `docs/architecture/`, `docs/deployment/` | Markdown and pictures | Yes |
 | `.evidence/` | Each task's criteria, evidence and raw logs | No, unless the user chooses to |
 | `.evidence/.ledger/` | One file per session: each command with its exit code, and each edited file with its hash. Output is kept only as a hash. Also the gate's count of tries | Never |
 
@@ -224,3 +225,13 @@ Rules that must always hold:
 | `AGENTS.md` is written only after the user's yes | It's the team's file, read by every agent, and a wrong command in it misleads all of them | Writing or fixing it automatically |
 | `agents check` reports facts, not guesses | A program that isn't installed here may be installed elsewhere, so it's a note, not a problem | Failing on every command it can't find |
 | The demo's data has the gaps real data has | A model can build and pass its tests while a total leaves something out, and that's what the data checks are for | Clean data with one obvious mistake to find |
+| Going back to an earlier version only warns | Undoing a change can be the right fix, so stopping on it would be a false alarm | Stopping the agent, or comparing whole-project fingerprints after each edit, which costs time on every call |
+| Every push replays recorded sessions; the paid evals run by hand | The replay checks every answer Exhibit gives, exactly and for free. The evals check what a model does, which costs money and varies | Running the evals on every pull request |
+| Built Word and Excel files stay out of Git | Binary files can't be merged, so every branch that touched the documents clashed. Git keeps the text; `docs build` makes the rest, and each release has them attached | Committing them and resolving clashes by rebuilding |
+| Each person's test rounds in their own folder, newest 5 kept | Two people never write the same file, and the folder doesn't grow forever. An older round stays while it holds a case's latest result, such as a check done by hand. `rounds.keep` changes the number; 0 keeps all | One flat folder with every round |
+| The cap on one request is 400 commands and edits | Measured on local sessions: the busiest real request used 294, the busiest benchmark run 43. A runaway agent still stops | 200, which would have stopped real work; no cap, which never stops an agent that keeps trying new things |
+| Criteria first is a note at the first edit, not a block | Agents often edit before they load the skill, and only the gate's send-back brings them to the method. A note costs one line once a session | Blocking the edit, which would stop small fixes that need no criteria |
+| Test commands run 4 at a time, and a failure runs again alone | The round took as long as every command one after another. Tests that share something can fail side by side, so a failure is run on its own and that result counts: never a false failure. Database commands run one at a time | Starting subagents, which cost tokens and time to read the work again |
+| A check that passed isn't run again while nothing changed | Only exact facts: every file byte-for-byte the same, and the ledger shows no edit or file-changing command since. A database can change with no file changing, so its commands always run | Skipping on file times, which miss a change made and undone, or running everything every time |
+| The cap reads a running count, not the ledger | The ledger grows with every call, so reading it after each one got slower as a request went on. A small locked file beside it is enough | Reading the whole ledger after every command and edit |
+| Live sessions are recorded only when a person asks | The recording holds the project's files, so it's off unless `EXHIBIT_RECORD` is set, kept on the computer, and masked | Recording every session for the tests |

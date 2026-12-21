@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 NAMES = ("exhibit.yml", "exhibit.yaml", "exhibit.json")
 LOCAL = "exhibit.local.yml"  # one person's choice of skills, kept out of Git
 DEFAULTS = {"evidence_dir": ".evidence", "commit_evidence": False, "gate": {"mode": "block", "max_blocks_per_request": 3},
-            "limits": {"same_failure": 5, "tool_calls": 0, "tokens": 0}}
+            "limits": {"same_failure": 5, "tool_calls": 400, "tokens": 0}, "rounds": {"keep": 5, "parallel": 4}}
 SKILL_NAME = r"[A-Za-z0-9][\w.-]{0,63}(?::[A-Za-z0-9][\w.-]{0,63})?\Z"
 SKILLS = ("verify", "ui", "data")
 MODES = ("block", "warn")
@@ -77,7 +77,8 @@ def settings(root):
     gate = dict(DEFAULTS["gate"], **(data.get("gate") or {}))
     return {"evidence_dir": data.get("evidence_dir", DEFAULTS["evidence_dir"]),
             "commit_evidence": data.get("commit_evidence", DEFAULTS["commit_evidence"]),
-            "gate": gate, "limits": dict(DEFAULTS["limits"], **(data.get("limits") or {}))}, None
+            "gate": gate, "limits": dict(DEFAULTS["limits"], **(data.get("limits") or {})),
+            "rounds": dict(DEFAULTS["rounds"], **(data.get("rounds") or {}))}, None
 
 
 def local_skills(root):
@@ -147,6 +148,15 @@ def _check(data, name):
         for key, value in limits.items():
             if isinstance(value, bool) or not isinstance(value, int) or value < 0 or (key == "same_failure" and value == 1):
                 fail("limits.%s must be a whole number%s. 0 turns it off" % (key, " from 2" if key == "same_failure" else ""))
+    rounds = data.get("rounds")
+    if rounds is not None:
+        if not isinstance(rounds, dict) or set(rounds) - {"keep", "parallel"}:
+            fail("rounds can only have keep and parallel")
+        keep, parallel = rounds.get("keep", 0), rounds.get("parallel", 1)
+        if isinstance(keep, bool) or not isinstance(keep, int) or keep < 0:
+            fail("rounds.keep must be a whole number: how many of each person's test rounds to keep. 0 keeps them all")
+        if isinstance(parallel, bool) or not isinstance(parallel, int) or not 1 <= parallel <= 32:
+            fail("rounds.parallel must be a whole number from 1 to 32: how many test commands a round runs at once")
     gate = data.get("gate")
     if gate is None:
         return

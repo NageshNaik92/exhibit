@@ -22,8 +22,10 @@
 | `code.test_cmd`, `code.build_cmd` | The commands that test and build the project. Run them as part of your checks. `auto` means find them in the project |
 | `mask` | Regular expressions for private values, such as customer emails. `exhibit.py run` replaces them with `[masked]` in what it saves and shows. Keep these values out of every other file too |
 | `skills.verify`, `skills.ui`, `skills.data` | The skill to use for running the app or tests, for screenshots, or for data checks, if it's in your session. `exhibit`: always Exhibit's own guide. Left out: Exhibit's own guide, unless `exhibit.py start` names a tested one. Exhibit's rules for proof don't change. One person can choose differently in `exhibit.local.yml`, which holds only `skills:` and stays out of Git |
-| `limits.same_failure` | The same command failing this many times in a row, with no file changed in between, stops the turn (Claude Code). Default 5; 0 turns it off |
-| `limits.tool_calls` | After this many commands and edits in one request, you're told to stop and report. Default 0, no limit |
+| `limits.same_failure` | The same command failing this many times in a row, with no file changed in between, stops the turn (Claude Code). It also warns when a file goes back to an earlier version twice in one request. Default 5; 0 turns both off |
+| `rounds.keep` | How many of each person's test rounds to keep in `docs/testing/rounds/<person>/`. Older ones are deleted when a new round is saved, except a round that still holds a test case's latest result. Default 5. 0 keeps them all |
+| `rounds.parallel` | How many test commands a round, and `exhibit.py verify`, run at once. One that fails is run again on its own and that result counts, so tests that get in each other's way never show as failed. Commands that talk to a database run one at a time. Default 4. 1 runs everything one after another |
+| `limits.tool_calls` | After this many commands and edits in one request, you're told to stop and report. Default 400, above the busiest real request measured (294). 0 is no limit |
 | `limits.tokens` | After about this many new tokens in one request, you and the user are told. Nothing stops. Default 0, no limit |
 | `gate.mode`, `gate.max_blocks_per_request` | How the stop gate treats you in Claude Code. They change nothing about how you work: prove everything either way |
 

@@ -88,11 +88,22 @@ class EvalsTest(unittest.TestCase):
             self.assertTrue((case.parent / "scaffold.sh").is_file())
             self.assertGreaterEqual(len(re.findall(r"(?m)^  - name: ", text)), 3)
 
-    def test_they_run_on_three_models_on_linux(self):
+    def test_they_run_on_the_models_chosen_on_linux_with_none_fixed(self):
         text = (ROOT / ".github" / "workflows" / "evals.yml").read_text(encoding="utf-8")
-        for part in ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "ubuntu", "workflow_dispatch", "--max-cost-usd"):
+        for part in ("model: ${{ fromJSON(inputs.models) }}", "default: '[\"haiku\"]'", "ubuntu", "workflow_dispatch",
+                     "--max-cost-usd", "--runs 3 --threshold 0.66"):
             self.assertIn(part, text)
+        self.assertNotRegex(text, r"claude-(haiku|sonnet|opus|fable)-\d", "no model version is fixed")
         self.assertNotIn("pull_request", text, "a pull request mustn't be able to spend the key")
+
+
+class ReleaseDocumentsTest(unittest.TestCase):
+    def test_each_release_gets_every_built_file_that_git_leaves_out(self):
+        from exhibit_core import testdocs
+        text = (ROOT / ".github" / "workflows" / "release-docs.yml").read_text(encoding="utf-8")
+        for part in ["release:", "published", "contents: write", "docs build", "gh release upload"] + list(testdocs.BUILT):
+            self.assertIn(part, text)
+        self.assertNotIn("pull_request", text)
 
 
 class ValueTest(unittest.TestCase):

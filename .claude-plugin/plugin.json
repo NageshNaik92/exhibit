@@ -1,7 +1,7 @@
 {
   "name": "exhibit",
   "displayName": "Exhibit",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Completion gate for agent work, data first. The agent can't say done until the numbers reconcile and the evidence is on file.",
   "author": { "name": "Nagesh Naik", "url": "https://github.com/nageshnaik92" },
   "homepage": "https://github.com/nageshnaik92/exhibit",

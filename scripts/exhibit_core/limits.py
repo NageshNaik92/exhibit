@@ -1,8 +1,11 @@
 """Break loops, and keep a request within the team's limits.
 
 Only exact facts stop anything: the same command, failing again, with no file changed in between. A tool call limit tells
-the agent to stop and report. Tokens are read from Claude Code's transcript, which can lag, so they only warn.
+the agent to stop and report. Tokens are read from Claude Code's transcript, which can lag, so they only warn. A file
+changed back to an earlier version twice in one request only warns too: going back can be the right thing to do.
+Each of these is written to the log, so /exhibit:report and the pull request text can say it happened.
 """
+import datetime
 import json
 import re
 from pathlib import Path
@@ -39,6 +42,7 @@ def after_failure(event, root, path):
         ledger.mark(path, "failing", command=mine["command"], prompt=mine.get("prompt"), fingerprint=state, since=1)
     count -= (seen[-1].get("since") or 1) - 1 if seen else 0
     if count >= most:
+        ledger.mark(path, "limit", limit="same_failure", prompt=mine.get("prompt"), command=mine["command"], count=count)
         hookio.emit_stop("Exhibit stopped the agent: this command failed %d times in a row and no file changed in between: %s. "
                          "Tell it what to try, or type continue. The limit is limits: same_failure in exhibit.yml."
                          % (count, mine["command"][:200]))
@@ -74,27 +78,103 @@ def after_call(event, root, path):
     """Called in the background after a command or an edit. Says so once when a limit is passed."""
     limits = settings(root)[0]["limits"]
     prompt = event.get("prompt_id")
-    if not prompt or not (limits["tool_calls"] or limits["tokens"]):
+    circles = limits["same_failure"] and event.get("tool_name") in ledger.FILE_TOOLS
+    if not prompt or not (limits["tool_calls"] or limits["tokens"] or circles):
         return
     name = event.get("hook_event_name") or "PostToolUse"
-    lines = ledger.read(path)
+    # Only an edit needs the whole ledger. The counts kept beside it answer the rest.
+    if circles and _back_and_forth(ledger.read(path), prompt, event.get("agent_id"), path, name):
+        return
     if limits["tool_calls"]:
-        calls = calls_in(lines, prompt)
-        if calls >= limits["tool_calls"] and not _told(lines, "tool_calls", prompt):
-            ledger.mark(path, "limit", limit="tool_calls", prompt=prompt)
+        counts = ledger.read_counts(path).get(prompt) or {}
+        calls = counts.get("calls", 0)
+        if calls >= limits["tool_calls"] and "tool_calls" not in counts.get("told", []) \
+                and ledger.claim(path, prompt, "tool_calls")[1]:
+            ledger.mark(path, "limit", limit="tool_calls", prompt=prompt, calls=calls)
             hookio.emit_context(name, "Exhibit: this request has used %d commands and edits, which is the team's limit. Stop now: "
                                 "start nothing new, and report what's done, what isn't and what you'd do next." % calls,
                                 "Exhibit: the agent reached the limit of %d commands and edits for one request, and was told "
                                 "to stop and report." % limits["tool_calls"])
             return
-    if limits["tokens"] and not _told(lines, "tokens", prompt):
+    if limits["tokens"] and "tokens" not in (ledger.read_counts(path).get(prompt) or {}).get("told", []):
         used = tokens_used(event.get("transcript_path"), path.with_suffix(".tokens.json"), prompt)
-        if used >= limits["tokens"]:
-            ledger.mark(path, "limit", limit="tokens", prompt=prompt)
+        if used >= limits["tokens"] and ledger.claim(path, prompt, "tokens")[1]:
+            ledger.mark(path, "limit", limit="tokens", prompt=prompt, used=used, budget=limits["tokens"])
             hookio.emit_context(name, "Exhibit: this request has used about %s new tokens, over the team's budget of %s. Finish "
                                 "in as few steps as you can." % (_thousands(used), _thousands(limits["tokens"])),
                                 "Exhibit: this request has used about %s new tokens; the budget is %s. Nothing was stopped."
                                 % (_thousands(used), _thousands(limits["tokens"])))
+
+
+def _back_and_forth(lines, prompt, agent, path, name):
+    """Warn once if the file just edited went back to an earlier version for the second time in this request.
+
+    Exact facts only: the content hashes the ledger already keeps. Writing the same content twice in a row isn't going back.
+    """
+    edits = [line for line in lines if line.get("prompt") == prompt and line.get("agent") == agent
+             and line.get("post_sha256") and line.get("changes_files") and line.get("tool") in ledger.FILE_TOOLS]
+    if not edits:
+        return False
+    changed = edits[-1]["file_path"]
+    versions = []
+    for line in edits:
+        if line["file_path"] == changed and (not versions or versions[-1] != line["post_sha256"]):
+            versions.append(line["post_sha256"])
+    back = sum(1 for i, version in enumerate(versions) if version in versions[:i])
+    if back < 2 or any(line.get("event") == "circle" and line.get("prompt") == prompt and line.get("file") == changed
+                       for line in lines):
+        return False
+    ledger.mark(path, "circle", prompt=prompt, file=changed, times=back)
+    hookio.emit_context(name, "Exhibit: %s is back to a version it had earlier in this request, for the second time. You may be "
+                              "going in circles: work out why the change keeps being undone before you edit it again, or report "
+                              "BLOCKED with a Needs: line." % changed,
+                        "Exhibit: the agent changed %s back to an earlier version twice in this request, and was told it may "
+                        "be going in circles. Nothing was stopped." % changed)
+    return True
+
+
+def reached(root, since=None):
+    """What the limits did, oldest first, as sentences for a person. since is a Unix time: only what happened after it."""
+    from .paths import evidence_dir
+    found = []
+    for path in sorted((evidence_dir(root) / ".ledger").glob("*.jsonl")):
+        for line in ledger.read(path):
+            if line.get("event") in ("limit", "circle"):
+                when = _time(line)
+                if since is None or when >= since:
+                    found.append((when, _said(line)))
+    return [text for _, text in sorted(found, key=lambda item: item[0]) if text]
+
+
+def _said(line):
+    limit = line.get("limit")
+    if line.get("event") == "circle":
+        return "Warned the agent that %s went back to an earlier version twice in one request" % _code(line.get("file"))
+    if limit == "same_failure":
+        return "Stopped the agent: %s failed %s times in a row, with no file changed in between" % (
+            _code(line.get("command")), line.get("count") or "too many")
+    if limit == "tool_calls":
+        if line.get("calls"):
+            return "Told the agent to stop and report after %s commands and edits in one request" % line["calls"]
+        return "Told the agent to stop and report at the team's limit of commands and edits"
+    if limit == "tokens":
+        if line.get("used") and line.get("budget"):
+            return "Warned the agent that one request used about %s new tokens, over the budget of %s" % (
+                _thousands(line["used"]), _thousands(line["budget"]))
+        return "Warned the agent that one request went over the token budget"
+    return None
+
+
+def _code(text):
+    text = " ".join(str(text or "?").replace("`", "'").split())
+    return "`%s`" % (text[:120] + "..." if len(text) > 120 else text)
+
+
+def _time(line):
+    try:
+        return datetime.datetime.fromisoformat(line["ts"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return 0
 
 
 def calls_in(lines, prompt):

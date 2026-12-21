@@ -1,0 +1,20 @@
+{
+  "round": "20261222-0932-nagesh-naik",
+  "date": "2026-12-22 09:32",
+  "by": "Nagesh Naik",
+  "version": "ba02614-dirty",
+  "fingerprint": "3eb5da708134cd0e9b7e92cbeea637462e19533f6eb3444df71705d25ec8b149",
+  "scope": "Selected",
+  "note": "only what 20261222-0817-nagesh-naik didn't run; nothing else has changed since",
+  "results": [
+    {
+      "Test case": "TC-002",
+      "Recorded by": "Command",
+      "Result": "NOT RUN",
+      "Actual result": "claude isn't installed on this computer",
+      "Tester": "Nagesh Naik",
+      "Tested on": "2026-12-22",
+      "Notes": ""
+    }
+  ]
+}

@@ -83,4 +83,4 @@ Headings, bold, italic, `code`, links, numbered and bulleted lists, tables, quot
 |---|---|
 | The Word file was changed by hand | Someone edited it in Word. Show the user what they changed, put it in the `.md` file, then run `docs build --overwrite` |
 | The Word file can't be written | It's open in another program. Ask the user to close it, then build again |
-| Git conflict in a `.docx` | Merge the `.md` file first. Keep either copy of the `.docx`, then build |
+| A `.docx` is missing or old | It's built, not kept in Git. Run `docs build` |
