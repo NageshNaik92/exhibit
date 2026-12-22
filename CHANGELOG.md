@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
+The first stable release: the method, the stop gate, data and UI checks, project documents, team settings, the pull request check and the benchmark, measured on the cheapest model tier and on Opus.
+
 ### Added
 - `/exhibit:agents`, `exhibit.py agents facts` and `exhibit.py agents check`: write or update `AGENTS.md` from the project's real commands. The command shows a draft or numbered suggestions and writes only after your yes. The check names each script, make target or path that no longer exists, a missing definition of done, a file over 150 lines and anything that looks like a secret, with its line (F13).
 - `exhibit.py start`, `run`, `finish` and `docs sync`: each does in one command what took the agent several turns, so a task costs fewer tokens: on the demo, about 45 turns instead of 62. `start` makes the task folder and prints the team's rules and an outline of the criteria; `run` saves a check's output and exit code; `finish` prints the fingerprint and an outline of the evidence; `docs sync` captures, builds, runs the round and checks.

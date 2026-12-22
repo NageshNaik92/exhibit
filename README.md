@@ -14,7 +14,7 @@ The completion gate for agent work, data first. Your agent can't say "done" unti
 
 **The problem.** Coding agents say "done" when the build is green. For data work, a green build proves little: a model can build, pass its tests and still drop rows, duplicate keys or leave money out of a total. In the demo, the agent's join was right and `dbt build` passed, yet the new total left out 1,388.00, and the agent didn't mention it. Exhibit makes the agent check the numbers, save the proof and give a verdict that follows from it. In Claude Code, it also stops the agent from saying "done" without that proof.
 
-**Status: early release.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed.
+**What it does.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed.
 
 ## Install
 
@@ -240,7 +240,7 @@ If the agent is still trying, press Esc first.
 
 ## What it costs
 
-In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $0.54 with Exhibit, and 12 turns and $0.37 with no plugin, on Claude Opus 5.5. That's 40% less than the version before. On the benchmark's planted faults, Exhibit hasn't been shown to catch more than Claude does on its own: what you pay for is the saved proof and the gate. The page has every result and a way to work out what it's worth to you.
+In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $0.54 with Exhibit, and 12 turns and $0.37 with no plugin, on Claude Opus 5.5. That's 40% less than the version before. On the cheapest model tier, telling the agent to write criteria before its first edit stopped the gate from sending it back (0 of 20 runs, against 19 of 20 without), and cut the hardest tasks' cost by a third. On tasks Exhibit was never tuned on, it got 11 of 12 right and so did Claude with no plugin: what you pay for is the saved proof and the gate. The page has every result and a way to work out what it's worth to you.
 
 ## Privacy
 
@@ -253,10 +253,33 @@ In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $
 | Test, architecture and deployment documents, with the Git name of whoever did the work | `docs/` | Anyone who can see your repo |
 
 - When the agent finishes, the stop gate reads its last message to see whether it says the work is done. The message isn't stored.
-- Test rounds run your project's own commands, data checks query your own database with your own tools, and screenshots open the page the agent asks for. Those can use the network if your project does. Exhibit itself connects to nothing.
+- Test rounds run your project's own commands, data checks query your own database with your own tools, and screenshots open the page the agent asks for. Those can use the network if your project does. Exhibit itself connects to nothing: to take a screenshot it starts your own browser with an empty profile and controls it over a local connection on this computer (127.0.0.1) only.
 - Data checks save counts, sums and keys, not other columns, so customer details stay out of the evidence.
 - Exhibit never runs a check, test case or captured command that would delete, drop, truncate, update, insert, force-push or fully refresh. It marks the case as not run and says why.
 - A command's text can include a password if one was typed into it. Exhibit masks private keys, well-known tokens, passwords in database addresses, and any `mask:` patterns you set, in the ledger and in the output it saves. It can't recognise every secret. Delete `.evidence/.ledger/` at any time. Exhibit keeps files until you delete them.
+
+## What Exhibit runs
+
+Everything below is in this repository as readable source. Nothing is downloaded or installed.
+
+**Hooks, in Claude Code.** Each runs `scripts/exhibit.py` with the first Python it finds (`python3`, `python` or `py`), standard library only. A hook that fails is ignored, so it can't break your session.
+
+| Hook | When | What it reads | What it does | Can it stop the agent? |
+|---|---|---|---|---|
+| Ledger (`PostToolUse`, `PostToolUseFailure`) | After each command or file edit | The command's text, its exit code, the edited file's path and content hash | Adds a line to `.evidence/.ledger/`, and may add one short note to the agent's context, such as telling it to stop and report after 400 commands and edits (`limits.tool_calls`) | Only when the same command fails 5 times in a row with nothing changed (`limits.same_failure`) |
+| Stop gate (`Stop`) | When the agent finishes | Its last message, the task folder and the ledger | Checks the evidence against the files | Yes: it sends the agent back to prove the work, at most 3 times per request (`gate.max_blocks_per_request`), then lets it stop with a note. `gate.mode: warn` never stops it |
+| Accept (`UserPromptExpansion`, `/exhibit:accept` only) | When you type the command | What you typed | Records your decision | No |
+
+**Programs, only when the agent or you ask for them:**
+- `git`, to read file lists and hashes and your Git name: `rev-parse`, `ls-files`, `check-ignore`, `config user.name`, `describe`, `diff-files` and `hash-object` without `-w`. Nothing that writes.
+- Your project's own test and check commands: in test rounds, `exhibit.py verify`, `exhibit.py recheck --run` and `exhibit.py docs capture`. Any that would change or delete data is refused.
+- Your Chrome, Edge or Chromium for screenshots, with an empty temporary profile, controlled over a local connection (127.0.0.1). Or Playwright, through `skills/exhibit/scripts/shot.mjs`, if your project already has it.
+
+**Files it writes:** only in your project, in `.evidence/` and `docs/`. It never changes Claude Code's settings or permission rules: `/exhibit:init` shows the lines for `.claude/settings.json` and leaves adding them to you.
+
+**What it sends or fetches:** nothing.
+
+**Not part of the plugin:** `tests/`, `benchmark/`, `evals/`, `ci/`, `examples/` and `.github/` are for developing Exhibit and checking pull requests. The plugin never runs them. The benchmark and the evals run Claude Code on your own account, only when you start them.
 
 ## If something goes wrong
 
@@ -299,7 +322,7 @@ python tests/run.py
 Users only get an update when the version changes. Before merging something they should receive, set the next version for every agent's plugin with one command:
 
 ```
-python scripts/set_version.py 0.1.2
+python scripts/set_version.py 1.0.1
 ```
 
 For security problems, see [SECURITY.md](SECURITY.md).
