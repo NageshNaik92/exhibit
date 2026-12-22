@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Give every Exhibit plugin manifest the same version.
 
-    python scripts/set_version.py 0.1.2    set this version everywhere
+    python scripts/set_version.py 1.0.1    set this version everywhere
     python scripts/set_version.py          copy the Claude Code version to the rest
 """
 import json

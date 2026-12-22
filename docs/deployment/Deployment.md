@@ -58,7 +58,7 @@ Users only get an update when the version number changes.
 1. Create a branch and make the change.
 2. Set the new version for every agent's plugin with one command, for example:
    ```
-   python scripts/set_version.py 0.1.3
+   python scripts/set_version.py 1.0.1
    ```
 3. In `CHANGELOG.md`, rename `[Unreleased]` to the new version and add a new, empty `[Unreleased]` above it.
 4. Update the version shown in this document, run a test round, and check the documents:

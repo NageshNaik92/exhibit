@@ -14,7 +14,7 @@ The completion gate for agent work, data first. Your agent can't say "done" unti
 
 **The problem.** Coding agents say "done" when the build is green. For data work, a green build proves little: a model can build, pass its tests and still drop rows, duplicate keys or leave money out of a total. In the demo, the agent's join was right and `dbt build` passed, yet the new total left out 1,388.00, and the agent didn't mention it. Exhibit makes the agent check the numbers, save the proof and give a verdict that follows from it. In Claude Code, it also stops the agent from saying "done" without that proof.
 
-**Status: early release.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed.
+**What it does.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed.
 
 ## Install
 
@@ -240,7 +240,7 @@ If the agent is still trying, press Esc first.
 
 ## What it costs
 
-In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $0.54 with Exhibit, and 12 turns and $0.37 with no plugin, on Claude Opus 5.5. That's 40% less than the version before. On the benchmark's planted faults, Exhibit hasn't been shown to catch more than Claude does on its own: what you pay for is the saved proof and the gate. The page has every result and a way to work out what it's worth to you.
+In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $0.54 with Exhibit, and 12 turns and $0.37 with no plugin, on Claude Opus 5.5. That's 40% less than the version before. On the cheapest model tier, telling the agent to write criteria before its first edit stopped the gate from sending it back (0 of 20 runs, against 19 of 20 without), and cut the hardest tasks' cost by a third. On tasks Exhibit was never tuned on, it got 11 of 12 right and so did Claude with no plugin: what you pay for is the saved proof and the gate. The page has every result and a way to work out what it's worth to you.
 
 ## Privacy
 
@@ -253,7 +253,7 @@ In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $
 | Test, architecture and deployment documents, with the Git name of whoever did the work | `docs/` | Anyone who can see your repo |
 
 - When the agent finishes, the stop gate reads its last message to see whether it says the work is done. The message isn't stored.
-- Test rounds run your project's own commands, data checks query your own database with your own tools, and screenshots open the page the agent asks for. Those can use the network if your project does. Exhibit itself connects to nothing.
+- Test rounds run your project's own commands, data checks query your own database with your own tools, and screenshots open the page the agent asks for. Those can use the network if your project does. Exhibit itself connects to nothing: to take a screenshot it starts your own browser with an empty profile and controls it over a local connection on this computer (127.0.0.1) only.
 - Data checks save counts, sums and keys, not other columns, so customer details stay out of the evidence.
 - Exhibit never runs a check, test case or captured command that would delete, drop, truncate, update, insert, force-push or fully refresh. It marks the case as not run and says why.
 - A command's text can include a password if one was typed into it. Exhibit masks private keys, well-known tokens, passwords in database addresses, and any `mask:` patterns you set, in the ledger and in the output it saves. It can't recognise every secret. Delete `.evidence/.ledger/` at any time. Exhibit keeps files until you delete them.
@@ -299,7 +299,7 @@ python tests/run.py
 Users only get an update when the version changes. Before merging something they should receive, set the next version for every agent's plugin with one command:
 
 ```
-python scripts/set_version.py 0.1.2
+python scripts/set_version.py 1.0.1
 ```
 
 For security problems, see [SECURITY.md](SECURITY.md).
