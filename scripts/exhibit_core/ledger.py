@@ -8,9 +8,10 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 
-from .fingerprint import fingerprint
+from .fingerprint import IGNORED, fingerprint, is_git_ignored
 from .paths import evidence_dir
 
 VERSION = 1
@@ -35,16 +36,98 @@ QUOTED = re.compile(r"(>\s*)?(\"(?:\\.|[^\"\\])*\"|'[^']*')", re.S)
 
 
 def record(event, root):
-    """The PostToolUse and PostToolUseFailure hooks."""
+    """The PostToolUse and PostToolUseFailure hooks. Returns True if it said something, so nothing else may."""
     line = describe(event, root)
     if not line:
-        return
+        return False
     path = ledger_path(root, event.get("session_id"))
     first = not path.exists()
     append(path, line)
+    if line.get("prompt") and not line.get("evidence"):
+        count_call(path, line["prompt"])
+    said = False
+    edited = bool(line.get("file_path") and line["changes_files"] and not line["file_path"].startswith(IGNORED))
     if first and not line["changes_files"]:
         # The gate uses this to tell whether later commands really changed anything.
         mark(path, "start", fingerprint=fingerprint(root))
+    elif not first and edited:
+        said = _say_if_stale(path, root, line["file_path"], event.get("hook_event_name") or "PostToolUse")
+    if edited and not said:
+        said = _say_criteria_first(path, root, line["file_path"], event.get("hook_event_name") or "PostToolUse")
+    if line["changes_files"] and not str(line.get("file_path") or "").startswith(IGNORED):
+        _freeze_criteria(path, root)
+    return said
+
+
+def _freeze_criteria(path, root):
+    """At the first change to the project, record the criteria, so the gate can tell if they change silently later."""
+    from .evidence import parse_criteria
+    from .paths import task_dirs
+    folders = task_dirs(evidence_dir(root))
+    criteria = folders[0] / "CRITERIA.md" if folders else None
+    if criteria is None or not criteria.is_file():
+        return
+    if any(line.get("event") == "criteria" and line.get("task") == folders[0].name for line in read(path)):
+        return
+    found = parse_criteria(criteria)
+    mark(path, "criteria", task=folders[0].name, items={str(n): found.items[n] for n in found.numbers},
+         changed=len(found.changed))
+
+
+def _say_if_stale(path, root, changed, hook):
+    """Tell the agent, once, that an edit made the evidence it wrote in this session out of date.
+
+    The stop gate would find it anyway, but only when the agent says it's done. Telling it now saves a round trip.
+    """
+    from .paths import task_dirs
+    folders = task_dirs(evidence_dir(root))
+    evidence = folders[0] / "EVIDENCE.md" if folders else None
+    if evidence is None or not evidence.is_file():
+        return False
+    written = evidence.stat().st_mtime
+    started = _first_time(path)
+    if started is None or written < started or written > time.time() - 2:
+        return False  # from another session, or written at the same moment
+    key = "%s@%d" % (folders[0].name, written)
+    if any(line.get("event") == "stale_note" and line.get("evidence") == key for line in read(path)):
+        return False
+    mark(path, "stale_note", evidence=key)
+    from .hookio import emit_note_to_agent
+    emit_note_to_agent(hook, "Exhibit: you changed %s after writing %s/EVIDENCE.md, so that evidence is out of date. Run "
+                             "the checks again and update it before you say the work is done." % (changed, folders[0].name))
+    return True
+
+
+def _say_criteria_first(path, root, changed, hook):
+    """At the session's first edit to the project, tell the agent once if no task is open, so criteria come before the work.
+
+    Open means a task folder with CRITERIA.md that was made in this session or has no EVIDENCE.md yet. Only a note: the
+    stop gate decides. Agents often edit first and find the method only when the gate sends them back, which costs turns.
+    """
+    from .paths import latest_task, task_dirs
+    lines = read(path)
+    if sum(1 for line in lines if line.get("file_path") and line.get("changes_files")
+           and not str(line["file_path"]).startswith(IGNORED)) != 1:
+        return False  # not the first edit
+    evidence = evidence_dir(root)
+    new = latest_task(evidence, since=_first_time(path))
+    if any((folder / "CRITERIA.md").is_file() and (folder == new or not (folder / "EVIDENCE.md").is_file())
+           for folder in task_dirs(evidence)[:5]):
+        return False
+    mark(path, "criteria_note", file=changed)
+    from .hookio import emit_note_to_agent
+    emit_note_to_agent(hook, "Exhibit: you changed %s before writing this task's criteria. Before your next edit, load the "
+                             "exhibit skill: start the task and write CRITERIA.md, then check this change against it." % changed)
+    return True
+
+
+def _first_time(path):
+    try:
+        with open(str(path), encoding="utf-8") as file:
+            first = json.loads(file.readline())
+        return datetime.datetime.fromisoformat(first["ts"]).timestamp()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def mark(path, event, **details):
@@ -66,6 +149,8 @@ def describe(event, root):
         details = _command(event, given, failed, root)
     elif tool in FILE_TOOLS and not failed:
         details = _file(given, root)
+        if details and event.get("prompt_id"):
+            details["prompt"] = str(event["prompt_id"])[:100]
     else:
         details = None
     if details is None:
@@ -85,11 +170,16 @@ def _command(event, given, failed, root):
     command = given.get("command")
     if not isinstance(command, str):
         return None
-    details = {"command": command[:MAX_COMMAND], "exit_code": None}
+    from . import masking
+    details = {"command": masking.mask(command, masking.team_patterns(root))[:MAX_COMMAND], "exit_code": None}
+    if event.get("prompt_id"):
+        details["prompt"] = str(event["prompt_id"])[:100]
     if failed:
         error = str(event.get("error") or "")
         code = re.match(r"(?:Error: )?Exit code (-?\d+)", error)
         details["exit_code"] = int(code.group(1)) if code else None
+        if not event.get("is_interrupt"):  # the user pressed Esc, so the command didn't fail
+            details["failed"] = True
         details["output_bytes"] = len(_bytes(error))
     else:
         response = event.get("tool_response")
@@ -111,11 +201,15 @@ def _file(given, root):
     path = Path(os.path.realpath(os.path.join(str(root), name)))
     inside = _relative(path, root)
     if inside is not None and _relative(path, evidence_dir(root)) is not None:
-        return None  # writing evidence isn't changing code
+        # Writing evidence isn't changing code, but a check that failed before it may pass after it.
+        return {"file_path": inside, "changes_files": False, "evidence": True}
     try:
         content = _hash(path.read_bytes())
     except OSError:
         content = None
+    if inside is not None and is_git_ignored(root, inside):
+        # Git ignores it, so the fingerprint leaves it out: it isn't a change that needs proof.
+        return {"file_path": inside, "post_sha256": content, "changes_files": False, "ignored": True}
     return {"file_path": inside or path.as_posix(), "post_sha256": content, "changes_files": inside is not None}
 
 
@@ -172,6 +266,92 @@ def append(path, line):
             os.write(handle, data)
     finally:
         os.close(handle)
+
+
+KEEP_PROMPTS = 3  # requests whose counts are kept: a late hook from the one before still counts there
+
+
+def count_call(path, prompt):
+    """Add one to the request's count of commands and edits, kept beside the ledger, so nothing reads the whole ledger."""
+    def add(counts):
+        if prompt in counts:
+            counts[prompt]["calls"] += 1
+        else:  # the first call of a request, or a count kept from before this existed: count the ledger once
+            lines = read(path)
+            counts[prompt] = {"calls": max(1, sum(1 for line in lines if "tool" in line and line.get("prompt") == prompt
+                                                  and not line.get("evidence"))),  # this call is in it
+                              "told": sorted({line["limit"] for line in lines if line.get("event") == "limit"
+                                              and line.get("prompt") == prompt and isinstance(line.get("limit"), str)})}
+        return counts[prompt]["calls"]
+    return _counts(path, add)
+
+
+def claim(path, prompt, limit):
+    """Return (calls in the request, True the first time only) for telling the agent about a limit once."""
+    def take(counts):
+        mine = counts.setdefault(prompt, {"calls": 0, "told": []})
+        first = limit not in mine["told"]
+        if first:
+            mine["told"].append(limit)
+        return mine["calls"], first
+    return _counts(path, take)
+
+
+def read_counts(path):
+    """The kept counts by request, without waiting: {prompt: {"calls": n, "told": [limits]}}."""
+    try:
+        return json.loads(path.with_suffix(".calls.json").read_text(encoding="utf-8")).get("prompts", {})
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _counts(path, change):
+    """Change the counts file while other hooks wait, and return what change returns."""
+    counts_path = path.with_suffix(".calls.json")
+    handle = os.open(str(counts_path), os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        _lock(handle, True)
+        try:
+            raw = b""
+            while True:
+                part = os.read(handle, 65536)
+                if not part:
+                    break
+                raw += part
+            try:
+                counts = json.loads(raw.decode("utf-8")) if raw else {}
+                order = list(counts.get("order", []))
+                counts = counts.get("prompts", {})
+            except (ValueError, AttributeError):
+                counts, order = {}, []
+            result = change(counts)
+            for prompt in counts:
+                if prompt not in order:
+                    order.append(prompt)
+            for old in order[:-KEEP_PROMPTS]:
+                counts.pop(old, None)
+            data = json.dumps({"order": order[-KEEP_PROMPTS:], "prompts": counts}).encode("utf-8")
+            os.lseek(handle, 0, os.SEEK_SET)
+            os.write(handle, data)
+            os.ftruncate(handle, len(data))
+        finally:
+            _lock(handle, False)
+    finally:
+        os.close(handle)
+    return result
+
+
+def _lock(handle, on):
+    if os.name == "nt":
+        import msvcrt
+        far = 1 << 30
+        position = os.lseek(handle, 0, os.SEEK_CUR)
+        os.lseek(handle, far, os.SEEK_SET)
+        msvcrt.locking(handle, msvcrt.LK_LOCK if on else msvcrt.LK_UNLCK, 1)
+        os.lseek(handle, position, os.SEEK_SET)
+    else:
+        import fcntl
+        fcntl.flock(handle, fcntl.LOCK_EX if on else fcntl.LOCK_UN)
 
 
 def _write_locked(handle, data):

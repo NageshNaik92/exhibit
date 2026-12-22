@@ -19,3 +19,12 @@ REQ-017,"The user can set up a project, see the latest evidence and get it ready
 REQ-018,"A new user can watch Exhibit work on a realistic dbt project on their own computer, set it up with one script on Windows, macOS or Linux, and start it again at any time",F09,Active,Nagesh Naik,2026-12-16
 REQ-019,"A newcomer can learn what Exhibit does, install it, see how it works on its own and alongside superpowers, and find answers, using only the README and the guides it links to",F10,Active,Nagesh Naik,2026-12-16
 REQ-020,"A team can write an AGENTS.md from the project's real commands, and find out when it no longer matches the project, without anything being written unasked",F13,Active,Nagesh Naik,2026-12-17
+REQ-021,"Exhibit costs as few turns and tokens as it can, never runs a check that would change or delete data, and stays out of the way of tasks that change nothing",Spec 13,Active,Nagesh Naik,2026-12-18
+REQ-022,"Exhibit checks the evidence only against facts it can read: test result files, saved exit codes, frozen criteria and dbt's lineage; it keeps secrets out of evidence and never guesses",Spec 15,Active,Nagesh Naik,2026-12-19
+REQ-023,"Exhibit proves a change in as few steps as it can: one command runs every check, and a small code change has a shorter path",Spec 3,Active,Nagesh Naik,2026-12-20
+REQ-024,"Exhibit refuses commands that destroy data or files, keeps secrets out of its records, and stops an agent that repeats the same failure",Spec 10,Active,Nagesh Naik,2026-12-20
+REQ-025,"A team can check evidence on pull requests, choose its own skills, and measure what Exhibit catches, costs and is worth",Spec 11,Active,Nagesh Naik,2026-12-20
+REQ-026,"Exhibit tells people each time it stopped or warned an agent, and what it tells agents is checked against recorded sessions",Spec 10,Active,Nagesh Naik,2026-12-21
+REQ-027,"Exhibit asks for criteria before the work, has a default cap on one request, and is measured on tasks it was not tuned on",Spec 11,Active,Nagesh Naik,2026-12-21
+REQ-028,"Git keeps only the text of the project documents, each person's test rounds in their own folder, and a short docs folder, so merges are clean",Spec 9,Active,Nagesh Naik,2026-12-21
+REQ-029,"Rounds and checks run several at a time and are not run again while nothing has changed, with no false result, and the cap reads a running count",Spec 11,Active,Nagesh Naik,2026-12-22

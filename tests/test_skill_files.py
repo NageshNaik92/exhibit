@@ -53,7 +53,39 @@ class SkillTest(unittest.TestCase):
         self.assertLessEqual(len(meta["description"]), 1024)
 
     def test_body_is_short(self):
-        self.assertLessEqual(len(read("SKILL.md").splitlines()), 200)
+        # Loaded on almost every coding task, so every line costs tokens. Detail goes in references/.
+        self.assertLessEqual(len(read("SKILL.md").splitlines()), 120)
+        self.assertLessEqual(len(read("SKILL.md").encode("utf-8")), 7 * 1024)
+        self.assertLessEqual(len(frontmatter(read("SKILL.md"))["description"]), 300, "it's in every session's context")
+
+
+class AgentSkillsFormatTest(unittest.TestCase):
+    """The open Agent Skills format (agentskills.io/specification), checked 17 Dec 2026, so other agents can load it."""
+
+    def test_frontmatter_follows_the_format(self):
+        meta = frontmatter(read("SKILL.md"))
+        self.assertRegex(meta["name"], r"\A(?!.*--)[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\Z")
+        self.assertEqual(meta["name"], SKILL_DIR.name, "the name matches the folder")
+        self.assertTrue(1 <= len(meta["description"]) <= 1024)
+        self.assertNotRegex(meta["description"], r"[<>]")
+        self.assertLessEqual(set(meta), {"name", "description", "license", "compatibility", "metadata", "allowed-tools"})
+
+    def test_size_and_progressive_disclosure(self):
+        self.assertLess(len(read("SKILL.md").splitlines()), 500)
+        self.assertLess(len(read("SKILL.md")) / 4, 5000, "under about 5,000 tokens")
+
+    def test_every_guide_is_one_link_from_the_skill_or_its_guides(self):
+        def links(name):
+            text = read(name)
+            return {str((SKILL_DIR / name).parent.joinpath(t).resolve().relative_to(SKILL_DIR.resolve())).replace("\\", "/")
+                    for t in re.findall(r"\]\(([^)#]+\.md)\)", text) if "://" not in t}
+        first = links("SKILL.md")
+        reachable = set(first)
+        for name in first:
+            reachable |= links(name)
+        for path in (SKILL_DIR / "references").rglob("*.md"):
+            name = path.relative_to(SKILL_DIR).as_posix()
+            self.assertIn(name, reachable, "%s is too deep, or not linked" % name)
 
     def test_no_accidental_substitutions(self):
         # Claude Code expands $ARGUMENTS, $0 and !`cmd` in a skill body.
@@ -171,7 +203,7 @@ class WorkbookGuideTest(unittest.TestCase):
     def test_every_command_mentioned_exists(self):
         parser = exhibit.build_parser()
         text = read("SKILL.md") + read(self.GUIDE)
-        found = set(re.findall(r"`exhibit\.py (docs [^`]+|fingerprint[^`]*)`", text))
+        found = {re.sub(r"<[^>]*>", "x", c) for c in re.findall(r"`exhibit\.py ((?:docs|start|run|finish|validate|fingerprint)\b[^`]*)`", text)}
         self.assertGreaterEqual(len(found), 6)
         for command in found:
             with self.subTest(command=command):

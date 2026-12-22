@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Optional
 
 from . import fingerprint as prints
-from . import hookio, ledger
+from . import hookio, ledger, limits, tasks
 from .claims import is_claim
 from .config import DEFAULTS, NAMES, settings
-from .evidence import parse_evidence, validate_task
+from .evidence import _is_proof_file, _proof_paths, parse_criteria, parse_evidence, validate_task
 from .paths import evidence_dir, task_dirs
 
 ACCEPT = "To accept the work as it is, type /exhibit:accept and why."
@@ -133,6 +133,10 @@ def _stop(event, root, mode, most, out):
         return
     if current != prints.UNAVAILABLE and state.get("released") == current:
         return  # the user already knows about this
+    if limits.is_over(lines, event.get("prompt_id")):
+        _write_state(memory, {"released": current})
+        out.allow("Exhibit: the agent reached the team's limit, and this isn't proved. %s %s" % (_sentence(found[0].summary), ACCEPT))
+        return
     request = event.get("prompt_id")
     blocks = state.get("blocks", 0) if state.get("request") == request else 0
     state = {"request": request, "blocks": blocks, "reason": found[0].code}
@@ -215,7 +219,10 @@ def _task_problems(root, task, lines, current):
         elif not prints.matches(evidence.fingerprint, current):
             found.append(_found("STALE_FINGERPRINT", "files changed after the evidence was captured. Re-run the checks and "
                                                      "update EVIDENCE.md."))
-    found += _commands_not_run(root, evidence, lines)
+    found += _criteria_changed(task, lines)
+    found += _commands_not_run(root, evidence, lines, task)
+    found += _not_small(root, task, lines)
+    found += _old_proof(task, evidence, lines)
     if evidence.verdict in ("NOT DONE", "BLOCKED"):
         rows = ", ".join("#%d %s" % (row.num, row.criterion) for row in evidence.rows if row.result == "FAIL")
         found.append(Found("CLAIM_CONTRADICTS_VERDICT",
@@ -224,15 +231,35 @@ def _task_problems(root, task, lines, current):
     return found
 
 
-def _commands_not_run(root, evidence, lines):
+def _criteria_changed(task, lines):
+    """Criteria are frozen at the first change to the project. A later change needs its own Changed: line."""
+    frozen = next((line for line in lines if line.get("event") == "criteria" and line.get("task") == task.name), None)
+    if frozen is None or not isinstance(frozen.get("items"), dict) or not (task / "CRITERIA.md").is_file():
+        return []
+    now = parse_criteria(task / "CRITERIA.md")
+    if len(now.changed) > int(frozen.get("changed") or 0):
+        return []
+    before = {str(k): " ".join(str(v).split()) for k, v in frozen["items"].items()}
+    after = {str(n): " ".join(now.items[n].split()) for n in now.numbers}
+    differ = sorted({n for n in set(before) | set(after) if before.get(n) != after.get(n)}, key=int)
+    if not differ:
+        return []
+    return [_found("CRITERIA_CHANGED", "criterion #%s changed after the work began, with no new Changed: line. Put it back, or "
+                                       "add a line `Changed: #%s <what changed and why>` to CRITERIA.md." % (differ[0], differ[0]))]
+
+
+def _commands_not_run(root, evidence, lines, task=None):
     """Compare the commands that the evidence cites with what the ledger says ran since the last edit."""
     edits = [_time(line) for line in lines if _is_edit(line)]
     since = max(edits) - SAME_TIME if edits else 0
     ran = [line["command"] for line in lines if isinstance(line.get("command"), str) and _time(line) >= since]
     if any(len(command) >= ledger.MAX_COMMAND for command in ran):
         return []  # the ledger doesn't have the whole command
-    if any(re.search(r"exhibit\.py\W+docs\s+round\b", command) for command in ran):
+    if any(re.search(r"exhibit\.py\W+docs\s+(?:round|sync)\b", command) for command in ran):
         ran += _round_commands(root)
+    if task is not None and any(re.search(r"exhibit\.py\W+verify\b", command) for command in ran):
+        # It runs what CRITERIA.md names, so those commands aren't in the ledger. Only results saved since count.
+        ran += [command for log, command, _, _, _ in tasks.saved_checks(task) if (task / "logs" / log).stat().st_mtime >= since]
     ran = [PYTHON.sub("python", command) for command in ran]
     found = []
     for row in evidence.rows:
@@ -244,6 +271,32 @@ def _commands_not_run(root, evidence, lines):
                                                      "record the result." % (row.num, cited)))
                 break
     return found
+
+
+def _not_small(root, task, lines):
+    """A task started as small must have stayed small."""
+    why = tasks.why_not_small(root, task, {line["file_path"] for line in lines if _is_edit(line)})
+    return [_found("NOT_SMALL", "CRITERIA.md says this is a small change, but %s. Take out the Size: line, add the criteria "
+                                "and checks that the full method asks for, then verify again." % why)] if why else []
+
+
+def _old_proof(task, evidence, lines):
+    """A row whose proof files were all saved before the last edit doesn't prove the code as it is now.
+
+    Baselines (files starting 00-) are meant to be from before, so they don't count either way.
+    """
+    edits = [_time(line) for line in lines if _is_edit(line)]
+    if not edits:
+        return []
+    last = max(edits) - SAME_TIME
+    for row in evidence.rows:
+        if row.result == "UNVERIFIED":
+            continue
+        files = [task / p for p in _proof_paths(row.proof) if _is_proof_file(task, p) and not Path(p).name.startswith("00-")]
+        if files and all(f.stat().st_mtime < last for f in files):
+            return [_found("OLD_PROOF", "row #%d's proof was saved before the last edit, so it doesn't show the code as it "
+                                        "is now. Run the check again and save its output." % row.num)]
+    return []
 
 
 def _command_words(cited):

@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import diagram, docx
+from . import diagram, docx, safety
 from .markdown import parse, plain_text
 from .shell import execute, is_missing, tidy
 from .testdocs import DocsError, replace, write_text
@@ -99,12 +99,18 @@ def check(root):
             continue
         broken = _cannot_build(root, name)
         problems += broken + _unfinished(root, name)
+        lines = _placeholders(root, name)
+        if lines:
+            notes.append("%s.md has %d section%s from the template still to write (line %s). Write the ones your work "
+                         "changes; /exhibit:init can write the rest." % (name, len(lines), "" if len(lines) == 1 else "s",
+                                                                          ", ".join(str(n) for n in lines)))
         if not broken:
             state = _state(path.with_suffix(".docx"), _parts(root, name))
             if state == "edited":
                 problems.append("%s.docx was changed by hand. Put those changes in %s.md, then run: exhibit.py docs build --overwrite" % (name, name))
-            elif state != "current":
-                problems.append("%s.docx %s. Run: exhibit.py docs build" % (name, "doesn't exist" if state == "missing" else "is out of date"))
+            elif state != "current":  # built, not kept in Git, so it's only a note
+                notes.append("%s.docx %s. To read it in Word, run: exhibit.py docs build" % (
+                    name, "isn't built here" if state == "missing" else "is out of date"))
         used = {_key(path.parent / unquote(b.info)) for b in parse(_read(path)) if b.kind == "picture"}
         spare = [p.name for p in sorted((path.parent / "images").glob("*")) if p.is_file() and _key(p) not in used]
         if spare:
@@ -152,13 +158,19 @@ def _cannot_build(root, name):
     return found
 
 
+def _placeholders(root, name):
+    """Return the line of each section that's still as the template left it.
+
+    They're notes, not problems: writing a whole document isn't part of every small change.
+    """
+    text = _read(source(root, name))
+    return [text.count("\n", 0, match.start()) + 1 for match in PLACEHOLDER.finditer(text)]
+
+
 def _unfinished(root, name):
-    """Return what still has to be written, captured or fixed."""
+    """Return what has to be captured or fixed."""
     path, found = source(root, name), []
     text = _read(path)
-    for match in PLACEHOLDER.finditer(text):
-        line = text.count("\n", 0, match.start()) + 1
-        found.append("%s, line %d still has to be written: %s" % (path.name, line, " ".join(match.group(1).split())))
     blocks = parse(text)
     headings = {docx.anchor(plain_text(b.spans)) for b in blocks if b.kind == "heading"}
     for block in blocks:
@@ -222,6 +234,10 @@ def _commands(text):
 
 
 def _output(root, command, timeout, where):
+    refused = safety.reason(command, root)
+    if refused:
+        raise DocsError('%s: Exhibit doesn\'t run "%s", because it %s. Show a command that only reads. Nothing was changed.'
+                        % (where, command, refused))
     output, code = execute(root, command, timeout)
     if code != 0:
         if is_missing(root, command, code):

@@ -46,6 +46,36 @@ code:
   test_cmd: auto
   build_cmd: auto
 
+# Private values that exhibit.py run masks in saved output, as regular expressions in single quotes.
+# Private keys and well-known tokens are always masked.
+# mask:
+#   - '[\w.+-]+@[\w-]+\.[\w.]+'
+
+# Skills from your agent's provider or your team, to use instead of Exhibit's own guides: a skill's name, or exhibit for
+# always Exhibit's. Exhibit still decides what counts as proof. For your own choice, use exhibit.local.yml.
+# skills:
+#   verify: exhibit
+#   ui: my-plugin:browser-check
+#   data: exhibit
+
+limits:
+  # Stop the agent when the same command fails this many times in a row and nothing changed in between. It also warns when
+  # a file goes back to an earlier version twice in one request. 0 turns both off
+  same_failure: 5
+  # Tell the agent to stop after this many commands and edits in one request. 0 is no limit.
+  # 400 is above the busiest real request measured (294), so normal work doesn't reach it
+  tool_calls: 400
+  # Warn after about this many new tokens in one request. Nothing stops. 0 is no limit
+  tokens: 0
+
+rounds:
+  # Test rounds are saved in docs/testing/rounds/<person>/. Keep each person's newest this many, plus any older round that
+  # still holds a test case's latest result. 0 keeps them all
+  keep: 5
+  # How many test commands a round, and verify, run at once. One that fails is run again on its own, and that result
+  # counts. Commands that talk to a database always run one at a time. 1 runs everything one after another
+  parallel: 4
+
 gate:
   # block: the agent can't say done without proof. warn: it can, and you're told what isn't proved
   mode: block

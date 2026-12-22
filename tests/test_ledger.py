@@ -72,7 +72,8 @@ class LineTest(unittest.TestCase):
         self.assertEqual((line["file_path"], line["changes_files"]), (path.as_posix(), False))
 
     def test_nothing_to_record(self):
-        self.assertIsNone(self.line("posttooluse_write_evidence"))
+        evidence = self.line("posttooluse_write_evidence")
+        self.assertEqual((evidence["changes_files"], evidence["evidence"]), (False, True), "not work, but not nothing")
         self.assertIsNone(self.line("posttoolusefailure_edit"))
         for event in ({}, {"tool_name": "Bash"}, {"tool_name": "Bash", "tool_input": {"command": 5}}, {"tool_name": "Read"},
                       {"tool_name": "Edit", "tool_input": []}, {"tool_name": ["Bash"]}):
@@ -250,8 +251,8 @@ class RegistrationTest(unittest.TestCase):
         hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(set(hooks["PostToolUse"][0]["matcher"].split("|")), set(ledger.COMMAND_TOOLS + ledger.FILE_TOOLS))
         self.assertEqual(set(hooks["PostToolUseFailure"][0]["matcher"].split("|")), set(ledger.COMMAND_TOOLS))
-        for name in ("PostToolUse", "PostToolUseFailure"):
-            self.assertTrue(hooks[name][0]["hooks"][0]["async"], "the agent shouldn't wait for the ledger")
+        self.assertTrue(hooks["PostToolUse"][0]["hooks"][0]["async"], "the agent shouldn't wait for the ledger")
+        self.assertNotIn("async", hooks["PostToolUseFailure"][0]["hooks"][0], "only a hook that's waited for can stop a loop")
 
     def test_the_gate_and_the_override_are_waited_for(self):
         hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
@@ -277,3 +278,82 @@ class RegistrationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaleNoteTest(unittest.TestCase):
+    """After the evidence is written, the first edit to the project tells the agent once that it's out of date."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.path = ledger.ledger_path(self.root, "s1")
+        line = {"v": 1, "ts": time.strftime("%Y-%m-%dT%H:%M:%S.000+00:00", time.gmtime(time.time() - 120)), "event": "start"}
+        write(self.path, json.dumps(line) + "\n")
+        self.evidence = write(self.root / ".evidence" / "20261217-0930-t-x" / "EVIDENCE.md", "# E\n")
+        old = time.time() - 60
+        os.utime(str(self.evidence), (old, old))
+
+    def edit(self, name="app.py"):
+        event = {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": name}}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            ledger.record(event, self.root)
+        return out.getvalue()
+
+    def test_told_once(self):
+        said = json.loads(self.edit())
+        context = said["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("you changed app.py after writing 20261217-0930-t-x/EVIDENCE.md", context)
+        self.assertNotIn("systemMessage", said)
+        self.assertEqual(self.edit(), "")
+
+    def test_not_for_exhibits_own_files_or_older_evidence(self):
+        self.assertEqual(self.edit("docs/testing/test-cases.csv"), "")
+        before = time.time() - 600
+        os.utime(str(self.evidence), (before, before))
+        self.assertNotIn("out of date", self.edit(), "evidence from before this session")
+
+
+class CriteriaFirstTest(unittest.TestCase):
+    """The session's first edit to the project, with no task open, tells the agent once to write criteria first."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.evidence = self.root / ".evidence"
+
+    def edit(self, name="app.py", session="s1"):
+        event = {"hook_event_name": "PostToolUse", "session_id": session, "tool_name": "Write", "tool_input": {"file_path": name}}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            said = ledger.record(event, self.root)
+        self.assertEqual(said, bool(out.getvalue()))
+        return out.getvalue()
+
+    def test_told_once_at_the_first_edit(self):
+        said = json.loads(self.edit())
+        self.assertIn("you changed app.py before writing this task's criteria", said["hookSpecificOutput"]["additionalContext"])
+        self.assertNotIn("systemMessage", said, "for the agent only")
+        self.assertEqual([self.edit(), self.edit("b.py")], ["", ""])
+        self.assertIn("criteria", self.edit(session="s2"), "once in each session")
+
+    def test_not_for_exhibits_own_files(self):
+        self.assertEqual(self.edit(".evidence/20261221-0900-x/CRITERIA.md"), "")
+        self.assertEqual(self.edit("docs/testing/test-cases.csv"), "")
+        self.assertIn("criteria", self.edit(), "the first edit to the project itself")
+
+    def test_not_with_a_task_open(self):
+        write(self.evidence / "20261201-0900-going" / "CRITERIA.md", "# C\n")
+        self.assertEqual(self.edit(), "", "criteria without evidence: the task is still going")
+
+    def test_a_finished_task_from_before_is_not_open(self):
+        old = self.evidence / "20261201-0900-done"
+        write(old / "CRITERIA.md", "# C\n")
+        write(old / "EVIDENCE.md", "# E\n")
+        self.assertIn("criteria", self.edit())
+
+    def test_a_task_started_in_this_session_is_open_even_when_finished(self):
+        self.edit("notes/a.txt", session="s0")  # nothing to do with this session
+        folder = self.evidence / time.strftime("%Y%m%d-%H%M-new")
+        write(folder / "CRITERIA.md", "# C\n")
+        write(folder / "EVIDENCE.md", "# E\n")
+        event = {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls"},
+                 "tool_response": {"stdout": ""}}
+        ledger.record(event, self.root)
+        self.assertEqual(self.edit(), "")

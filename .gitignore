@@ -14,3 +14,6 @@ Thumbs.db
 .evidence/.ledger/
 
 exhibit-build-spec-v2.md
+
+# claude plugin eval writes its runs here
+evals/results/

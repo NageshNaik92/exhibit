@@ -100,7 +100,10 @@ class LoadTest(unittest.TestCase):
         values, problem = config.settings(self.root)
         self.assertIsNone(problem)
         self.assertEqual(values, {"evidence_dir": "proof", "commit_evidence": True,
-                                  "gate": {"mode": "warn", "max_blocks_per_request": 3}})
+                                  "gate": {"mode": "warn", "max_blocks_per_request": 3}, "limits": config.DEFAULTS["limits"],
+                                  "rounds": {"keep": 5, "parallel": 4}})
+        write(self.root / "exhibit.yml", "rounds:\n  keep: 0\n")
+        self.assertEqual(config.settings(self.root)[0]["rounds"], {"keep": 0, "parallel": 4})
 
     def test_bad_values(self):
         for text, words in (
@@ -114,6 +117,11 @@ class LoadTest(unittest.TestCase):
             ("evidence_dir: C:/x\n", "inside the project"),
             ("evidence_dir: .git\n", "inside the project"),
             ("commit_evidence: sometimes\n", "true or false"),
+            ("rounds:\n  keep: -1\n", "rounds.keep must be a whole number"),
+            ("rounds:\n  keep: true\n", "rounds.keep must be a whole number"),
+            ("rounds:\n  kept: 3\n", "rounds can only have keep and parallel"),
+            ("rounds:\n  parallel: 0\n", "rounds.parallel must be a whole number from 1 to 32"),
+            ("rounds:\n  parallel: 40\n", "rounds.parallel must be a whole number from 1 to 32"),
             ("version: 2\n", "version must be 1"),
             ("- a\n- b\n", "list of settings"),
         ):
@@ -144,7 +152,7 @@ class EvidenceFolderTest(unittest.TestCase):
     def test_writing_evidence_is_not_work(self):
         line = ledger.describe({"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Write",
                                 "tool_input": {"file_path": "proof/x/EVIDENCE.md"}, "tool_response": {}}, self.root)
-        self.assertIsNone(line)  # nothing worth recording
+        self.assertEqual((line["changes_files"], line["evidence"]), (False, True))  # not work
         self.assertFalse(ledger.changes_files("duckdb -csv dev.duckdb -c 'select 1' > proof/x/q/01.csv", self.root))
         self.assertTrue(ledger.changes_files("duckdb -csv dev.duckdb -c 'select 1' > out.csv", self.root))
 

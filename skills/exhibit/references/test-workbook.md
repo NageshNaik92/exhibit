@@ -6,11 +6,11 @@
 |---|---|---|
 | `requirements.csv` | One row per requirement | You, or people through the workbook |
 | `test-cases.csv` | One row per test case | You, or people through the workbook |
-| `rounds/<round>.json` | One file per test round | Only `exhibit.py` |
+| `rounds/<person>/<round>.json` | One file per test round. Each person's newest 5 are kept (`rounds.keep`), and any older one that holds a case's latest result | Only `exhibit.py` |
 | `checks/` | Scripts and queries that test cases need | You |
 | `accepted/` | Each time the user accepted work that wasn't proved | Only Exhibit, when the user types `/exhibit:accept` |
-| `Test-Cases.xlsx` | Everything, for people to read and fill in | People. You rebuild it |
-| `Test-Report.md` | The same information, readable anywhere | Only `exhibit.py` |
+| `Test-Cases.xlsx` | Everything, for people to read and fill in. Built, not kept in Git | People. You rebuild it |
+| `Test-Report.md` | The same information, readable anywhere. Built, not kept in Git | Only `exhibit.py` |
 
 ## Rows
 
@@ -44,13 +44,18 @@ TC-002,REQ-001,Orders page,The total shows on a phone,Manual,1. Open /orders on 
 
 | Command | What it does |
 |---|---|
+| `exhibit.py docs sync` | After a change, in one step: captures the documents' commands, rebuilds, runs a round and checks. It prints only the totals, what didn't pass and what changed |
 | `exhibit.py docs init` | Creates whatever is missing, including the [architecture and deployment documents](project-documents.md). Safe to repeat |
 | `exhibit.py docs build` | Reads changes people made in the workbook, then rebuilds it |
-| `exhibit.py docs round` | Runs the automated test cases and records a round. Options: `--only TC-001 TC-002`, `--app-version 1.4.0`, `--note "before release"`, `--by "Priya Shah"` |
+| `exhibit.py docs round` | Runs the automated test cases and records a round. Options: `--only TC-001 TC-002`, `--app-version 1.4.0`, `--note "before release"`, `--by "Priya Shah"`, `--verbose` to list every case |
 | `exhibit.py docs result TC-002 pass --actual "Total visible on an iPhone 15"` | Records a manual result |
 | `exhibit.py docs check` | Lists problems, such as a requirement without a test case or a workbook that's out of date |
 
 If Git gives no name, pass `--by` with the name you're using on the `By:` line.
+
+Exhibit never runs a test command that would change or delete data, such as `rm`, `DELETE FROM`, `git push` or `--full-refresh`. That case is `NOT RUN`, with the reason, and the user can run it by hand.
+
+**In a dbt project**, make a lasting data criterion a dbt test where dbt has one: `unique` and `not_null` on the key, or `relationships` to the source, in the model's `schema.yml`. Its test case is then `dbt test --select <model>`, and every `dbt build` checks it again. To run one test, select it by name, such as `dbt test --select not_null_fct_orders_order_id`; dbt has no `column:` selector.
 
 ## Manual results
 
@@ -69,5 +74,5 @@ If you do a manual test yourself, for example with a browser tool, open the scre
 | A result was recorded by a command, so it can't be edited | Put the old value back in the workbook. Fix the cause and run a new round |
 | The workbook can't be written | It's open in another program. Ask the user to close it, then run `docs build` |
 | The workbook has lost its hidden sheet | Some apps drop it when they save. Rename that copy, rebuild, then record its changes with `docs result` or in the text files |
-| Git conflict in `Test-Cases.xlsx` | Keep either copy, then rebuild. Before merging, run `docs build` on each branch so that nothing is only in the workbook |
+| A person filled in `Test-Cases.xlsx` | It isn't in Git, so run `docs build` on their computer first: that reads their entries into the text files |
 | An ID is used twice after a merge | Give the newer row the ID in the message, and update any rows that point to it |

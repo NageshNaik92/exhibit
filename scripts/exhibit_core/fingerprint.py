@@ -10,7 +10,7 @@ from pathlib import Path
 
 UNAVAILABLE = "UNAVAILABLE"
 # Exhibit writes its own records here, so they don't count as changes.
-IGNORED = (".evidence/", "exhibit.yml", "exhibit.yaml", "exhibit.json", "docs/testing/", "docs/architecture/Architecture.", "docs/architecture/images/",
+IGNORED = (".evidence/", "docs/.gitignore", "exhibit.yml", "exhibit.yaml", "exhibit.json", "exhibit.local.yml", "docs/testing/", "docs/architecture/Architecture.", "docs/architecture/images/",
            "docs/deployment/Deployment.", "docs/deployment/images/")
 SKIP_DIRS = {".git", "node_modules", "target", ".venv"}
 MAX_FILES = 20000
@@ -44,6 +44,14 @@ def ignored_for(root):
     from .config import evidence_dir_name
     folder = evidence_dir_name(root).rstrip("/") + "/"
     return IGNORED if folder in IGNORED else IGNORED + (folder,)
+
+
+def is_git_ignored(root, path):
+    """Return True only if Git says the file is ignored, so it's outside the fingerprint. Any doubt is False."""
+    try:
+        return _git(root, "check-ignore", "-q", "--", path).returncode == 0
+    except GitError:
+        return False
 
 
 def matches(recorded, current):

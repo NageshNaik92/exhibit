@@ -1,0 +1,26 @@
+name: Exhibit evidence
+description: Checks that a pull request comes with valid, up-to-date Exhibit evidence. Sends nothing anywhere.
+inputs:
+  recheck:
+    description: "true runs the saved checks again and compares the results. They run the pull request's own commands, so use it only where you'd run its tests."
+    default: "false"
+  allow-unverified:
+    description: "false also fails when a criterion is UNVERIFIED."
+    default: "true"
+  python:
+    description: The Python to use, 3.8 or later.
+    default: python3
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        EXHIBIT: ${{ github.action_path }}/../scripts/exhibit.py
+        PYTHON: ${{ inputs.python }}
+        RECHECK: ${{ inputs.recheck }}
+        UNVERIFIED: ${{ inputs.allow-unverified }}
+      run: |
+        options=()
+        if [ "$RECHECK" = "true" ]; then options+=(--recheck); fi
+        if [ "$UNVERIFIED" = "false" ]; then options+=(--no-unverified); fi
+        "$PYTHON" "$EXHIBIT" ci "${options[@]}"

@@ -9,18 +9,39 @@ import sys
 from pathlib import Path
 
 
+_HEARD = {}  # what this call was sent, and what it answered, for the recorder
+_SAID = []
+
+
 def main():
     """Every hook starts here. Claude Code says which one it is."""
-    return safe_main(_run)
+    safe_main(_run)
+    if os.environ.get("EXHIBIT_RECORD"):
+        safe_main(_record)
+    return 0
+
+
+def _record():
+    from . import recorder
+    event = _HEARD.get("event") or {}
+    recorder.save(os.environ["EXHIBIT_RECORD"], event, _SAID[-1] if _SAID else {}, project_root(event))
 
 
 def _run():
     event = read_stdin_json()
+    _HEARD["event"] = event
     name = event.get("hook_event_name")
     # Each one loads only what it needs, because the ledger runs after every tool call.
     if name in ("PostToolUse", "PostToolUseFailure"):
         from . import ledger
-        ledger.record(event, project_root(event))
+        root = project_root(event)
+        said = ledger.record(event, root)
+        from . import limits
+        path = ledger.ledger_path(root, event.get("session_id"))
+        if name == "PostToolUseFailure":
+            limits.after_failure(event, root, path)
+        elif not said:  # one answer at most
+            limits.after_call(event, root, path)
     elif name == "Stop":
         from . import gate
         gate.stop(event, project_root(event))
@@ -60,10 +81,20 @@ def emit_block(reason, note=None):
     _emit(answer)
 
 
+def emit_stop(reason):
+    """End the agent's turn, and tell the user why. Only works from a hook that the agent waits for."""
+    _emit({"continue": False, "stopReason": reason})
+
+
 def emit_allow(note=None):
     """Carry on. The note is shown to the user."""
     if note:
         _emit({"systemMessage": note})
+
+
+def emit_note_to_agent(event_name, context):
+    """Tell only the agent something, without stopping it. From a background hook it arrives on the next turn."""
+    _emit({"hookSpecificOutput": {"hookEventName": event_name, "additionalContext": context}})
 
 
 def emit_context(event_name, context, note):
@@ -84,5 +115,6 @@ def safe_main(function):
 
 
 def _emit(answer):
+    _SAID.append(answer)
     sys.stdout.write(json.dumps(answer) + "\n")  # ASCII only, so the console's encoding doesn't matter
     sys.stdout.flush()

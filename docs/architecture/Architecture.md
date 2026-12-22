@@ -81,6 +81,16 @@ Exhibit doesn't connect to any database itself. The agent runs each query with t
 | Settings | Reads the team's `exhibit.yml` or `exhibit.json`. The scripts use the evidence folder and the gate's mode and limit. The agent follows the rest, as the skill's guide says | `config.py`, `exhibit.example.yml`, `references/config.md` |
 | Setup and commands | `exhibit.py init` sets up a project, safe to repeat. `/exhibit:init`, `/exhibit:report` and `/exhibit:pr` tell the agent what to run and what to ask first | `init.py`, `commands/` |
 | Agent instructions | Finds the project's commands, languages and folders, and checks an `AGENTS.md` against them: a removed script, make target or path, a missing definition of done, a file that's too long, or a secret, each with its line. `/exhibit:agents` shows a draft or suggestions and writes only after a yes | `agents.py`, `commands/agents.md`, `references/agents-md.md` |
+| Task steps | Start a task, save a check's output with its exit code, and print the outlines of the criteria and the evidence, so the agent spends fewer turns. `recheck` lists the saved checks and can run the safe ones again to compare | `tasks.py` |
+| Checks in the criteria | Runs the `test:` and `check:` commands written under each criterion, for the baseline and for `verify`, then writes `EVIDENCE.md` from the results | `checks.py` |
+| Limits | Ends the turn when the same command keeps failing with nothing changed, warns when a file goes back to an earlier version twice, and tells the agent to stop at the cap (400 by default). Each is written to the ledger, and the report and pull request text list them | `limits.py`, `report.py`, `ledger.py` (the running count) |
+| Skill choice | Says which skill to follow for a step: the team's or the user's choice, else Exhibit's own guide | `skillchoice.py`, `tested-skills.json` |
+| Pull request check | Checks committed evidence in CI, with a GitHub Action | `ci.py`, `ci/action.yml` |
+| Benchmark | Runs small tasks with planted faults, with and without Exhibit, and grades the files. It isn't part of the plugin's code | `benchmark/` |
+| Result files | Reads the test counts from the JUnit XML or dbt `run_results.json` that a run wrote. A file older than the run, or one that can't be read, gives none | `results.py` |
+| Secrets | Masks private keys, well-known tokens and the team's `mask:` patterns in saved checks, and finds them in proof files | `masking.py` |
+| dbt lineage | Lists the models downstream of a model named in the task, from dbt's `target/manifest.json` | `lineage.py` |
+| Read-only guard | Recognises commands and SQL that would change or delete data. Rounds, captures and `exhibit.py run` refuse them, and `validate` reports saved SQL that writes | `safety.py` |
 | Running commands | Run the project's commands, with a time limit, and remove private paths from the output | `shell.py` |
 | Packaging | One manifest for each agent that has a plugin format | `.claude-plugin/`, `.cursor-plugin/`, `.agents/` |
 | Demo project | A dbt project on DuckDB with made-up data, for trying Exhibit. One script sets it up in a folder of its own and another starts it again. It isn't part of the plugin's code | `examples/duckdb-orders/` |
@@ -103,7 +113,7 @@ The Excel workbook can be edited, so a hidden sheet records what each cell held 
 
 Exhibit has no screens. These are the commands:
 
-```console captured bdf648883220
+```console captured 26c1415daf35
 $ python scripts/exhibit.py --help
 usage: exhibit [-h] [--version] <command> ...
 
@@ -114,7 +124,29 @@ positional arguments:
     fingerprint  print a fingerprint of the current files
     report       show the latest evidence
     validate     check a task's evidence; exits 1 if there are problems
+    start        start a task: its folder, who it's for, the team's rules and
+                 a CRITERIA.md outline
+    baseline     before the first edit: run the checks CRITERIA.md marks
+                 [baseline]
+    verify       after the last edit: run every check in CRITERIA.md, update
+                 the documents and write EVIDENCE.md
+    results      say what the checks you had to read show, and write
+                 EVIDENCE.md
+    run          run a read-only check and save its output with the exit code
+                 in the task folder
+    recheck      list a task's saved checks; with --run, run the safe ones
+                 again and compare
+    finish       print the fingerprint and an EVIDENCE.md outline with a row
+                 per criterion
+    ci           in CI: exits 1 unless committed evidence is valid and matches
+                 these files
+    init         set up this project: exhibit.yml, .gitignore and the
+                 documents; safe to repeat
+    config       check exhibit.yml and show the settings in use; exits 1 if it
+                 has a problem
     shot         take a screenshot with an installed Chrome, Edge or Chromium
+    agents       the agent instructions file, AGENTS.md: facts to write it
+                 from, and a check that it still matches the project
     docs         the project documents: testing, architecture and deployment
 
 options:
@@ -122,7 +154,7 @@ options:
   --version      show program's version number and exit
 ```
 
-```console captured 9ef1110a2f54
+```console captured a5588c07b2ec
 $ python scripts/exhibit.py docs --help
 usage: exhibit docs [-h] <action> ...
 
@@ -135,6 +167,8 @@ positional arguments:
               output
     check     exit 1 if anything is missing, broken or out of date
     round     run the test cases and record a test round
+    sync      after a change: capture, build, run a round and check, in one
+              step
     result    record a manual result without opening the workbook
 
 options:
@@ -147,9 +181,10 @@ There is no database. Everything is a file in the user's own project:
 
 | Where | What | Shared through Git |
 |---|---|---|
-| `docs/testing/` | Requirements, test cases, rounds, the workbook and a Markdown report | Yes |
+| `docs/testing/` | Requirements, test cases and each person's newest test rounds | Yes |
+| `Test-Cases.xlsx`, `Test-Report.md`, `Architecture.docx`, `Deployment.docx` | Built from the text files by `docs build`; attached to each GitHub release | No: `docs/.gitignore` leaves them out |
 | `docs/testing/accepted/` | One file for each time the user accepted work that wasn't proved: who, when, why and what was missing | Yes |
-| `docs/architecture/`, `docs/deployment/` | Markdown, pictures and Word files | Yes |
+| `docs/architecture/`, `docs/deployment/` | Markdown and pictures | Yes |
 | `.evidence/` | Each task's criteria, evidence and raw logs | No, unless the user chooses to |
 | `.evidence/.ledger/` | One file per session: each command with its exit code, and each edited file with its hash. Output is kept only as a hash. Also the gate's count of tries | Never |
 
@@ -181,6 +216,22 @@ Rules that must always hold:
 | Raw logs stay private | They can contain anything | Sharing all evidence through Git |
 | The demo is copied to a folder of its own | Exhibit works from the Git repo that holds the project, so the demo needs a repo of its own | Running it inside the Exhibit repo |
 | The demo's scripts are Python | One script works the same on Windows, macOS and Linux | A shell script and a PowerShell script |
+| Scripts print what the agent needs next | Each turn rereads the whole conversation, so a turn saved is the biggest saving | A longer skill that explains each step |
+| A check that would change data is refused, not just discouraged | An instruction can be skipped; code can't | Trusting the skill's read-only rule |
+| The commands that prove a criterion are written under it | One command can then run them all, and a reader sees how each was proved | A separate step for each check |
+| A repeated failure ends the turn, a token budget only warns | The same failure with nothing changed is a fact. A token count is an estimate | Stopping on tokens |
+| Exhibit's guide unless a skill is named or tested | A similar name doesn't mean equal quality | Picking a provider's skill by its description |
+| A template section still to write is a note | Writing two documents in full turned a small change into a large one | Blocking until every section is written |
 | `AGENTS.md` is written only after the user's yes | It's the team's file, read by every agent, and a wrong command in it misleads all of them | Writing or fixing it automatically |
 | `agents check` reports facts, not guesses | A program that isn't installed here may be installed elsewhere, so it's a note, not a problem | Failing on every command it can't find |
 | The demo's data has the gaps real data has | A model can build and pass its tests while a total leaves something out, and that's what the data checks are for | Clean data with one obvious mistake to find |
+| Going back to an earlier version only warns | Undoing a change can be the right fix, so stopping on it would be a false alarm | Stopping the agent, or comparing whole-project fingerprints after each edit, which costs time on every call |
+| Every push replays recorded sessions; the paid evals run by hand | The replay checks every answer Exhibit gives, exactly and for free. The evals check what a model does, which costs money and varies | Running the evals on every pull request |
+| Built Word and Excel files stay out of Git | Binary files can't be merged, so every branch that touched the documents clashed. Git keeps the text; `docs build` makes the rest, and each release has them attached | Committing them and resolving clashes by rebuilding |
+| Each person's test rounds in their own folder, newest 5 kept | Two people never write the same file, and the folder doesn't grow forever. An older round stays while it holds a case's latest result, such as a check done by hand. `rounds.keep` changes the number; 0 keeps all | One flat folder with every round |
+| The cap on one request is 400 commands and edits | Measured on local sessions: the busiest real request used 294, the busiest benchmark run 43. A runaway agent still stops | 200, which would have stopped real work; no cap, which never stops an agent that keeps trying new things |
+| Criteria first is a note at the first edit, not a block | Agents often edit before they load the skill, and only the gate's send-back brings them to the method. A note costs one line once a session | Blocking the edit, which would stop small fixes that need no criteria |
+| Test commands run 4 at a time, and a failure runs again alone | The round took as long as every command one after another. Tests that share something can fail side by side, so a failure is run on its own and that result counts: never a false failure. Database commands run one at a time | Starting subagents, which cost tokens and time to read the work again |
+| A check that passed isn't run again while nothing changed | Only exact facts: every file byte-for-byte the same, and the ledger shows no edit or file-changing command since. A database can change with no file changing, so its commands always run | Skipping on file times, which miss a change made and undone, or running everything every time |
+| The cap reads a running count, not the ledger | The ledger grows with every call, so reading it after each one got slower as a request went on. A small locked file beside it is enough | Reading the whole ledger after every command and edit |
+| Live sessions are recorded only when a person asks | The recording holds the project's files, so it's off unless `EXHIBIT_RECORD` is set, kept on the computer, and masked | Recording every session for the tests |

@@ -1,0 +1,28 @@
+name: Release documents
+
+# Git keeps only the text files in docs/. When a release is published, build the Word and Excel files from them and attach
+# them to the release, so people can download them without running anything.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: python scripts/exhibit.py docs build
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: >
+          gh release upload "$TAG" --clobber docs/testing/Test-Cases.xlsx docs/testing/Test-Report.md
+          docs/architecture/Architecture.docx docs/deployment/Deployment.docx

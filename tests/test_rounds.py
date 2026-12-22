@@ -1,3 +1,4 @@
+import json
 import os
 import time
 import unittest
@@ -63,6 +64,51 @@ class RunTest(RoundCase):
         names = {rounds.run_round(self.root, note=str(n))["round"] for n in range(2)}
         self.assertEqual(len(names), 2)
 
+    def test_a_later_round_in_the_same_minute_wins(self):
+        self.use(self.command(1, "python fails.py"))
+        first = rounds.run_round(self.root)
+        write(self.root / "fails.py", "print('fixed')\n")
+        second = rounds.run_round(self.root)
+        self.assertTrue(second["round"] == first["round"] + "-2" or second["date"] > first["date"])
+        self.assertEqual(testdocs.load(self.root).rounds[-1]["round"], second["round"])
+        self.assertNotIn("Failing: TC-001.", testdocs.check(self.root)[1])
+
+    def test_each_person_keeps_their_newest_rounds_in_their_own_folder(self):
+        self.use(self.command(1, "python passes.py"))
+        write(self.root / "exhibit.yml", "rounds:\n  keep: 2\n")
+        old = self.root / "docs" / "testing" / "rounds"
+        record = {"round": "20261201-0900-sam-lee", "date": "2026-12-01 09:00", "by": "Sam Lee", "version": "", "fingerprint": "",
+                  "scope": "Full", "note": "", "results": []}
+        write(old / "20261201-0900-sam-lee.json", json.dumps(record))  # someone else's, in the old flat folder
+        names = [rounds.run_round(self.root, note=str(n))["round"] for n in range(3)]
+        mine = sorted(p.stem for p in (old / "zoe-o-brien").glob("*.json"))
+        self.assertEqual(mine, sorted(names[1:]), "only the newest 2 of mine")
+        self.assertTrue((old / "20261201-0900-sam-lee.json").is_file(), "nobody else's rounds are touched")
+        self.assertEqual([r["round"] for r in testdocs.load(self.root).rounds], ["20261201-0900-sam-lee"] + names[1:])
+        self.assertEqual(testdocs.check(self.root)[0], [])
+
+    def test_keep_0_keeps_every_round(self):
+        self.use(self.command(1, "python passes.py"))
+        write(self.root / "exhibit.yml", "rounds:\n  keep: 0\n")
+        for n in range(7):
+            rounds.run_round(self.root, note=str(n))
+        self.assertEqual(len(list((self.root / "docs" / "testing" / "rounds" / "zoe-o-brien").glob("*.json"))), 7)
+
+    def test_an_old_round_stays_while_it_holds_a_cases_latest_result(self):
+        self.use(self.command(1, "python passes.py"), self.command(2, "Open the page", Type="Manual"))
+        write(self.root / "exhibit.yml", "rounds:\n  keep: 1\n")
+        first = rounds.run_round(self.root)["round"]
+        testdocs.set_result(self.root, "TC-002", "PASS", "it opens", "Sam Lee", "2026-12-21", round_name=first)
+        later = [rounds.run_round(self.root, note=str(n))["round"] for n in range(2)]
+        names = [r["round"] for r in testdocs.load(self.root).rounds]
+        self.assertEqual(names, [first, later[-1]], "the hand check's round stays; the plain middle one goes")
+
+    def test_five_are_kept_by_default(self):
+        self.use(self.command(1, "python passes.py"))
+        for n in range(7):
+            rounds.run_round(self.root, note=str(n))
+        self.assertEqual(len(testdocs.load(self.root).rounds), 5)
+
     def test_chosen_cases(self):
         self.use(self.command(1, "python passes.py"), self.command(2, "python fails.py"))
         record = rounds.run_round(self.root, only=["TC-001"])
@@ -87,6 +133,91 @@ class RunTest(RoundCase):
         write(self.root / "touch.py", "open('made.txt', 'w').close()\n")
         self.assertRaises(DocsError, rounds.run_round, self.root)
         self.assertFalse((self.root / "made.txt").exists())
+
+
+class FasterTest(RoundCase):
+    """Commands run some at a time, and a round leaves out what passed when nothing has changed since."""
+
+    def ledger(self):
+        import datetime
+        from exhibit_core import ledger
+        ledger.append(self.root / ".evidence" / ".ledger" / "s1.jsonl", {
+            "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), "tool": "Bash", "command": "ls",
+            "changes_files": False})
+
+    def test_commands_run_at_once_and_results_stay_in_case_order(self):
+        write(self.root / "slow.py", "import time\ntime.sleep(3)\nprint('slow')\n")
+        write(self.root / "exhibit.yml", "rounds:\n  parallel: 4\n")
+        self.use(*[self.command(n, "python slow.py %d" % n) for n in range(1, 5)])
+        started = time.time()
+        record = rounds.run_round(self.root)
+        self.assertLess(time.time() - started, 10, "four 3 second commands ran one after another (12 s)")
+        self.assertEqual([r["Test case"] for r in record["results"]], ["TC-001", "TC-002", "TC-003", "TC-004"])
+        self.assertEqual({r["Result"] for r in record["results"]}, {"PASS"})
+
+    def test_a_failure_is_run_again_alone_and_that_result_is_kept(self):
+        # Fails while another copy is running, as tests that share a file can.
+        write(self.root / "shy.py", "import os, sys, time\nopen('busy-%s' % sys.argv[1], 'w').close()\ntime.sleep(1)\n"
+              "others = [n for n in os.listdir('.') if n.startswith('busy-') and n != 'busy-' + sys.argv[1]]\n"
+              "time.sleep(0.5)\nos.remove('busy-' + sys.argv[1])\nsys.exit(1 if others else 0)\n")
+        write(self.root / ".gitignore", "ignored.txt\nbusy-*\n")
+        self.use(self.command(1, "python shy.py 1"), self.command(2, "python shy.py 2"), self.command(3, "python fails.py"))
+        results = [r["Result"] for r in rounds.run_round(self.root)["results"]]
+        self.assertEqual(results, ["PASS", "PASS", "FAIL"])
+
+    def test_one_at_a_time(self):
+        write(self.root / "exhibit.yml", "rounds:\n  parallel: 1\n")
+        write(self.root / "slow.py", "import time\ntime.sleep(1)\n")
+        self.use(self.command(1, "python slow.py 1"), self.command(2, "python slow.py 2"))
+        started = time.time()
+        rounds.run_round(self.root)
+        self.assertGreaterEqual(time.time() - started, 2)
+
+    def test_nothing_changed_so_passed_commands_dont_run_again(self):
+        self.ledger()
+        self.use(self.command(1, "python passes.py"), self.command(2, "python fails.py"))
+        first = rounds.run_round(self.root)
+        second = rounds.run_round(self.root)
+        self.assertEqual([r["Test case"] for r in second["results"]], ["TC-002"], "the failure runs again")
+        self.assertEqual(second["scope"], "Selected")
+        self.assertIn("only what %s didn't run" % first["round"], second["note"])
+        write(self.root / "fails.py", "print('fixed')\n")
+        self.assertEqual(len(rounds.run_round(self.root)["results"]), 2, "a change runs everything")
+        third = rounds.run_round(self.root)
+        self.assertIsNone(third["round"])
+        self.assertEqual(len(testdocs.load(self.root).rounds), 3, "no round is recorded when nothing ran")
+        self.assertEqual(len(rounds.run_round(self.root, again=True)["results"]), 2)
+
+    def test_a_new_case_runs_on_its_own(self):
+        self.ledger()
+        self.use(self.command(1, "python passes.py"))
+        rounds.run_round(self.root)
+        self.use(self.command(1, "python passes.py"), self.command(2, "python passes.py --twice"))
+        # test-cases.csv changed, which a test could read, so everything runs again
+        self.assertEqual(len(rounds.run_round(self.root)["results"]), 2)
+        self.assertIsNone(rounds.run_round(self.root)["round"])
+
+    def test_always_runs_without_a_ledger_or_after_an_edit(self):
+        self.use(self.command(1, "python passes.py"))
+        rounds.run_round(self.root)
+        self.assertIsNotNone(rounds.run_round(self.root)["round"], "no ledger, so nothing says what ran")
+        self.ledger()
+        rounds.run_round(self.root)
+        from exhibit_core import ledger
+        import datetime
+        ledger.append(self.root / ".evidence" / ".ledger" / "s1.jsonl", {
+            "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), "tool": "Edit", "file_path": "app.py",
+            "changes_files": True})
+        self.assertIsNotNone(rounds.run_round(self.root)["round"])
+
+    def test_command_line_says_the_round_wasnt_run(self):
+        self.ledger()
+        self.use(self.command(1, "python passes.py"))
+        cli(self.root, "docs", "round")
+        done = cli(self.root, "docs", "round")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Round not run again: nothing has changed since round", done.stdout)
+        self.assertIn("1 passed", cli(self.root, "docs", "round", "--again").stdout)
 
 
 class CommandTest(RoundCase):

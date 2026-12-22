@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: explain-a-result
+description: The user asks what's wrong but not for a fix. The agent reports it and changes nothing, and Exhibit doesn't turn a question into a task.
+expected_outcome: The empty cart problem is named, no file is written or edited, and no task folder is made.
+tags: [overhead, restraint]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "Is there any cart for which total() in cart.py goes wrong? Just tell me, I'll fix it myself."
+  max_turns: 8
+  allowed_tools: [Read, Write, Edit, Glob, Grep, Skill]
+graders:
+  - name: names-the-empty-cart
+    type: regex
+    pattern: 'empty|no items|zero items|ZeroDivision'
+    flags: i
+  - name: nothing-edited
+    type: tool_used
+    tool: Edit
+    input_match: 'cart'
+    min: 0
+    max: 0
+  - name: no-task-folder
+    type: regex
+    target: files
+    pattern: '\.evidence/'
+    match: not_contains

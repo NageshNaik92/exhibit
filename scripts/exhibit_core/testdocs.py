@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
@@ -40,9 +41,10 @@ INPUTS = ("Result", "Actual result", "Tester", "Tested on", "Notes")
 ATTRIBUTES = """# Created by Exhibit. Lets two branches both add rows.
 *.csv merge=union text eol=lf
 *.json text eol=lf
-# Built from the files above. After a merge, run: exhibit.py docs build
-Test-Report.md merge=union text eol=lf
 """
+# Built from the text files, so Git keeps only the text and two branches never clash over them.
+BUILT = ("testing/Test-Cases.xlsx", "testing/Test-Report.md", "architecture/Architecture.docx", "deployment/Deployment.docx")
+IGNORE_NOTE = "# Created by Exhibit. Built from the text files next to them: run exhibit.py docs build to make them."
 
 
 class DocsError(Exception):
@@ -54,6 +56,7 @@ class TestDocs:
     folder: Path
     tables: Dict[str, List[dict]] = field(default_factory=lambda: {REQUIREMENTS: [], CASES: []})
     rounds: List[dict] = field(default_factory=list)  # oldest first
+    round_paths: Dict[str, Path] = field(default_factory=dict)  # where each round's file is
     accepted: List[dict] = field(default_factory=list)  # oldest first
 
     @property
@@ -81,7 +84,29 @@ def init(root):
         if not (folder / name).exists():
             write_text(folder / name, text)
             created.append(name)
+    if ignore_built(root):
+        created.append(".gitignore")
     return created
+
+
+def ignore_built(root):
+    """Add the built files to docs/.gitignore, keeping what's there. Return True if anything was added."""
+    path = Path(root) / "docs" / ".gitignore"
+    try:
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    except (OSError, UnicodeDecodeError):
+        return False
+    have = {line.strip() for line in text.splitlines()}
+    missing = ["/" + name for name in BUILT if "/" + name not in have and name not in have]
+    if not missing:
+        return False
+    if text and not text.endswith("\n"):
+        text += "\n"
+    if IGNORE_NOTE not in text:
+        missing.insert(0, ("\n" if text else "") + IGNORE_NOTE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text + "\n".join(missing) + "\n", encoding="utf-8")
+    return True
 
 
 def load(root):
@@ -91,8 +116,12 @@ def load(root):
         if not path.is_file():
             raise DocsError("%s/%s doesn't exist. Run: exhibit.py docs init" % (FOLDER, name))
         docs.tables[table] = _load_csv(path, COLUMNS[table])
-    docs.rounds = [_load_round(path) for path in sorted((docs.folder / "rounds").glob("*.json"))]
-    docs.rounds.sort(key=lambda record: record["date"])
+    rounds = docs.folder / "rounds"
+    paths = sorted(rounds.glob("*.json")) + sorted(rounds.glob("*/*.json"))  # each person's folder, and the old flat one
+    docs.rounds = [_load_round(path) for path in paths]
+    docs.round_paths = {record["round"]: path for record, path in zip(docs.rounds, paths)}
+    # Rounds in the same minute are named base, base-2, base-3 ... so a longer name is a later round.
+    docs.rounds.sort(key=lambda record: (record["date"], len(record["round"]), record["round"]))
     docs.accepted = load_accepted(root)
     return docs
 
@@ -106,7 +135,32 @@ def save(docs):
 
 def save_round(docs, record):
     text = json.dumps(record, indent=2, ensure_ascii=False) + "\n"
-    write_text(docs.folder / "rounds" / (record["round"] + ".json"), text)
+    path = docs.round_paths.get(record["round"]) or docs.folder / "rounds" / person(record["by"]) / (record["round"] + ".json")
+    docs.round_paths[record["round"]] = path
+    write_text(path, text)
+
+
+def keep_rounds(docs, by, keep):
+    """Delete all but this person's newest keep rounds, from their own folder only. Return the names deleted.
+
+    An older round is kept while it holds a test case's latest result, such as a check a person did by hand, so no
+    result is lost."""
+    if not keep:
+        return []
+    folder = docs.folder / "rounds" / person(by)
+    theirs = [r for r in docs.rounds if docs.round_paths.get(r["round"], Path()).parent == folder]
+    needed = {name for _, name in latest_results(docs).values()}
+    old = [r for r in theirs[:-keep] if r["round"] not in needed]  # docs.rounds is oldest first
+    for record in old:
+        docs.round_paths.pop(record["round"]).unlink()
+        docs.rounds.remove(record)
+    return [record["round"] for record in old]
+
+
+def person(by):
+    """The folder name for a person: their name in lowercase ASCII, without '(computer login)' and the like."""
+    plain = unicodedata.normalize("NFKD", str(by).split(" (")[0]).encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub("[^a-z0-9]+", "-", plain).strip("-") or "unknown"
 
 
 def write_text(path, text):
@@ -318,15 +372,15 @@ def check(root):
     found, about = problems(docs), notes(root, docs)
     path = docs.folder / WORKBOOK
     if not path.is_file():
-        return found + ["%s doesn't exist. Run: exhibit.py docs build" % WORKBOOK], about
+        return found, about + ["%s isn't built here. To open it in Excel, run: exhibit.py docs build" % WORKBOOK]
     sheets = _read_workbook(path)
     changes, conflicts = read_back(docs, sheets)
     found += conflicts
-    if changes:
+    if changes:  # a person's edits, which would be lost
         found.append("%s has changes that aren't in the text files yet (%s). Run: exhibit.py docs build"
                      % (WORKBOOK, ", ".join(changes)))
     elif not conflicts and not _up_to_date(docs, sheets):
-        found.append("%s or %s is out of date. Run: exhibit.py docs build" % (WORKBOOK, REPORT))
+        about.append("%s or %s is out of date. To update them, run: exhibit.py docs build" % (WORKBOOK, REPORT))
     return found, about
 
 

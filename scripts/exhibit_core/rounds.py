@@ -1,16 +1,17 @@
 """Run the test cases and record a test round."""
 import datetime
 import getpass
-import re
+import json
 import shutil
 import subprocess
-import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import safety, unchanged
 from .fingerprint import fingerprint
 from .paths import evidence_dir
 from .shell import execute, is_missing, tidy
-from .testdocs import COLUMNS, COMMAND, PERSON, RESULTS, DocsError, build, load, problems, save_round
+from .testdocs import COLUMNS, COMMAND, PERSON, RESULTS, DocsError, build, keep_rounds, load, person, problems, save_round
 
 TIMEOUT = 900
 TEMPLATES = Path(__file__).resolve().parents[2] / "skills" / "exhibit" / "templates"
@@ -27,8 +28,16 @@ def choose(docs, only=()):
     return [case for case in active if not only or case["ID"] in only]
 
 
-def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, progress=lambda line: None):
-    """Run every chosen case, record the round and rebuild the workbook."""
+def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, progress=lambda line: None, again=False):
+    """Run every chosen case, record the round and rebuild the workbook.
+
+    Test commands run rounds.parallel at a time. One that fails is run again on its own, and that result is kept, so
+    tests that get in each other's way never show as failed. A command that passed in the newest round is left out if
+    nothing has changed since (see unchanged.py), unless again; if that leaves nothing, no round is recorded and the
+    result says which round still holds. A round that leaves some out is a Selected round.
+    """
+    from .config import settings
+    wanted = settings(root)[0]["rounds"]
     docs = load(root)
     broken = problems(docs)
     if broken:
@@ -38,33 +47,88 @@ def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, pr
     cases = choose(docs, only)
     by, now = by or user_name(root), datetime.datetime.now()
     name = record_name(now, by, {record["round"] for record in docs.rounds})
-    before, logs = fingerprint(root), _log_folder(root, name)
-    done, results = {}, []
+    first = {}  # command -> the first case that runs it, which names its log
+    for case in cases:
+        if case["Type"] == "Automated":
+            first.setdefault(case["Steps or command"], case["ID"])
+    held, still = ({}, set()) if again else _still_good(root)
+    skipped = {command for command in first if command in still}
+    if skipped:
+        cases = [case for case in cases if case["Type"] == "Automated" and case["Steps or command"] not in skipped]
+        first = {command: case for command, case in first.items() if command not in skipped}
+        if not cases:
+            return {"round": None, "same_as": held, "results": []}
+    before, state, logs = fingerprint(root), unchanged.state(root), _log_folder(root, name)
+    done = _run_all(root, first, logs, timeout, wanted["parallel"])
+    results = []
     for case in cases:
         item = dict.fromkeys(COLUMNS[RESULTS][1:], "")
         item.update({"Test case": case["ID"], "Recorded by": PERSON, "Result": "NOT RUN"})
         if case["Type"] == "Automated":
-            command = case["Steps or command"]
-            if command not in done:
-                done[command] = run_command(root, command, logs / (case["ID"] + ".log"), timeout)
-            item["Result"], item["Actual result"] = done[command]
+            item["Result"], item["Actual result"] = done[case["Steps or command"]]
             item.update({"Recorded by": COMMAND, "Tester": by, "Tested on": now.strftime("%Y-%m-%d")})
         results.append(item)
         progress("%-8s %s  %s" % (item["Result"], case["ID"], case["Test case"]))
     if fingerprint(root) != before:
         note = "; ".join(part for part in (note, "files changed while the round was running") if part)
+    elif state:
+        passed = {command for command in first if done[command][0] == "PASS"}  # a failure always runs again
+        ran = sorted((still if skipped else set()) | passed)
+        (logs / STATE).write_text(json.dumps({"state": state, "commands": ran, "round": held if skipped else name},
+                                             indent=1) + "\n", encoding="utf-8")
+    if skipped:
+        note = "; ".join(part for part in (note, "only what %s didn't run; nothing else has changed since" % held) if part)
     record = {
         "round": name, "date": now.strftime("%Y-%m-%d %H:%M"), "by": by,
         "version": version or git_output(root, "describe", "--tags", "--always", "--dirty"),
-        "fingerprint": before, "scope": "Selected" if only else "Full", "note": note, "results": results,
+        "fingerprint": before, "scope": "Selected" if only or skipped else "Full", "note": note, "results": results,
     }
     save_round(docs, record)
+    keep_rounds(load(root), by, wanted["keep"])
     build(root)
     return record
 
 
+STATE = "state.json"  # in a round's log folder: the project's files when it ran, and the commands it covers
+
+
+def _still_good(root):
+    """Return (round, commands) from the newest round if nothing has changed since it ran, else (None, empty set)."""
+    folder = evidence_dir(root) / "rounds"
+    saved = sorted(folder.glob("*/" + STATE), key=lambda path: path.stat().st_mtime) if folder.is_dir() else []
+    if not saved:
+        return None, set()
+    try:
+        data = json.loads(saved[-1].read_text(encoding="utf-8"))
+        state, commands, held = data["state"], data["commands"], data["round"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, set()
+    if not (isinstance(commands, list) and unchanged.nothing_since(root, saved[-1].stat().st_mtime)
+            and state == unchanged.state(root)):
+        return None, set()
+    return held, {command for command in commands if isinstance(command, str) and not unchanged.DATABASE.search(command)}
+
+
+def _run_all(root, first, logs, timeout, parallel):
+    """Run each command once, some at a time; run a failure again alone and keep that. Returns command -> result."""
+    def one(command):
+        return run_command(root, command, logs / (first[command] + ".log"), timeout)
+    if parallel <= 1 or len(first) <= 1:
+        return {command: one(command) for command in first}
+    with ThreadPoolExecutor(max_workers=parallel) as pool:
+        done = dict(zip(first, pool.map(one, first)))
+    for command, (result, _) in done.items():
+        if result == "FAIL":
+            done[command] = one(command)
+    return done
+
+
 def run_command(root, command, log, timeout=TIMEOUT):
     """Run one test command and save its output. Return (result, short description)."""
+    refused = safety.reason(command, root)
+    if refused:
+        log.write_bytes(("$ %s\nNot run: it %s.\n" % (command, refused)).encode("utf-8"))
+        return "NOT RUN", "not run, because it %s; checks must only read. Run it by hand if it's safe" % refused
     output, code = execute(root, command, timeout)
     outcome = "stopped after %d seconds" % timeout if code is None else "exit code %d" % code
     log.write_bytes(("$ %s\n%s\n%s\n" % (command, output, outcome)).encode("utf-8"))
@@ -98,9 +162,7 @@ def git_output(root, *args):
 
 def record_name(now, by, taken):
     """Return a name with the time and the person, which isn't in taken."""
-    plain = unicodedata.normalize("NFKD", by.split(" (")[0]).encode("ascii", "ignore").decode("ascii").lower()
-    slug = re.sub("[^a-z0-9]+", "-", plain).strip("-") or "unknown"
-    base = name = "%s-%s" % (now.strftime("%Y%m%d-%H%M"), slug)
+    base = name = "%s-%s" % (now.strftime("%Y%m%d-%H%M"), person(by))
     number = 2
     while name in taken:
         name, number = "%s-%d" % (base, number), number + 1

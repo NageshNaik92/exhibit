@@ -184,6 +184,15 @@ class BlockedTest(GateCase):
         self.run_command("cd warehouse && dbt --quiet build")
         self.assertEqual(self.stop(), {})
 
+    def test_proof_saved_before_the_last_edit(self):
+        self.edit(seconds_ago=60)
+        self.evidence("by eye")
+        hour_ago = time.time() - 3600
+        os.utime(str(self.task / "q" / "01.csv"), (hour_ago, hour_ago))
+        self.assertBlocked(self.stop(), "row #1's proof was saved before the last edit")
+        write(self.task / "q" / "01.csv", "5\n")
+        self.assertEqual(self.stop(), {}, "a fresh file proves it")
+
     def test_command_that_ran_before_the_last_edit(self):
         self.run_command("pytest -q", seconds_ago=90)
         self.edit(seconds_ago=60)
@@ -229,6 +238,7 @@ class CommandTest(GateCase):
                                                          **{"Test case": "TC-001", "Result": "PASS"})]})
         testdocs.save(docs)
         self.assertEqual(self.missing("dbt build", 'python3 "C:/x/exhibit.py" docs round'), [])
+        self.assertEqual(self.missing("dbt build", 'python3 "C:/x/exhibit.py" docs sync'), [])
         self.assertEqual(len(self.missing("dbt build", "ls")), 1)
 
     def missing(self, cited, ran):

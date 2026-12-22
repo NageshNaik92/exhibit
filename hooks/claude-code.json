@@ -13,7 +13,7 @@
       {
         "matcher": "Bash|PowerShell",
         "hooks": [
-          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py\" hook; python \"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py\" hook; py \"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py\" hook; exit 0", "async": true, "timeout": 30 }
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py\" hook; python \"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py\" hook; py \"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py\" hook; exit 0", "timeout": 30 }
         ]
       }
     ],
