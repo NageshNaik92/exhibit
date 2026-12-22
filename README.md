@@ -258,6 +258,29 @@ In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $
 - Exhibit never runs a check, test case or captured command that would delete, drop, truncate, update, insert, force-push or fully refresh. It marks the case as not run and says why.
 - A command's text can include a password if one was typed into it. Exhibit masks private keys, well-known tokens, passwords in database addresses, and any `mask:` patterns you set, in the ledger and in the output it saves. It can't recognise every secret. Delete `.evidence/.ledger/` at any time. Exhibit keeps files until you delete them.
 
+## What Exhibit runs
+
+Everything below is in this repository as readable source. Nothing is downloaded or installed.
+
+**Hooks, in Claude Code.** Each runs `scripts/exhibit.py` with the first Python it finds (`python3`, `python` or `py`), standard library only. A hook that fails is ignored, so it can't break your session.
+
+| Hook | When | What it reads | What it does | Can it stop the agent? |
+|---|---|---|---|---|
+| Ledger (`PostToolUse`, `PostToolUseFailure`) | After each command or file edit | The command's text, its exit code, the edited file's path and content hash | Adds a line to `.evidence/.ledger/`, and may add one short note to the agent's context, such as telling it to stop and report after 400 commands and edits (`limits.tool_calls`) | Only when the same command fails 5 times in a row with nothing changed (`limits.same_failure`) |
+| Stop gate (`Stop`) | When the agent finishes | Its last message, the task folder and the ledger | Checks the evidence against the files | Yes: it sends the agent back to prove the work, at most 3 times per request (`gate.max_blocks_per_request`), then lets it stop with a note. `gate.mode: warn` never stops it |
+| Accept (`UserPromptExpansion`, `/exhibit:accept` only) | When you type the command | What you typed | Records your decision | No |
+
+**Programs, only when the agent or you ask for them:**
+- `git`, to read file lists and hashes and your Git name: `rev-parse`, `ls-files`, `check-ignore`, `config user.name`, `describe`, `diff-files` and `hash-object` without `-w`. Nothing that writes.
+- Your project's own test and check commands: in test rounds, `exhibit.py verify`, `exhibit.py recheck --run` and `exhibit.py docs capture`. Any that would change or delete data is refused.
+- Your Chrome, Edge or Chromium for screenshots, with an empty temporary profile, controlled over a local connection (127.0.0.1). Or Playwright, through `skills/exhibit/scripts/shot.mjs`, if your project already has it.
+
+**Files it writes:** only in your project, in `.evidence/` and `docs/`. It never changes Claude Code's settings or permission rules: `/exhibit:init` shows the lines for `.claude/settings.json` and leaves adding them to you.
+
+**What it sends or fetches:** nothing.
+
+**Not part of the plugin:** `tests/`, `benchmark/`, `evals/`, `ci/`, `examples/` and `.github/` are for developing Exhibit and checking pull requests. The plugin never runs them. The benchmark and the evals run Claude Code on your own account, only when you start them.
+
 ## If something goes wrong
 
 | What you see | What to do |
