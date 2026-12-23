@@ -214,8 +214,12 @@ def team_rules(root):
 
 # --- Run a check -------------------------------------------------------------
 
-def run_check(root, name, command, task=None, timeout=900, report=None, before=False, most=SHOWN_LINES, again=False):
+def run_check(root, name, command, task=None, timeout=900, report=None, before=False, most=SHOWN_LINES, again=False,
+              details=False):
     """Run a read-only check, save its output with the exit code, and return (text to show, exit code).
+
+    With details, return (text, exit code, saved log or None, Results: line or None) instead. Take those from here,
+    never from the text: the command's own output is in it, and can hold lines that look like Exhibit's.
 
     The test counts come from a result file the tool wrote during the run: `report` (JUnit XML), or dbt's own.
     With before, it's a baseline: saved as 00-, which the gate expects to be older than the edit.
@@ -225,7 +229,7 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
     root = Path(root)
     refused = safety.refusal(command, root)
     if refused:
-        return refused, 3
+        return (refused, 3, None, None) if details else (refused, 3)
     task = Path(task) if task else latest_task(evidence_dir(root))
     if task is None or not task.is_dir():
         raise TaskError("There's no task folder yet. Run: exhibit.py start \"<task title>\"")
@@ -237,7 +241,7 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
         if not before and not again and not report:
             reused = _reuse(root, task, shown_command)
             if reused:
-                return reused
+                return reused if details else reused[:2]
         number = 1 + max([int(m.group(1)) for m in (re.match(r"(\d+)-", p.name) for p in logs.iterdir()) if m] or [0])
         log = logs / ("00-%s.log" % slug if before else "%02d-%s.log" % (number, slug))
         log.write_bytes(b"")
@@ -246,22 +250,27 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
     outcome = "stopped after %d seconds" % timeout if code is None else "exit code: %d" % code
     tail = [found, outcome] if found else [outcome]
     log.write_bytes(("$ %s\n%s\n%s\n" % (shown_command, output.rstrip("\n"), "\n".join(tail))).encode("utf-8"))
-    if start and code is not None:  # if the check changed files, the state no longer matches, so it runs again
-        with _LOCK:
+    with _LOCK:
+        _remember(logs, log.name, found, RESULTS)  # the command's own output can end with a line like it
+        if start and code is not None:  # if the check changed files, the state no longer matches, so it runs again
             _remember(logs, log.name, start)
     lines = output.rstrip("\n").split("\n")
     if len(lines) > most:
         lines = ["... %d lines before these are in the file" % (len(lines) - most)] + lines[-most:]
-    shown = "\n".join(lines + tail + ["Saved: %s" % log.relative_to(task).as_posix()])
-    return shown, 1 if code is None else code
+    saved = log.relative_to(task).as_posix()
+    shown = "\n".join(lines + tail + ["Saved: %s" % saved])
+    code = 1 if code is None else code
+    return (shown, code, saved, found) if details else (shown, code)
 
 
 _LOCK = threading.Lock()
 STATES = ".unchanged.json"  # in logs/: the project's files when each check ran
+RESULTS = ".results.json"  # in logs/: the Results: line Exhibit added to each log, or null
 
 
 def _reuse(root, task, command):
-    """Return (text, exit code) from the newest saved run of this command if nothing has changed since, else None."""
+    """Return (text, exit code, log, Results: line) from the newest saved run of this command if nothing has changed
+    since, else None."""
     logs = Path(task) / "logs"
     try:
         states = json.loads((logs / STATES).read_text(encoding="utf-8"))
@@ -274,11 +283,12 @@ def _reuse(root, task, command):
     if code is None or not unchanged.can_skip(root, command, states.get(name), (logs / name).stat().st_mtime):
         return None
     lines = ["Not run again: nothing has changed since it ran. To run it anyway, add --again."]
-    return "\n".join(lines + ([result] if result else []) + ["exit code: %d" % code, "Saved: logs/%s" % name]), code
+    return ("\n".join(lines + ([result] if result else []) + ["exit code: %d" % code, "Saved: logs/%s" % name]), code,
+            "logs/" + name, result)
 
 
-def _remember(logs, name, state):
-    path = logs / STATES
+def _remember(logs, name, state, file=STATES):
+    path = logs / file
     try:
         states = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -303,13 +313,21 @@ def _execute(root, command, timeout, report=None):
 
 def saved_checks(task):
     """Return (log name, command, exit code, Results line) for each check `run` saved in a task folder."""
-    found = []
-    for log in sorted((Path(task) / "logs").glob("*.log")) if (Path(task) / "logs").is_dir() else ():
+    found, logs = [], Path(task) / "logs"
+    try:
+        added = json.loads((logs / RESULTS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        added = {}
+    added = added if isinstance(added, dict) else {}
+    for log in sorted(logs.glob("*.log")) if logs.is_dir() else ():
         text = log.read_text(encoding="utf-8", errors="replace").rstrip("\n").split("\n")
         if len(text) < 2 or not text[0].startswith("$ "):
             continue
         end = re.match(r"exit code: (-?\d+)$", text[-1])
-        result = text[-2] if text[-2].startswith("Results: ") else None
+        if log.name in added:  # what Exhibit added, never a line of the command's own output
+            result = added[log.name] if isinstance(added[log.name], str) else None
+        else:  # saved before Exhibit kept the file
+            result = text[-2] if text[-2].startswith("Results: ") else None
         report = re.search(r"\(from (.+)\)$", result) if result else None
         found.append((log.name, text[0][2:], int(end.group(1)) if end else None, result,
                       report.group(1) if report and report.group(1) != results.DBT else None))

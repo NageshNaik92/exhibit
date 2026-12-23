@@ -238,15 +238,30 @@ class SafetyTest(unittest.TestCase):
             ('psql -c "update orders set total = 0"', "changes rows"), ('duckdb x.db -c "DROP TABLE t"', "drops"),
             ('snow sql -q "create or replace table t as select 1"', "creates"), ('bq query "TRUNCATE TABLE t"', "empties"),
             ('sqlcmd -Q "INSERT INTO t VALUES (1)"', "adds rows"), ('mysql -e "DELETE FROM t"', "deletes rows"),
+            ("git branch -D old-work", "deletes a branch"), ("git branch -d old-work", "deletes a branch"),
+            ("git branch --delete old-work", "deletes a branch"), ("git -C repo branch -D old-work", "deletes a branch"),
+            ('git -C "my repo" push', "publishes"), ("git -c core.pager=cat --git-dir .git reset --hard", "discards"),
+            ("git -C repo clean -fd", "untracked"), ("git --work-tree=x checkout -- .", "discards"), ("git -C r stash", "moves"),
         ):
             with self.subTest(command=command):
                 self.assertIn(why, safety.reason(command) or "")
+
+    def test_git_options_cannot_make_it_slow(self):
+        """Each git option can be read only one way: no command takes long to check."""
+        import time
+        for command in ("git " + "-c -c " * 1500, "git " + "--git-dir -c " * 1500, "git -c " + '"' * 3000,
+                        "git " + "-c x " * 2000 + "status"):
+            started = time.time()
+            safety.reason(command)
+            self.assertLess(time.time() - started, 1, command[:30])
 
     def test_reading_is_fine(self):
         for command in ("dbt build --select fct_orders+", "dbt test", 'dbt show --inline "select count(*) from {{ ref(\'t\') }}"',
                         "pytest -q", "npm run format -- --check", "git status", "git diff --stat", "python scripts/reset.py --help",
                         'duckdb x.db -c "select * from t where note = \'drop table x\'"', 'pytest -k "not drop"',
-                        "python -m unittest -v tests.test_x", "make test", "npm test"):
+                        "python -m unittest -v tests.test_x", "make test", "npm test", "git branch feature-d",
+                        "git branch --list", "git branch --show-current",
+                        "git -C repo status", "git -c color.ui=never log --oneline", "git -C repo diff --stat"):
             with self.subTest(command=command):
                 self.assertIsNone(safety.reason(command))
 

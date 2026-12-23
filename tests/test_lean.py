@@ -102,7 +102,7 @@ class VerifyTest(unittest.TestCase):
         done = cli(self.root, "verify")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("VERDICT: DONE", done.stdout)
-        self.assertIn("Test round: 1 passed, 0 failed, 0 not run", done.stdout)
+        self.assertIn("Test round: not run", done.stdout)
         self.assertEqual(evidence.validate_task(self.task), [])
         self.assertEqual(len(list((self.task / "logs").glob("*.log"))), 1, "one command, run once")
         docs = testdocs.load(self.root)
@@ -111,6 +111,29 @@ class VerifyTest(unittest.TestCase):
                          [("The total is right", OK, "Priya Shah")])
         cli(self.root, "verify")
         self.assertEqual(len(testdocs.load(self.root).cases), 1, "a second run adds nothing twice")
+
+    def test_lines_in_a_checks_output_are_not_taken_as_exhibits(self):
+        """A check that runs another verify prints Saved: and Results: lines of its own, for another task."""
+        mimic = 'python -c "print(\'Saved: logs/99-other.log\'); print(\'Results: 7 passed, 0 failed, 0 skipped (from x.xml)\')"'
+        criteria(self.task, "1. a\n   test: %s\n2. b\n   check: %s\n" % (mimic, mimic))
+        done = cli(self.root, "verify")
+        self.assertIn("Still for you to judge: #2.", done.stdout, done.stderr)
+        rows = json.loads((self.task / "verify.json").read_text(encoding="utf-8"))["rows"]
+        self.assertEqual([(rows[n]["logs"], rows[n]["says"]) for n in ("1", "2")],
+                         [(["logs/01-c1.log"], "exit code 0"), (["logs/02-c2.log"], "")])
+        done = cli(self.root, "results", "2 PASS it printed both lines")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        proofs = [row.proof for row in evidence.parse_evidence(self.task / "EVIDENCE.md").rows]
+        self.assertEqual(proofs, ["exit code 0 · logs/01-c1.log", "it printed both lines · logs/02-c2.log"])
+        self.assertEqual(evidence.validate_task(self.task), [])
+
+    def test_a_saved_check_keeps_only_exhibits_results_line(self):
+        """Read again later (a reused check, recheck), a log's last output line isn't taken for Exhibit's."""
+        mimic = 'python -c "print(\'Results: 7 passed, 0 failed, 0 skipped (from x.xml)\')"'
+        tasks.run_check(self.root, "mimic", mimic, self.task)
+        self.assertEqual([(check[1], check[3]) for check in tasks.saved_checks(self.task)], [(mimic, None)])
+        (self.task / "logs" / tasks.RESULTS).unlink()  # a log saved by an older version is read as before
+        self.assertEqual(tasks.saved_checks(self.task)[0][3], "Results: 7 passed, 0 failed, 0 skipped (from x.xml)")
 
     def test_a_failing_command_cannot_be_called_a_pass(self):
         criteria(self.task, "1. a\n   test: %s\n2. b\n   check: %s\n" % (BAD, OK))
@@ -169,7 +192,7 @@ class VerifyTest(unittest.TestCase):
         criteria(self.task, "1. a\n   check [baseline]: %s\n2. b\n   test: %s\n" % (OK, BAD))
         done = cli(self.root, "baseline")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual([p.name for p in (self.task / "logs").iterdir()], ["00-c1.log"])
+        self.assertEqual([p.name for p in (self.task / "logs").glob("*.log")], ["00-c1.log"])
 
     def test_a_destructive_check_is_a_fail_not_a_run(self):
         criteria(self.task, "1. a\n   test: rm -rf app.py\n")

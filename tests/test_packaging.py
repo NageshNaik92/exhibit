@@ -27,7 +27,8 @@ def load(name, root=ROOT):
 
 class ManifestTest(unittest.TestCase):
     def test_every_plugin_manifest_is_listed(self):
-        found = {p.relative_to(ROOT).as_posix() for p in ROOT.glob(".*-plugin/plugin.json")}
+        found = {p.relative_to(ROOT).as_posix() for p in list(ROOT.glob(".*-plugin/plugin.json"))
+                 + list(ROOT.glob("directory-edition/.*-plugin/plugin.json"))}
         self.assertEqual(found, set(MANIFESTS), "update MANIFESTS in scripts/set_version.py")
 
     def test_every_plugin_has_the_same_version(self):
@@ -40,7 +41,8 @@ class ManifestTest(unittest.TestCase):
 
     def test_plugin_manifests_agree(self):
         for name in MANIFESTS:
-            for field in ("name", "description", "license", "repository"):
+            # The directory edition holds instructions only, so it describes itself differently.
+            for field in ("name", "license", "repository") + (() if name.startswith("directory-edition/") else ("description",)):
                 self.assertEqual(load(name)[field], load(MANIFESTS[0])[field], name)
 
     def test_every_marketplace_offers_exhibit(self):

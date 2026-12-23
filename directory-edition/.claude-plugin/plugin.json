@@ -1,0 +1,12 @@
+{
+  "name": "exhibit",
+  "version": "1.0.0",
+  "description": "Prove agent work before it's called done, data first: frozen criteria, fresh checks and an evidence table. Can build Exhibit's stop gate, ledger and limits in your project, with your approval.",
+  "author": { "name": "Nagesh Naik", "url": "https://github.com/nageshnaik92" },
+  "homepage": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition",
+  "repository": "https://github.com/nageshnaik92/exhibit",
+  "license": "MIT",
+  "keywords": ["verification", "data-quality", "dbt", "snowflake", "evidence"],
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#privacy"
+}

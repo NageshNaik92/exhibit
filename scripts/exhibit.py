@@ -14,7 +14,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
     from exhibit_core import hookio
     sys.exit(hookio.main())
 
-from exhibit_core import __version__, agents, browser, checks, ci, config, init, projectdocs, rounds, tasks, testdocs
+from exhibit_core import __version__, agents, browser, checks, ci, config, githooks, init, projectdocs, rounds, tasks, testdocs
 from exhibit_core.evidence import validate_task
 from exhibit_core.fingerprint import MIN_LENGTH, UNAVAILABLE, fingerprint_details
 from exhibit_core.paths import evidence_dir, latest_task, repo_root
@@ -66,7 +66,7 @@ def cmd_verify(args, root):
             return [], True
         shown = io.StringIO()
         with contextlib.redirect_stdout(shown):
-            code = cmd_docs_sync(argparse.Namespace(timeout=args.timeout, again=args.again), root)
+            code = _docs_sync(root, args.timeout, args.again, with_round=args.full)
         return shown.getvalue().rstrip("\n").split("\n"), code == 0
     return _checks(lambda: checks.verify(root, args.task, args.timeout, documents, args.again))
 
@@ -122,6 +122,26 @@ def cmd_finish(args, root):
     except tasks.TaskError as error:
         print(error, file=sys.stderr)
         return 2
+    return 0
+
+
+def cmd_precommit(args, root):
+    lines, code = githooks.precommit(root)
+    if lines:
+        print("\n".join(lines), file=sys.stderr if code else sys.stdout)
+    return code
+
+
+def cmd_prepush(args, root):
+    lines, code = githooks.prepush(root, args.timeout)
+    print("\n".join(lines), file=sys.stderr if code else sys.stdout)
+    return code
+
+
+def cmd_hooks(args, root):
+    names = [args.only] if args.only else list(githooks.NAMES)
+    lines = githooks.install(root, names) if args.action == "install" else githooks.remove(root, names)
+    print("\n".join(lines))
     return 0
 
 
@@ -242,6 +262,11 @@ def _ranges(ids):
 
 def cmd_docs_sync(args, root):
     """Everything the documents need after a change, in one command: capture, build, round and check."""
+    return _docs_sync(root, args.timeout, args.again)
+
+
+def _docs_sync(root, timeout, again, with_round=True):
+    """Without the round, as a quick verify does, the documents are still captured, built and checked."""
     failed = False
     try:
         projectdocs.capture(root, 60)
@@ -250,8 +275,10 @@ def cmd_docs_sync(args, root):
         failed = True
     changes, rebuilt = testdocs.build(root)
     done = ([testdocs.WORKBOOK] if rebuilt else []) + projectdocs.build(root)
-    if testdocs.load(root).cases:
-        args.only, args.by, args.app_version, args.note, args.timeout = [], None, None, "", args.timeout
+    if testdocs.load(root).cases and not with_round:
+        print("Test round: not run. verify checks the change; verify --full, or the pre-push hook, runs every test case.")
+    elif testdocs.load(root).cases:
+        args = argparse.Namespace(only=[], by=None, app_version=None, note="", timeout=timeout, again=again)
         record = _round(root, args)
         failed = failed or testdocs.round_counts(record)[1] > 0
         done = sorted(set(done) | {testdocs.WORKBOOK})
@@ -322,6 +349,7 @@ def build_parser():
     command.add_argument("--task", help="task folder (default: the latest)")
     command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each check")
     command.add_argument("--again", action="store_true", help="run every check even if nothing has changed since it last ran")
+    command.add_argument("--full", action="store_true", help="also run every test case in a recorded round")
     command.set_defaults(run=cmd_verify)
 
     command = commands.add_parser("results", help="say what the checks you had to read show, and write EVIDENCE.md")
@@ -353,6 +381,18 @@ def build_parser():
     command.add_argument("--no-unverified", action="store_true", help="fail if any criterion is UNVERIFIED")
     command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each check with --recheck")
     command.set_defaults(run=cmd_ci)
+
+    command = commands.add_parser("hooks", help="install or remove Git's pre-commit and pre-push hooks, only when the user asks")
+    command.add_argument("action", choices=("install", "remove"))
+    command.add_argument("--only", choices=githooks.NAMES, help="just this one")
+    command.set_defaults(run=cmd_hooks)
+
+    commands.add_parser("precommit", help="the pre-commit hook: exits 1 if the agent changed files after its evidence"
+                        ).set_defaults(run=cmd_precommit)
+
+    command = commands.add_parser("prepush", help="the pre-push hook: runs every automated test case without recording a round")
+    command.add_argument("--timeout", type=int, default=900, help="seconds allowed for each")
+    command.set_defaults(run=cmd_prepush)
 
     command = commands.add_parser("init", help="set up this project: exhibit.yml, .gitignore and the documents; safe to repeat")
     command.add_argument("--share-evidence", action="store_true", help="share the task folders through Git (raw logs never are)")

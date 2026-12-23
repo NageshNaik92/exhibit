@@ -13,7 +13,7 @@ description: Use on any task that changes code, SQL, dbt models, pipelines or UI
 
 Before your first edit (reading code first is fine), run `exhibit.py start "<short task title>"`. It creates the task folder, such as `.evidence/20261213-0930-priya-shah-order-totals/`, and prints the team's rules from `exhibit.yml` ([references/config.md](references/config.md)), any large data files and an outline of `CRITERIA.md`. Follow the rules: they're the team's.
 
-**Small change?** If it only touches code, in at most 3 files besides tests, with no data or UI, use `start --small`: one to three criteria, no new documents, and skip steps 2 and 3's documents. If it grows, do the full method.
+**Small change?** If it only touches code, in at most 3 files besides tests, with no data or UI, use `start --small`: one to three criteria, and skip steps 2 and 3's documents. If it grows, do the full method.
 
 **Record who did it.** `start` takes the first name it finds: 1. The Git name. 2. The name the user has given you as their own: pass `--by "Sam Lee (from chat)"` or `(from profile)`. 3. Their computer login `(computer login)`. 4. `unknown`. Never work a name out from an email, a path or an account ID.
 
@@ -27,10 +27,10 @@ Write `CRITERIA.md`: numbered, one line each, so that someone else could check i
 3. The orders page shows an Export button, top right, at desktop and phone sizes
 ```
 
-- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in that row itself.
+- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in its row.
 - `check:` shows something you have to read. One query can serve several criteria: repeat the same line.
 - `[baseline]` also runs it before the edit.
-- `[keep]` marks a criterion that should stay true whatever new data arrives. With a `test:`, it becomes a test case.
+- `[keep]` marks a criterion that should always stay true. With a `test:`, it becomes a test case.
 - **Data tasks** (`*.sql`, dbt models, seeds, macros, pipelines, loads, migrations): read [references/data-checks.md](references/data-checks.md) and add its checks for each affected table, unasked. Never open a whole data file: query it.
 - **UI tasks**: one criterion per visible outcome, each proved by a screenshot that you open: [references/ui-checks.md](references/ui-checks.md).
 
@@ -46,7 +46,7 @@ Make the change. If `docs/architecture/Architecture.md` or `docs/deployment/Depl
 
 ## 4. Verify fresh
 
-After your **last edit**, run `exhibit.py verify`. In one command it runs every check in `CRITERIA.md`, adds the test cases, rebuilds the documents, runs the test round and writes `EVIDENCE.md`. Fix anything it reports. If a check or a test case fails, go back to step 3, then verify again.
+After your **last edit**, run `exhibit.py verify`. It runs every check in `CRITERIA.md`, adds the test cases, rebuilds the documents and writes `EVIDENCE.md`. `--full` also runs every test case: use it if asked or before a release. Fix anything it reports. If anything fails, go back to step 3, then verify again.
 
 - Checks only read: never change or delete data or files to verify. Exhibit refuses commands that would.
 - A passing build doesn't prove the numbers. A screenshot you haven't opened proves nothing.
@@ -84,7 +84,7 @@ Explain each `FAIL` in a sentence; show the table only if asked. If you change a
 
 ## Rules
 
-- **When Exhibit stops you** with a message starting `Exhibit:`, fix what it names. Don't reword your message to get past it. Only the user can accept unproved work, with `/exhibit:accept` and a reason. Never run that command, write to `.evidence/.ledger/` or `docs/testing/accepted/`, loosen `exhibit.yml`, or press the user to accept.
+- **When Exhibit stops you**, or a commit or push, with a message starting `Exhibit:`, fix what it names. Don't reword it or add `--no-verify` to get past it. Only the user can accept unproved work, with `/exhibit:accept` and a reason. Never run that command, write to `.evidence/.ledger/` or `docs/testing/accepted/`, loosen `exhibit.yml`, or press the user to accept.
 - **When you're stuck**, don't lower the bar or loop: write `BLOCKED` with a `Needs:` line, such as `Needs: read access to the ANALYTICS.RAW schema`.
 - **A subagent's "success" is a claim.** Open its proof files yourself before you write `PASS`.
 - **When the user asks for a test round**, run `exhibit.py docs round`, then report the totals and each failure. Fix nothing unasked.

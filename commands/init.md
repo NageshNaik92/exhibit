@@ -15,7 +15,8 @@ Set up Exhibit in this project. It's safe to run again: nothing that exists is c
    Leave `limits` and `skills` as they are unless the user asks: the defaults suit most teams.
 4. **Check the file** with `exhibit.py config`, and fix anything it reports.
 5. **Offer to write the documents.** If `docs/architecture/Architecture.md` or `docs/deployment/Deployment.md` still has sections from the template, ask whether to write them now from the code. Ordinary tasks write only the sections they change. If the user says yes, follow the skill's guide to project documents, then run `exhibit.py docs sync`.
-6. **Show, but don't write,** the lines that offer Exhibit to teammates in Claude Code. They go in `.claude/settings.json`, and take effect for each teammate after they trust the folder:
+6. **Offer the Git hooks.** Say what they do in two lines: before each commit, a quick check that the agent's work has evidence (a person's own commits are never stopped); before each push, every automated test case, without changing the documents. Ask whether to install them. Only after a yes, run `exhibit.py hooks install` and show what it printed. They're on this computer only; each teammate installs their own.
+7. **Show, but don't write,** the lines that offer Exhibit to teammates in Claude Code. They go in `.claude/settings.json`, and take effect for each teammate after they trust the folder:
 
    ```json
    {
@@ -27,6 +28,6 @@ Set up Exhibit in this project. It's safe to run again: nothing that exists is c
    ```
 
    If the file exists, say which keys to merge into it. Teammates with other agents can follow the install steps in Exhibit's README.
-7. **Finish** with a short list of what was created or changed. Don't commit anything.
+8. **Finish** with a short list of what was created or changed. Don't commit anything.
 
 The settings in `exhibit.yml` are the team's rules. Change them only when the user asks.

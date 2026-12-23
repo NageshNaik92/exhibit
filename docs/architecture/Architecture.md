@@ -93,6 +93,8 @@ Exhibit doesn't connect to any database itself. The agent runs each query with t
 | Read-only guard | Recognises commands and SQL that would change or delete data. Rounds, captures and `exhibit.py run` refuse them, and `validate` reports saved SQL that writes | `safety.py` |
 | Running commands | Run the project's commands, with a time limit, and remove private paths from the output | `shell.py` |
 | Packaging | One manifest for each agent that has a plugin format | `.claude-plugin/`, `.cursor-plugin/`, `.agents/` |
+| Directory edition | The method as Markdown and JSON only, for catalogs that take no scripts or hooks. Its `build-gates` skill has the user's agent build the gates in the user's project, from specs whose cases and patterns are tested against this code | `directory-edition/`, `tests/test_directory_edition.py` |
+| Git hooks | Installed only on request. pre-commit compares the files with the newest evidence and the ledger, with no tests; pre-push runs every automated test case as an unrecorded round, leaving `docs/` as it was | `scripts/exhibit_core/githooks.py`, `tests/test_githooks.py` |
 | Demo project | A dbt project on DuckDB with made-up data, for trying Exhibit. One script sets it up in a folder of its own and another starts it again. It isn't part of the plugin's code | `examples/duckdb-orders/` |
 
 The Python files are in `scripts/exhibit_core/`. They use only the Python standard library.
@@ -113,7 +115,7 @@ The Excel workbook can be edited, so a hidden sheet records what each cell held 
 
 Exhibit has no screens. These are the commands:
 
-```console captured 26c1415daf35
+```console captured dae8c2a15c60
 $ python scripts/exhibit.py --help
 usage: exhibit [-h] [--version] <command> ...
 
@@ -140,6 +142,12 @@ positional arguments:
                  per criterion
     ci           in CI: exits 1 unless committed evidence is valid and matches
                  these files
+    hooks        install or remove Git's pre-commit and pre-push hooks, only
+                 when the user asks
+    precommit    the pre-commit hook: exits 1 if the agent changed files after
+                 its evidence
+    prepush      the pre-push hook: runs every automated test case without
+                 recording a round
     init         set up this project: exhibit.yml, .gitignore and the
                  documents; safe to repeat
     config       check exhibit.yml and show the settings in use; exits 1 if it
@@ -234,4 +242,7 @@ Rules that must always hold:
 | Test commands run 4 at a time, and a failure runs again alone | The round took as long as every command one after another. Tests that share something can fail side by side, so a failure is run on its own and that result counts: never a false failure. Database commands run one at a time | Starting subagents, which cost tokens and time to read the work again |
 | A check that passed isn't run again while nothing changed | Only exact facts: every file byte-for-byte the same, and the ledger shows no edit or file-changing command since. A database can change with no file changing, so its commands always run | Skipping on file times, which miss a change made and undone, or running everything every time |
 | The cap reads a running count, not the ledger | The ledger grows with every call, so reading it after each one got slower as a request went on. A small locked file beside it is enough | Reading the whole ledger after every command and edit |
+| A Markdown-only edition whose agent builds the gates from specs | Some catalogs take no scripts or hooks from most publishers. Specs with exact patterns, messages and cases make every build behave the same, and the user approves the code and the settings change | Shipping the scripts inside Markdown, which hides code; or instructions alone, which an agent can skip |
+| `verify` checks the change; every test case runs with `--full`, a round, or the pre-push hook | A full round on each small change took minutes. Pushing is when the whole suite matters, and a hook runs it whoever pushes | Working out which test cases a change affects, which can't be exact; or a full round before every commit, which is too slow to keep |
+| The commit hook stops only agent work the ledger records | A person's own commits must never be stopped, and the ledger is the exact record of what the agent changed | Stopping any commit without evidence, which would stop people too |
 | Live sessions are recorded only when a person asks | The recording holds the project's files, so it's off unless `EXHIBIT_RECORD` is set, kept on the computer, and masked | Recording every session for the tests |

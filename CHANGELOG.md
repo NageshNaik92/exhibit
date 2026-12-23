@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- `directory-edition/`: Exhibit as Markdown and JSON only, with no scripts and no hooks. Its `build-gates` skill builds the stop gate, ledger, limits, accept command, fingerprint, evidence check and check runner in the user's project, from exact specs with conformance cases, writing the hook entries only after the user's yes. A test holds the edition to the plugin directory's file rules and checks every case and pattern its specs quote against the plugin's own code.
+- Git hooks, installed only when you say yes (`exhibit.py hooks install`, offered by `/exhibit:init`): pre-commit checks, with no tests run, that the agent's work has evidence or your decision; pre-push runs every automated test case, or else the newest task's saved checks, without changing `docs/`. A person's own commits are never stopped, a hook that isn't Exhibit's is never overwritten, and `core.hooksPath` is honoured. `exhibit.py hooks remove` takes them out. The directory edition's `build-gates` skill can build the same two hooks from a new spec.
+
+### Fixed
+- `exhibit.py verify` and `results` no longer take a `Saved:` or `Results:` line that a check printed itself, such as from another task's verify, as the check's log or test counts. The runner hands them over directly, and keeps the line it added to each saved log in `logs/.results.json`, so a check given again or rechecked later isn't read from its own output either.
+- Exhibit refuses `git branch -D`, `-d` and `--delete`. The rule was written with `-D`, but commands are matched in lowercase, so it never matched. A branch name such as `feature-d` isn't refused.
+- Exhibit's git rules see past options that take a value, so `git -C repo push`, `git -C repo branch -D x` and `git -c core.pager=cat reset --hard` are refused like the plain commands.
+- The README's demo replay is redrawn at the README's width, so its text isn't scaled down and blurred, and slower, so each part can be read. Panel 2 no longer ends with a test round line, which `verify` no longer prints.
+
+### Changed
+- `exhibit.py verify` checks the change and no longer runs the full test round, so small changes verify faster. `verify --full`, `exhibit.py docs round` or the pre-push hook run every test case.
+
 ## [1.0.0] - 2026-12-22
 
 The first stable release: the method, the stop gate, data and UI checks, project documents, team settings, the pull request check and the benchmark, measured on the cheapest model tier and on Opus.

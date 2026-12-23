@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # The first manifest is the one the others are copied from.
 # When you add a manifest for another agent, list it here.
-MANIFESTS = (".claude-plugin/plugin.json", ".cursor-plugin/plugin.json")
+MANIFESTS = (".claude-plugin/plugin.json", ".cursor-plugin/plugin.json", "directory-edition/.claude-plugin/plugin.json")
 
 
 def set_version(root, version=None):

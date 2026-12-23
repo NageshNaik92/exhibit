@@ -28,3 +28,9 @@ REQ-026,"Exhibit tells people each time it stopped or warned an agent, and what 
 REQ-027,"Exhibit asks for criteria before the work, has a default cap on one request, and is measured on tasks it was not tuned on",Spec 11,Active,Nagesh Naik,2026-12-21
 REQ-028,"Git keeps only the text of the project documents, each person's test rounds in their own folder, and a short docs folder, so merges are clean",Spec 9,Active,Nagesh Naik,2026-12-21
 REQ-029,"Rounds and checks run several at a time and are not run again while nothing has changed, with no false result, and the cap reads a running count",Spec 11,Active,Nagesh Naik,2026-12-22
+REQ-030,"A Markdown-only directory edition in directory-edition/, with a build-gates skill that lets the user's agent build Exhibit's gates, limits and checks in their own project.",User request,Active,Nagesh Naik,2026-12-23
+REQ-031,"Replace the plain icon with a professional one that has an E in it and shows Exhibit's work as an image, not words, in every place the icon is.",User request,Active,Nagesh Naik,2026-12-23
+REQ-032,"Make verify check only the change by default, keep a full verify that can run any time, add opt-in pre-commit and pre-push Git hooks, and build the equivalent in the directory edition.",User request,Active,Nagesh Naik,2026-12-23
+REQ-033,"Fix the bug where exhibit.py results cites a log path that a check printed, such as another task's, as proof.",User request,Active,Nagesh Naik,2026-12-23
+REQ-034,"Fix the three gaps (the directory edition README's commit hooks, results lines read from a saved log, the git branch -D refusal), refresh the evidence, and fix the out-of-date, hard-to-read demo GIF in the README.",User request,Active,Nagesh Naik,2026-12-23
+REQ-035,"Fix the git -C rule gap: Exhibit's git refusals miss commands with an option that takes a value, such as git -C repo push.",User request,Active,Nagesh Naik,2026-12-24

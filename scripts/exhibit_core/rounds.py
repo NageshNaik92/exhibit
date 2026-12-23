@@ -28,8 +28,12 @@ def choose(docs, only=()):
     return [case for case in active if not only or case["ID"] in only]
 
 
-def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, progress=lambda line: None, again=False):
+def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, progress=lambda line: None, again=False,
+              record=True):
     """Run every chosen case, record the round and rebuild the workbook.
+
+    With record=False, as before a push, nothing in docs/ changes: the logs and the state go to the private evidence
+    folder only, so a later run can still skip what passed while nothing changed.
 
     Test commands run rounds.parallel at a time. One that fails is run again on its own, and that result is kept, so
     tests that get in each other's way never show as failed. A command that passed in the newest round is left out if
@@ -42,16 +46,19 @@ def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, pr
     broken = problems(docs)
     if broken:
         raise DocsError("Fix the test documents first:\n" + "\n".join("- " + p for p in broken))
-    build(root)  # reads people's changes first
-    docs = load(root)
+    if record:
+        build(root)  # reads people's changes first
+        docs = load(root)
     cases = choose(docs, only)
     by, now = by or user_name(root), datetime.datetime.now()
-    name = record_name(now, by, {record["round"] for record in docs.rounds})
+    name = record_name(now, by, {item["round"] for item in docs.rounds})
+    if not record:
+        name += "-unrecorded"  # its logs never share a folder with a recorded round
     first = {}  # command -> the first case that runs it, which names its log
     for case in cases:
         if case["Type"] == "Automated":
             first.setdefault(case["Steps or command"], case["ID"])
-    held, still = ({}, set()) if again else _still_good(root)
+    held, still = ({}, set()) if again else _still_good(root, recorded_only=record)
     skipped = {command for command in first if command in still}
     if skipped:
         cases = [case for case in cases if case["Type"] == "Automated" and case["Steps or command"] not in skipped]
@@ -78,24 +85,30 @@ def run_round(root, only=(), by=None, version=None, note="", timeout=TIMEOUT, pr
                                              indent=1) + "\n", encoding="utf-8")
     if skipped:
         note = "; ".join(part for part in (note, "only what %s didn't run; nothing else has changed since" % held) if part)
-    record = {
+    result = {
         "round": name, "date": now.strftime("%Y-%m-%d %H:%M"), "by": by,
         "version": version or git_output(root, "describe", "--tags", "--always", "--dirty"),
         "fingerprint": before, "scope": "Selected" if only or skipped else "Full", "note": note, "results": results,
     }
-    save_round(docs, record)
-    keep_rounds(load(root), by, wanted["keep"])
-    build(root)
-    return record
+    if record:
+        save_round(docs, result)
+        keep_rounds(load(root), by, wanted["keep"])
+        build(root)
+    return result
 
 
 STATE = "state.json"  # in a round's log folder: the project's files when it ran, and the commands it covers
 
 
-def _still_good(root):
-    """Return (round, commands) from the newest round if nothing has changed since it ran, else (None, empty set)."""
+def _still_good(root, recorded_only=True):
+    """Return (round, commands) from the newest round if nothing has changed since it ran, else (None, empty set).
+
+    A recorded round never leans on an unrecorded run, or the workbook would miss the results.
+    """
     folder = evidence_dir(root) / "rounds"
     saved = sorted(folder.glob("*/" + STATE), key=lambda path: path.stat().st_mtime) if folder.is_dir() else []
+    if recorded_only:
+        saved = [path for path in saved if not path.parent.name.endswith("-unrecorded")]
     if not saved:
         return None, set()
     try:
