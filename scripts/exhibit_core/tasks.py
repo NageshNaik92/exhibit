@@ -129,7 +129,8 @@ def start(root, title, by=None, now=None, small=False):
             "# Criteria — %s" % title, "Created: %s" % now.isoformat(timespec="seconds"), "By: %s" % by, "Size: small",
             "Request: <the user's request in one line>", "",
             "1. <what must be true>", "   test: <a command that fails when it isn't>",
-            "2. The existing tests still pass", "   test: <the project's test command>", "",
+            "2. The tests that cover the change still pass",
+            "   test: <only the tests for the files you change; verify --full runs the whole suite>", "",
             "Baselines: n/a (no data change)", "", "After your last edit: exhibit.py verify"])
     below += data_checks(root)
     lines += [""] + team_rules(root) + ([""] + below if below else []) + ["", "Before your first edit, write %s/CRITERIA.md:" % task.relative_to(root).as_posix(), "",

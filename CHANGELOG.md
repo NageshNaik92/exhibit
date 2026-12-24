@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Changed
 - `exhibit.py verify` checks the change and no longer runs the full test round, so small changes verify faster. `verify --full`, `exhibit.py docs round` or the pre-push hook run every test case.
+- The criteria outline and both editions' skills ask for the tests that cover the change, not the whole suite, so a criterion doesn't run every test on each verify.
 
 ## [1.0.0] - 2026-12-22
 

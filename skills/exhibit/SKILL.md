@@ -27,7 +27,7 @@ Write `CRITERIA.md`: numbered, one line each, so that someone else could check i
 3. The orders page shows an Export button, top right, at desktop and phone sizes
 ```
 
-- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in its row.
+- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in its row. For what must not break, name the tests that cover the files you change, not the whole suite: `verify --full` and the pre-push hook run that.
 - `check:` shows something you have to read. One query can serve several criteria: repeat the same line.
 - `[baseline]` also runs it before the edit.
 - `[keep]` marks a criterion that should always stay true. With a `test:`, it becomes a test case.
