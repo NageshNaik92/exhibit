@@ -136,11 +136,13 @@ class FileTest(unittest.TestCase):
         self.assertEqual({(line["who"], line["i"]) for line in lines}, {(str(n), i) for n in range(5) for i in range(100)})
 
     def test_is_fast(self):
+        """CPU time, not the clock: other tests running at the same time mustn't make it fail. A Bash event starts no
+        other program, so this process's time is all of it."""
         root = temp_repo(self)
-        start = time.perf_counter()
+        start = time.process_time()
         for _ in range(200):
             ledger.append(ledger.ledger_path(root, "s"), ledger.describe(fixture("posttooluse_bash"), root))
-        self.assertLess(time.perf_counter() - start, 5)
+        self.assertLess(time.process_time() - start, 5)
 
 
 class StartTest(unittest.TestCase):

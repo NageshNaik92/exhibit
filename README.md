@@ -50,6 +50,8 @@ npx skills add nageshnaik92/exhibit
 
 **Other agents get the method and the evidence table, not the stop gate.** The gate, the ledger and `/exhibit:accept` need Claude Code's hooks. Only Claude Code has been tested so far. See [compatibility](docs/guide.md#compatibility) for what each agent gets.
 
+**Without scripts or hooks:** the [directory edition](directory-edition/README.md) is the method as Markdown only. Its `build-gates` skill can build the stop gate, the ledger and the limits in your project, from exact specs, with your yes at each step. Install one edition or the other, not both.
+
 ## Update
 
 | Agent | Command |
@@ -145,6 +147,8 @@ It runs read-only queries with the tools your project already uses: dbt, the Sno
 These are for Claude Code. In other agents, ask in words, such as "set up Exhibit".
 
 The agent runs the rest itself, through `exhibit.py`. Three commands do most of a task: `start` sets it up, `verify` runs every check named in the criteria and writes the evidence, and `results` records what the agent judged. A small code change takes a shorter path, `start --small`.
+
+**Quick by default, full when you want it.** `verify` checks the change: the criteria's checks and the documents, with no test round. `verify --full` also runs every test case, and so does `exhibit.py docs round`, at any time. `/exhibit:init` offers two Git hooks, installed only if you say yes: **pre-commit**, a quick check that the agent's work has evidence, and **pre-push**, which runs every automated test case without changing `docs/`. Add `--no-verify` to the git command to skip them once; `exhibit.py hooks remove` takes them out.
 
 ## Team settings
 
@@ -270,16 +274,23 @@ Everything below is in this repository as readable source. Nothing is downloaded
 | Stop gate (`Stop`) | When the agent finishes | Its last message, the task folder and the ledger | Checks the evidence against the files | Yes: it sends the agent back to prove the work, at most 3 times per request (`gate.max_blocks_per_request`), then lets it stop with a note. `gate.mode: warn` never stops it |
 | Accept (`UserPromptExpansion`, `/exhibit:accept` only) | When you type the command | What you typed | Records your decision | No |
 
+**Git hooks, only if you install them** (`exhibit.py hooks install`, offered by `/exhibit:init`). Git runs them, in any agent or none. They never overwrite a hook that isn't Exhibit's.
+
+| Hook | When | What it does | Can it stop the commit or push? |
+|---|---|---|---|
+| pre-commit (`exhibit.py precommit`) | Before each commit | Compares the files with the newest evidence and the ledger. No tests run | Only when the ledger shows the agent changed files that no evidence or decision covers. A person's own changes never stop it |
+| pre-push (`exhibit.py prepush`) | Before each push | Runs every automated test case, or the newest task's saved checks, and leaves `docs/` as it was | When one fails |
+
 **Programs, only when the agent or you ask for them:**
-- `git`, to read file lists and hashes and your Git name: `rev-parse`, `ls-files`, `check-ignore`, `config user.name`, `describe`, `diff-files` and `hash-object` without `-w`. Nothing that writes.
-- Your project's own test and check commands: in test rounds, `exhibit.py verify`, `exhibit.py recheck --run` and `exhibit.py docs capture`. Any that would change or delete data is refused.
+- `git`, to read file lists and hashes, your Git name and the hooks folder: `rev-parse` (including `--git-path hooks`), `ls-files`, `check-ignore`, `config user.name`, `describe`, `diff-files` and `hash-object` without `-w`. Nothing that writes.
+- Your project's own test and check commands: in test rounds, `exhibit.py verify`, `exhibit.py recheck --run`, `exhibit.py docs capture` and the pre-push hook. Any that would change or delete data is refused.
 - Your Chrome, Edge or Chromium for screenshots, with an empty temporary profile, controlled over a local connection (127.0.0.1). Or Playwright, through `skills/exhibit/scripts/shot.mjs`, if your project already has it.
 
-**Files it writes:** only in your project, in `.evidence/` and `docs/`. It never changes Claude Code's settings or permission rules: `/exhibit:init` shows the lines for `.claude/settings.json` and leaves adding them to you.
+**Files it writes:** only in your project, in `.evidence/` and `docs/`, plus the two Git hooks in the folder `git rev-parse --git-path hooks` names, if you install them. It never changes Claude Code's settings or permission rules: `/exhibit:init` shows the lines for `.claude/settings.json` and leaves adding them to you.
 
 **What it sends or fetches:** nothing.
 
-**Not part of the plugin:** `tests/`, `benchmark/`, `evals/`, `ci/`, `examples/` and `.github/` are for developing Exhibit and checking pull requests. The plugin never runs them. The benchmark and the evals run Claude Code on your own account, only when you start them.
+**Not part of the plugin:** `tests/`, `benchmark/`, `evals/`, `ci/`, `examples/` and `.github/` are for developing Exhibit and checking pull requests. `directory-edition/` is a separate plugin, with no code of its own. The plugin never runs them. The benchmark and the evals run Claude Code on your own account, only when you start them.
 
 ## If something goes wrong
 

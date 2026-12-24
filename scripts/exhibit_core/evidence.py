@@ -107,6 +107,9 @@ def parse_evidence(path):
                 evidence.check_by_hand = [int(n) for n in re.findall(r"#(\d+)", value)]
             else:  # the label used before 0.1.2
                 evidence.check_by_hand = [int(n) for n in re.findall(r"\d+", value)]
+    task = Path(path).parent
+    for row in evidence.rows:
+        row.proof_paths = [proof for proof in row.proof_paths if counts_as_proof(task, proof)]
     return evidence
 
 
@@ -263,6 +266,12 @@ def _result(text):
 def _proof_paths(proof):
     text = URL.sub(" ", proof).replace("\\", "/")
     return list(dict.fromkeys(PROOF_PATH.findall(text)))
+
+
+def counts_as_proof(task_dir, proof):
+    """A path in a Proof cell is a citation if it names a folder, such as logs/02-tests.log, or the file exists.
+    So plain words like "init.md" aren't read as missing proof, while a made-up logs/ or q/ path still is."""
+    return "/" in proof or _is_proof_file(Path(task_dir), proof)
 
 
 def _is_proof_file(task_dir, proof):

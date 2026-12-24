@@ -26,6 +26,10 @@ SQL_WRITES = [
 
 # Where a command starts: the beginning, or after ; & | ( or a quote that starts a nested command.
 START = r"(?:^|[;&|(\"']\s*|(?:^|\s)(?:sudo|cmd\s+/c|bash\s+-c|sh\s+-c)\s+[\"']?)"
+# git and its options before the subcommand, with their values: -C <path> and -c <name=value> (one rule, as the text is
+# lowercased), --git-dir <path> and the like; a value can be quoted. Each option can be read only one way, so a long
+# or odd command can't make the match slow.
+GIT = r"\bgit\s+(?:(?:-c|--git-dir|--work-tree|--namespace|--config-env)\s+(?:\"[^\"]*\"|'[^']*'|[^\s\"']\S*)\s+|-(?!(?:c|-git-dir|-work-tree|-namespace|-config-env)\s)\S+\s+)*"
 
 # Commands that delete, overwrite history or publish. Checked on the whole command, quotes included, so that
 # `bash -c "rm -rf x"` is caught too.
@@ -35,11 +39,11 @@ COMMANDS = [
     (r"\b(remove-item|clear-content|clear-item)\b", "deletes files"),
     (START + r"(mkfs(\.\w+)?|format|diskpart|fdisk)(?=\s)", "erases a disk"),
     (r"(?<![\w.-])dd\s+[^\n]*\bof=", "overwrites a disk or file"),
-    (r"\bgit\s+(-\S+\s+)*push\b", "publishes to a remote"),
-    (r"\bgit\s+(-\S+\s+)*reset\s+[^\n;&|]*--hard\b", "discards changes"),
-    (r"\bgit\s+(-\S+\s+)*clean\s+[^\n;&|]*-\w*f", "deletes untracked files"),
-    (r"\bgit\s+(-\S+\s+)*(checkout|restore)(?=\s)[^\n;&|]*(\s--\s|\s\.(?=[\s\"';&|)]|$))", "discards changes"),
-    (r"\bgit\s+(-\S+\s+)*stash\b(?!\s+(list|show)\b)", "moves or deletes uncommitted changes"),
+    (GIT + r"push\b", "publishes to a remote"),
+    (GIT + r"reset\s+[^\n;&|]*--hard\b", "discards changes"),
+    (GIT + r"clean\s+[^\n;&|]*-\w*f", "deletes untracked files"),
+    (GIT + r"(checkout|restore)(?=\s)[^\n;&|]*(\s--\s|\s\.(?=[\s\"';&|)]|$))", "discards changes"),
+    (GIT + r"stash\b(?!\s+(list|show)\b)", "moves or deletes uncommitted changes"),
     (r"\bfind\s[^\n;&|]*\s-delete\b", "deletes files"),
     (r"\b(shutil\.rmtree|os\.(remove|unlink|rmdir|removedirs)|fs\.(rm|rmdir|unlink)(sync)?)\s*\(", "deletes files"),
     (r"\.unlink\s*\(", "deletes files"),
@@ -49,7 +53,7 @@ COMMANDS = [
     (r"\bgh\s+(release|repo|issue|run|secret|variable|cache|gist|label)\s+delete\b", "deletes something on GitHub"),
     (r"\bgh\s+(release\s+create|pr\s+merge)\b", "publishes to GitHub"),
     (r"\b(aws|gcloud|az)\s[^\n;&|]*\sdelete(-[\w-]+)?\b", "deletes cloud resources"),
-    (r"\bgit\s+(-\S+\s+)*branch\s+[^\n;&|]*-D\b", "deletes a branch"),
+    (GIT + r"branch\s+([^\n;&|]*\s)?(-d|--delete)\b", "deletes a branch"),  # -D too: text is lowercased
     (r"--full-refresh\b", "rebuilds tables from scratch"),
     (r"\bdbt\s+run-operation\b", "runs a macro that may change the warehouse"),
     (r"\b(npm|pnpm|yarn|twine|cargo|gem|poetry)\s+publish\b", "publishes a package"),

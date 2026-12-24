@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import List
 
 from . import config, tasks, unchanged
-from .evidence import PROOF_PATH, parse_criteria, validate_task
+from .evidence import _proof_paths, counts_as_proof, parse_criteria, validate_task
 from .fingerprint import fingerprint
 
 LINE = re.compile(r"\s+(?:[-*]\s+)?`?(test|check)\s*(\[baseline\])?\s*:\s*(.+?)\s*$", re.I)
@@ -89,7 +89,7 @@ def verify(root, task=None, timeout=900, documents=None, again=False):
             row["result"], row["says"] = "PASS", "; ".join(_outcome(item) for item in mine)
         rows[str(number)] = row
     state = {"fingerprint": fingerprint(root), "rows": rows,
-             "documents": [line for line in document_lines if line.startswith(("Round ", "Documents updated:"))]}
+             "documents": [line for line in document_lines if line.startswith(("Round ", "Test round:", "Documents updated:"))]}
     (task / STATE).write_text(json.dumps(state, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     text = lines + added + document_lines
     open_rows = [n for n in criteria.numbers if rows[str(n)]["result"] is None]
@@ -125,7 +125,7 @@ def results(root, said, task=None):
         if not says:
             raise tasks.TaskError("#%s needs %s after %s." % (match.group(1), "a reason" if result == "UNVERIFIED" else
                                                               "what the check showed", result))
-        if result == "PASS" and not row["logs"] and not PROOF_PATH.search(says):
+        if result == "PASS" and not row["logs"] and not any(counts_as_proof(task, p) for p in _proof_paths(says)):
             raise tasks.TaskError("#%s has no check that ran, so it needs a proof file, such as shots/3-export.png, or "
                                   "UNVERIFIED and why." % match.group(1))
         row["result"], row["says"] = result, says
@@ -151,7 +151,7 @@ def _run(root, task, wanted, timeout, before=False, again=False):
     others run is run again alone, and that result counts."""
     def one(check, alone=False):
         return tasks.run_check(root, check.name, check.command, task, timeout, before=before, most=SHOWN,
-                               again=again or alone)
+                               again=again or alone, details=True)
     workers = config.settings(root)[0]["rounds"]["parallel"]
     outcomes = {}
     for stage in ("test", "check"):
@@ -168,14 +168,13 @@ def _run(root, task, wanted, timeout, before=False, again=False):
                 outcomes[id(check)] = one(check)
     lines, ran, refused = [], [], False
     for check in wanted:
-        shown, code = outcomes[id(check)]
-        saved = re.search(r"^Saved: (.+)$", shown, re.M)
-        result = re.search(r"^Results: (?!none)(.+?)(?: \(from .+\))?$", shown, re.M)
+        shown, code, saved, found = outcomes[id(check)]  # from the runner, not the text: see run_check
+        result = re.fullmatch(r"Results: (?!none)(.+?)(?: \(from .+\))?", found or "")
         refused = refused or not saved
         command = check.command if len(check.command) <= 90 else check.command[:87] + "..."  # the agent wrote it
         lines.append("%s  %s\n%s" % (", ".join("#%d" % n for n in check.numbers), command, shown if code else _quiet(shown)))
         ran.append({"numbers": check.numbers, "kind": check.kind, "command": check.command, "code": code,
-                    "log": saved.group(1) if saved else None, "results": result.group(1) if result else None})
+                    "log": saved, "results": result.group(1) if result else None})
     return lines, ran, refused
 
 
@@ -254,7 +253,8 @@ def _write(root, task, state):
         unverified = row["result"] == "UNVERIFIED"
         check = "; ".join("`%s`" % c for c in row["checks"]) or ("—" if unverified else "Looked at the proof file")
         reason = row["says"].replace("(", "[").replace(")", "]")
-        proof = " · ".join(([] if unverified else [row["says"]]) + row["logs"]) or "—"
+        cited = set() if unverified else set(_proof_paths(row["says"]))  # a log the agent cited is named once
+        proof = " · ".join(([] if unverified else [row["says"]]) + [log for log in row["logs"] if log not in cited]) or "—"
         lines.append("| %s | %s | %s | %s | %s |" % tuple(
             cell.replace("|", "\\|") for cell in (number, row["criterion"], check,
                                                  "UNVERIFIED (%s)" % reason if unverified else row["result"], proof)))
