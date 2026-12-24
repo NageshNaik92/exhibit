@@ -36,3 +36,4 @@ REQ-034,"Fix the three gaps (the directory edition README's commit hooks, result
 REQ-035,"Fix the git -C rule gap: Exhibit's git refusals miss commands with an option that takes a value, such as git -C repo push.",User request,Active,Nagesh Naik,2026-12-24
 REQ-036,"Fix the false MISSING_PROOF for plain words like init.md, name a cited log once in a Proof cell, make the ledger speed test steady under load, and keep one icon file.",User request,Active,Nagesh Naik,2026-12-24
 REQ-037,Fix the CI failure: exhibit.py hooks install fails on Python 3.8 and 3.9 because Path.write_text takes newline only from 3.10.,User request,Active,Nagesh Naik,2026-12-24
+REQ-038,"make the directory edition's README better for people who install it, add fitting keywords from the repo's topics, and fill in the listing's links except support",User request,Active,Nagesh Naik,2026-12-24

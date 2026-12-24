@@ -19,7 +19,7 @@ from exhibit_core import claims, evidence, fingerprint, gate, ledger, masking, s
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
 MANIFEST_FIELDS = {"name", "version", "description", "author", "homepage", "repository", "license", "keywords", "icon",
-                   "privacyPolicyUrl", "categories", "tags", "contributors"}
+                   "privacyPolicyUrl", "documentationUrl", "termsOfServiceUrl", "categories", "tags", "contributors"}
 FORBIDDEN_NAMES = {"agents.md", "claude.md", "claude.local.md", "hooks.json", ".mcp.json", ".lsp.json", "monitors.json",
                    "package.json", "package-lock.json", "requirements.txt", "settings.json", "settings.local.json",
                    "pnpm-workspace.yaml", "compose.yaml", "taskfile.yml", "cmakelists.txt"}
