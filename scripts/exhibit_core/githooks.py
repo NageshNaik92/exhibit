@@ -148,7 +148,7 @@ def install(root, names=NAMES, python=None, script=None):
             done.append("Left %s as it is: it isn't Exhibit's. To add Exhibit's check, add this line to it: \"%s\" \"%s\" %s"
                         % (path.as_posix(), python, script, COMMANDS[name]))
             continue
-        path.write_text(_hook(name, python, script), encoding="utf-8", newline="\n")
+        path.write_bytes(_hook(name, python, script).encode("utf-8"))  # LF as written: sh needs it; works on 3.8
         path.chmod(0o755)
         done.append("Installed %s: %s." % (name, "a quick check that the agent's work has evidence" if name == "pre-commit"
                                             else "runs every automated test case, or the newest task's checks"))
