@@ -7,6 +7,5 @@
   "repository": "https://github.com/nageshnaik92/exhibit",
   "license": "MIT",
   "keywords": ["verification", "data-quality", "dbt", "snowflake", "evidence"],
-  "icon": "./.claude-plugin/icon.png",
-  "privacyPolicyUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#privacy"
+  "icon": "./.claude-plugin/icon.png"
 }

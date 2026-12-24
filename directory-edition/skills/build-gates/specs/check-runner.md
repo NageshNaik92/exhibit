@@ -154,8 +154,8 @@ PLACES (keep group 1, mask the rest of the match):
 
 | Text | After masking |
 |---|---|
-| `postgres://ann:hunter2@db.local/shop` | `postgres://ann:[masked]@db.local/shop` |
-| `PGPASSWORD=hunter2 psql -c x` | `PGPASSWORD=[masked] psql -c x` |
+| `postgres://ann:YOUR_PASSWORD@db.local/shop` | `postgres://ann:[masked]@db.local/shop` |
+| `PGPASSWORD=YOUR_PASSWORD psql -c x` | `PGPASSWORD=[masked] psql -c x` |
 | `Authorization: Bearer abcdef0123456789abcdef` | `Authorization: Bearer [masked]` |
 | `select count(*) from orders` | `select count(*) from orders` |
 
