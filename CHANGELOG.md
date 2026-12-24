@@ -12,6 +12,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `exhibit.py verify` and `results` no longer take a `Saved:` or `Results:` line that a check printed itself, such as from another task's verify, as the check's log or test counts. The runner hands them over directly, and keeps the line it added to each saved log in `logs/.results.json`, so a check given again or rechecked later isn't read from its own output either.
 - Exhibit refuses `git branch -D`, `-d` and `--delete`. The rule was written with `-D`, but commands are matched in lowercase, so it never matched. A branch name such as `feature-d` isn't refused.
 - Exhibit's git rules see past options that take a value, so `git -C repo push`, `git -C repo branch -D x` and `git -c core.pager=cat reset --hard` are refused like the plain commands.
+- A plain word in a Proof cell, such as `init.md`, is no longer reported as missing proof (`MISSING_PROOF`). A path counts as cited proof if it names a folder, such as `logs/02-tests.log`, or the file is in the task folder, so a made-up `logs/` or `shots/` path is still caught.
+- A log the agent cites in its result is named once in the Proof cell, not twice.
+- The ledger's speed test measures CPU time, so tests running at the same time can't fail it.
+- The plugin has one icon, `.claude-plugin/icon.png`, used by both editions; the copy in `assets/` is gone.
 - The README's demo replay is redrawn at the README's width, so its text isn't scaled down and blurred, and slower, so each part can be read. Panel 2 no longer ends with a test round line, which `verify` no longer prints.
 
 ### Changed

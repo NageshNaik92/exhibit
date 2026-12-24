@@ -10,7 +10,7 @@
   "supportUrl": "https://github.com/nageshnaik92/exhibit/issues",
   "privacyPolicyUrl": "https://github.com/nageshnaik92/exhibit#privacy",
   "license": "MIT",
-  "icon": "./assets/icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "network": { "hosts": [] },
   "hooks": "./hooks/claude-code.json",
   "keywords": ["verification", "data-quality", "dbt", "snowflake", "evidence", "hooks"]

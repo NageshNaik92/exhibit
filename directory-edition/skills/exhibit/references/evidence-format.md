@@ -47,7 +47,7 @@ The header lines, then exactly one table, then the verdict.
 **Proof files**
 - Paths are relative to the task folder, such as `q/01-keys.csv`, with no spaces.
 - Use one of these extensions: `csv`, `txt`, `log`, `png`, `jpg`, `json`, `sql`, `md`.
-- Every path in a Proof cell must exist in the task folder. Don't mention source files there, because they will be read as missing proof.
+- Every path in a Proof cell that names a folder, such as `logs/02-tests.log`, must exist in the task folder. A bare name like `init.md` counts only if that file is in the task folder, so mentioning a source file is fine, but save proof in a subfolder.
 
 **Pipes:** a `|` inside a cell splits it. Write it as `\|`.
 

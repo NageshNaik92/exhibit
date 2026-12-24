@@ -135,6 +135,21 @@ class VerifyTest(unittest.TestCase):
         (self.task / "logs" / tasks.RESULTS).unlink()  # a log saved by an older version is read as before
         self.assertEqual(tasks.saved_checks(self.task)[0][3], "Results: 7 passed, 0 failed, 0 skipped (from x.xml)")
 
+    def test_plain_words_are_not_proof_and_a_log_is_named_once(self):
+        criteria(self.task, "1. a\n   check: %s\n2. by eye\n" % OK)
+        cli(self.root, "verify")
+        self.assertIn("needs a proof file", cli(self.root, "results", "1 PASS 42", "2 PASS as notes.md says").stderr,
+                      "a bare name that isn't a file proves nothing")
+        done = cli(self.root, "results", "1 PASS it printed 42, as init.md asks · logs/01-c1.log", "2 PASS looks right · shots/2.png")
+        self.assertIn("MISSING_PROOF: row #2 cites shots/2.png", done.stdout + done.stderr, "a made-up path is still caught")
+        write(self.task / "shots" / "2.png", b"\x89PNG")
+        cli(self.root, "verify")
+        done = cli(self.root, "results", "1 PASS it printed 42, as init.md asks · logs/02-c1.log", "2 PASS looks right · shots/2.png")
+        self.assertEqual(evidence.validate_task(self.task), [], done.stdout + done.stderr)
+        rows = evidence.parse_evidence(self.task / "EVIDENCE.md").rows
+        self.assertEqual(rows[0].proof.count("logs/02-c1.log"), 1)
+        self.assertEqual(rows[0].proof_paths, ["logs/02-c1.log"], "init.md is a word here, not a proof file")
+
     def test_a_failing_command_cannot_be_called_a_pass(self):
         criteria(self.task, "1. a\n   test: %s\n2. b\n   check: %s\n" % (BAD, OK))
         done = cli(self.root, "verify")

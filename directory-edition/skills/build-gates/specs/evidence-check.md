@@ -10,7 +10,7 @@ Read as UTF-8 (skip a byte order mark). A **field** is a line `Name: value`, any
 - **Cells:** trim the line, drop one `|` at each end (not an escaped `\|`), split at `|` not after `\`, trim each cell, and turn `\|` into `|`.
 - **A row** needs 5 cells and a first cell of digits, optionally after `#`. Anything else is a malformed row.
 - **Result:** `PASS`, `FAIL` or `UNVERIFIED` in any case; or `UNVERIFIED (<reason>)`. Anything else is kept as written, and is a problem.
-- **Proof files:** in the Proof cell, remove URLs (`URL`), turn `\` into `/`, and find each path ending in one of the allowed extensions (`PROOF_PATH`), once each.
+- **Proof files:** in the Proof cell, remove URLs (`URL`), turn `\` into `/`, and find each path ending in one of the allowed extensions (`PROOF_PATH`), once each. Keep only those that hold a `/` or are a file in the task folder: a bare word such as `init.md` is text, not a citation.
 - **Fields** outside the table: `Fingerprint`, `VERDICT` (value in capitals, a trailing full stop removed, spaces made single), `Needs`, `Need to check separately` (the numbers after each `#`).
 
 ```text
@@ -66,6 +66,7 @@ If the file has a `Request:` field, criteria start after it; otherwise from the 
 | Criterion #3 with no row | `UNCOVERED_CRITERIA` |
 | Proof `logs/02-tests.log` that doesn't exist | `MISSING_PROOF` |
 | Proof `../../secret.txt` | `MISSING_PROOF`: outside the task folder |
+| Proof `as init.md says · logs/01-x.log`, with only the log in the task folder | No problem: `init.md` is text |
 | `q/01.sql` holds a `DELETE FROM` | `WRITES_DATA` |
 | A log holds a private key | `SECRET_IN_EVIDENCE` |
 | `BLOCKED` without `Needs:` | `VERDICT_MISMATCH` |

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import List
 
 from . import config, tasks, unchanged
-from .evidence import PROOF_PATH, parse_criteria, validate_task
+from .evidence import _proof_paths, counts_as_proof, parse_criteria, validate_task
 from .fingerprint import fingerprint
 
 LINE = re.compile(r"\s+(?:[-*]\s+)?`?(test|check)\s*(\[baseline\])?\s*:\s*(.+?)\s*$", re.I)
@@ -125,7 +125,7 @@ def results(root, said, task=None):
         if not says:
             raise tasks.TaskError("#%s needs %s after %s." % (match.group(1), "a reason" if result == "UNVERIFIED" else
                                                               "what the check showed", result))
-        if result == "PASS" and not row["logs"] and not PROOF_PATH.search(says):
+        if result == "PASS" and not row["logs"] and not any(counts_as_proof(task, p) for p in _proof_paths(says)):
             raise tasks.TaskError("#%s has no check that ran, so it needs a proof file, such as shots/3-export.png, or "
                                   "UNVERIFIED and why." % match.group(1))
         row["result"], row["says"] = result, says
@@ -253,7 +253,8 @@ def _write(root, task, state):
         unverified = row["result"] == "UNVERIFIED"
         check = "; ".join("`%s`" % c for c in row["checks"]) or ("—" if unverified else "Looked at the proof file")
         reason = row["says"].replace("(", "[").replace(")", "]")
-        proof = " · ".join(([] if unverified else [row["says"]]) + row["logs"]) or "—"
+        cited = set() if unverified else set(_proof_paths(row["says"]))  # a log the agent cited is named once
+        proof = " · ".join(([] if unverified else [row["says"]]) + [log for log in row["logs"] if log not in cited]) or "—"
         lines.append("| %s | %s | %s | %s | %s |" % tuple(
             cell.replace("|", "\\|") for cell in (number, row["criterion"], check,
                                                  "UNVERIFIED (%s)" % reason if unverified else row["result"], proof)))
