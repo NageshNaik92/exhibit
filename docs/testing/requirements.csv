@@ -38,3 +38,4 @@ REQ-036,"Fix the false MISSING_PROOF for plain words like init.md, name a cited 
 REQ-037,Fix the CI failure: exhibit.py hooks install fails on Python 3.8 and 3.9 because Path.write_text takes newline only from 3.10.,User request,Active,Nagesh Naik,2026-12-24
 REQ-038,"make the directory edition's README better for people who install it, add fitting keywords from the repo's topics, and fill in the listing's links except support",User request,Active,Nagesh Naik,2026-12-24
 REQ-039,"change the start outline so the ""tests still pass"" criterion runs the tests that cover the change, not the whole suite, in the main plugin and the directory edition",User request,Active,Nagesh Naik,2026-12-24
+REQ-040,fix the CI failure test_body_is_short: skills/exhibit/SKILL.md was 7310 bytes against a 7168 limit,User request,Active,Nagesh Naik,2026-12-24
