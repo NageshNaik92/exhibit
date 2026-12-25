@@ -4,8 +4,11 @@
   "description": "Prove agent work before it's called done, data first: frozen criteria, fresh checks and an evidence table. Can build Exhibit's stop gate, ledger and limits in your project, with your approval.",
   "author": { "name": "Nagesh Naik", "url": "https://github.com/nageshnaik92" },
   "homepage": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition",
+  "documentationUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#how-to-use-it",
   "repository": "https://github.com/nageshnaik92/exhibit",
   "license": "MIT",
-  "keywords": ["verification", "data-quality", "dbt", "snowflake", "evidence"],
-  "icon": "./.claude-plugin/icon.png"
+  "keywords": ["verification", "evidence", "agent-verification", "agent-quality", "agent-skills", "agentic-engineering", "agentic-ai", "ai-agents", "data-quality", "dbt", "snowflake", "duckdb"],
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#privacy",
+  "termsOfServiceUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#terms-of-use"
 }

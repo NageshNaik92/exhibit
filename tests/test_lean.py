@@ -267,6 +267,12 @@ class StartFactsTest(unittest.TestCase):
         self.assertIn("equals the source's total, with no join or filter", tasks.start(root, "y", by="T")[1])
         self.assertIn("If this changes data, it isn't small", tasks.start(root, "z", by="T", small=True)[1])
 
+    def test_the_small_outline_asks_for_the_tests_that_cover_the_change(self):
+        outline = tasks.start(temp_repo(self), "z", by="T", small=True)[1]
+        self.assertIn("2. The tests that cover the change still pass", outline)
+        self.assertIn("only the tests for the files you change; verify --full runs the whole suite", outline)
+        self.assertNotIn("the project's test command", outline)
+
 
 class LimitsTest(GateCase):
     def setUp(self):

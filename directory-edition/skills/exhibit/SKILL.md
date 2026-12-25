@@ -27,7 +27,7 @@ Write `CRITERIA.md` from [templates/CRITERIA.md](templates/CRITERIA.md): numbere
 3. The orders page shows an Export button, top right, at desktop and phone sizes
 ```
 
-- `test:` is a command that fails when the criterion is false. Prefer it.
+- `test:` is a command that fails when the criterion is false. Prefer it. For what must not break, name the tests that cover the files you change, not the whole suite: the full run is for when the user asks, or before a release (step 4).
 - `check:` shows something you have to read. One query can serve several criteria: repeat the same line.
 - `[baseline]` means: also run it before the edit.
 - `[keep]` marks a criterion that should stay true whatever new data arrives.

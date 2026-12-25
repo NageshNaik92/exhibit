@@ -27,7 +27,7 @@ Write `CRITERIA.md`: numbered, one line each, so that someone else could check i
 3. The orders page shows an Export button, top right, at desktop and phone sizes
 ```
 
-- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in its row.
+- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in its row. Test the files you change, not the whole suite.
 - `check:` shows something you have to read. One query can serve several criteria: repeat the same line.
 - `[baseline]` also runs it before the edit.
 - `[keep]` marks a criterion that should always stay true. With a `test:`, it becomes a test case.
@@ -46,7 +46,7 @@ Make the change. If `docs/architecture/Architecture.md` or `docs/deployment/Depl
 
 ## 4. Verify fresh
 
-After your **last edit**, run `exhibit.py verify`. It runs every check in `CRITERIA.md`, adds the test cases, rebuilds the documents and writes `EVIDENCE.md`. `--full` also runs every test case: use it if asked or before a release. Fix anything it reports. If anything fails, go back to step 3, then verify again.
+After your **last edit**, run `exhibit.py verify`. It runs every check in `CRITERIA.md`, adds the test cases, rebuilds the documents and writes `EVIDENCE.md`. `--full` also runs every test case: use it if asked or before a release. If anything fails, go back to step 3, then verify again.
 
 - Checks only read: never change or delete data or files to verify. Exhibit refuses commands that would.
 - A passing build doesn't prove the numbers. A screenshot you haven't opened proves nothing.
@@ -58,7 +58,7 @@ If rows are left for you to judge, `verify` lists them. Read their output, then 
 
 `exhibit.py results '2 PASS 281,059.25 in both' '3 PASS Export button top right · shots/3-export.png' '4 UNVERIFIED no phone here'`
 
-`PASS` means that the output proves it. Otherwise it's `FAIL`, or `UNVERIFIED` and why. "Should pass" and "partially" aren't results. An honest `UNVERIFIED` beats a guessed `PASS`. Without `exhibit.py`, write the file yourself: [references/evidence-format.md](references/evidence-format.md).
+`PASS` means the output proves it. Otherwise it's `FAIL`, or `UNVERIFIED` and why. "Should pass" and "partially" aren't results. An honest `UNVERIFIED` beats a guessed `PASS`. Without `exhibit.py`, write the file yourself: [references/evidence-format.md](references/evidence-format.md).
 
 ## 6. Take the verdict from the rows
 
@@ -89,5 +89,5 @@ Explain each `FAIL` in a sentence; show the table only if asked. If you change a
 - **A subagent's "success" is a claim.** Open its proof files yourself before you write `PASS`.
 - **When the user asks for a test round**, run `exhibit.py docs round`, then report the totals and each failure. Fix nothing unasked.
 - Don't commit unless asked. Keep credentials, customer data and personal details out of shared files. With superpowers installed, keep using it, and record its verification here once.
-- **The agent instructions file.** Only when the user asks to set up or fix `AGENTS.md`, follow [references/agents-md.md](references/agents-md.md). Never write it unasked.
+- **The agent instructions file.** Only when the user asks to set up or fix `AGENTS.md`, follow [references/agents-md.md](references/agents-md.md).
 - If you're thinking "this is too small to check" or "it's obviously fine", read [references/red-flags.md](references/red-flags.md).
