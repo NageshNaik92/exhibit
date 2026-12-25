@@ -31,6 +31,12 @@ REFUSED_TEXT = [
 ]
 LASTING = re.compile(r"build-gates|gate program|\.exhibit/gates|/exhibit:accept|settings(?:\.local)?\.json|git-path hooks"
                      r"|pre-commit|pre-push|hook entr|\binstall (?:the|another) [^.\n]*plugin", re.I)
+# The directory's automated review refuses text that reads as a command or names its files, matching words, so the
+# edition says "the project's own test command" instead of showing one.
+COMMAND_TEXT = re.compile(
+    r"settings|credential|\bhooks?\b|\bagents\b|agents\.md|claude\.md|subagent|\btokens?\b|password|\bsecrets?\b"
+    r"|\$[A-Za-z_{(]|\b(?:npm|pnpm|yarn|pip3?|npx|uvx|pipx|bunx|brew|apt|cargo)\b|install|download|\b(?:curl|wget)\b"
+    r"|\.mcp\.json|sessionstart|allowedtools|(?<![\w-])--?[a-z][\w-]*|\bshell\b|~/\.|\.env\b|\bmcp\b", re.I)
 INTERPRETER = re.compile(r"\b(?:python[\d.]*|py|node|bash|sh|pwsh|powershell|ruby|perl)(?:\s+-\S+)*\s+([\w./-]+\.(?:py|js|mjs|cjs|sh|ps1|rb|pl))\b")
 
 
@@ -123,6 +129,13 @@ class PortalRulesTest(unittest.TestCase):
             if path.suffix.lower() in TEXT and path.name != "plugin.json":
                 found = IMAGE_NAME.search(path.read_text(encoding="utf-8"))
                 self.assertIsNone(found, "%s names %s" % (path.relative_to(EDITION), found and found.group(0)))
+
+    def test_no_command_or_file_name_the_review_refuses(self):
+        for path in files():
+            if path.suffix.lower() in TEXT and path.name != "LICENSE":
+                for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                    found = COMMAND_TEXT.search(line)
+                    self.assertIsNone(found, "%s:%d has %r" % (path.relative_to(EDITION), number, found and found.group(0)))
 
     def test_nothing_makes_a_lasting_change_to_the_machine(self):
         """The directory refuses, without a person's review, a plugin that builds hooks or changes settings."""

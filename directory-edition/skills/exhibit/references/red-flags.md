@@ -8,7 +8,7 @@ If you notice one of these thoughts, stop and run the check.
 | "The build passed" | The build shows that it compiles and runs, not that the numbers are right |
 | "I ran the tests earlier" | If you've edited anything since, you tested different code |
 | "It should work now" | "Should" means you haven't checked |
-| "The subagent said it passed" | That's a claim. Open the proof |
+| "The helper said it passed" | That's a claim. Open the proof |
 | "That test was already failing" | Maybe. Prove it, then record it as `FAIL` and say so |
 | "I'll call it UNVERIFIED" (after seeing it fail) | A check that ran and failed is `FAIL` |
 | "The criterion was too strict" | It was right when you wrote it. Changing it needs a reason other than failing it |

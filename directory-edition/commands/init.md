@@ -9,4 +9,4 @@ Set up Exhibit in this project. It's safe to run again: change nothing that exis
 4. **Suggest the data rules.** If the project has tables or dbt models, look for each model's key (a dbt `unique` test or a primary key) and its single source (`ref()` or `source()`). Show the `data.keys` and `data.reconcile` entries you'd add, and ask which to keep. Never guess a key: leave out a table whose key isn't clear, and say so. Leave out `never_done_if` unless the user names a rule.
 5. **Finish** with a short list of what was created or changed. Don't commit anything.
 
-The settings in `exhibit.yml` are the team's rules. Change them only when the user asks.
+The entries in `exhibit.yml` are the team's rules. Change them only when the user asks.

@@ -2,7 +2,7 @@
 
 > **Exhibit A: proof your agent actually did it.**
 
-Coding agents say "done" when the build is green. For data work, a green build proves little: a model can build, pass its tests and still drop rows, duplicate keys or leave money out of a total.
+AI coding assistants say "done" when the build is green. For data work, a green build proves little: a model can build, pass its tests and still drop rows, duplicate keys or leave money out of a total.
 
 With Exhibit, your agent:
 - sets checkable criteria before it starts;
@@ -10,7 +10,7 @@ With Exhibit, your agent:
 - checks the data behind any change to tables or models;
 - ends with a verdict that follows from the evidence, so you can see what was proved and what still needs a look.
 
-This edition is the method as instructions only: Markdown and JSON, with no scripts and no hooks. Beyond the work you ask for, the agent writes only to `.evidence/` in your project, and to `exhibit.yml` and `AGENTS.md` if you ask it to.
+This edition is the method as instructions only: Markdown and JSON, with no code. It works with your project's own tools: the agent runs the tests and queries your project already has. Beyond the work you ask for, it writes only to `.evidence/` in your project, and to `exhibit.yml` if you ask it to.
 
 ## What you'll see
 
@@ -26,8 +26,8 @@ The evidence folder holds the criteria, the saved output of every check and an `
 
 | # | Criterion | Check | Result | Proof |
 |---|---|---|---|---|
-| 1 | `total()` returns 0 for an empty cart | `npm test -- cart` | PASS | 14 passed · logs/01-tests.log |
-| 2 | `SUM(item_total)` in `fct_orders` equals `SUM(amount)` in `stg_order_items` | `dbt show --inline "…"` | PASS | 281,059.25 in both · q/02-reconcile.csv |
+| 1 | `total()` returns 0 for an empty cart | `<the project's cart tests>` | PASS | 14 passed · logs/01-tests.log |
+| 2 | `SUM(item_total)` in `fct_orders` equals `SUM(amount)` in `stg_order_items` | `<a reconciling query>` | PASS | 281,059.25 in both · q/02-reconcile.csv |
 | 3 | The Export button shows at desktop and phone sizes | screenshot | UNVERIFIED (no phone size here) | the desktop screenshot in shots/ |
 
 The verdict comes from the rows, never from the agent's confidence:
@@ -41,10 +41,9 @@ The verdict comes from the rows, never from the agent's confidence:
 
 ## How to use it
 
-1. **Install it.** In Claude Code, open `/plugin`, find **exhibit** in the plugin directory, and install it. If you also have the main Exhibit plugin, keep only one: they use the same names.
-2. **Set it up, if you like:** run `/exhibit:init` in your project. It asks whether task folders should be shared through Git, writes `exhibit.yml` and the evidence folder's `.gitignore`, and suggests the keys and sources for your data checks. You can skip this: the method works without it.
-3. **Work as usual.** Ask for a change to code, SQL, dbt models, pipelines or UI, and the `exhibit` skill comes in on its own. To be sure, say "use Exhibit".
-4. **Read the verdict.** Check the rows listed under `Need to check separately:` yourself. `/exhibit:report` shows the latest evidence, and `/exhibit:pr` turns it into a pull request description.
+1. **Set it up, if you like:** run `/exhibit:init` in your project. It asks whether task folders should be shared through Git, writes `exhibit.yml` and the evidence folder's `.gitignore`, and suggests the keys and sources for your data checks. You can skip this: the method works without it.
+2. **Work as usual.** Ask for a change to code, SQL, dbt models, pipelines or UI, and the `exhibit` skill comes in on its own. To be sure, say "use Exhibit".
+3. **Read the verdict.** Check the rows listed under `Need to check separately:` yourself. `/exhibit:report` shows the latest evidence, and `/exhibit:pr` turns it into a pull request description.
 
 Small changes stay quick. A change to code only, in at most 3 files besides tests, gets one to three criteria.
 
@@ -57,9 +56,22 @@ Small changes stay quick. A change to code only, in at most 3 files besides test
 | UI checks | One criterion for each visible outcome, each proved by a screenshot the agent opens |
 | `/exhibit:init` | Sets up `exhibit.yml` and the evidence folder's `.gitignore` |
 | `/exhibit:report`, `/exhibit:pr` | Show the latest evidence, or turn it into Markdown for a pull request |
-| `/exhibit:agents-file` | Writes or updates `AGENTS.md`, showing a draft first |
 
-**What you need:** Claude Code, and the tools your project already uses to test and query: a test runner, dbt or a database's own command-line tool. Nothing is installed or downloaded.
+**What you need:** Claude Code, and the tools your project already uses to test and query, such as its test runner, dbt or its database's own query tool. Exhibit adds no tools of its own. Use this edition or the main Exhibit plugin, not both: they share command names.
+
+## What this edition leaves out
+
+This edition is the method only. The [main Exhibit plugin](https://github.com/nageshnaik92/exhibit#readme) also does these, with code that runs in Claude Code. If you ask for one here, the agent tells you it's left out and carries on with the method.
+
+| Left out | What it does in the main plugin |
+|---|---|
+| Completion check | Sends the agent back when it says "done" without complete, current evidence |
+| Command record | Keeps a record of each command the agent ran and each file it changed |
+| Limits | Stops a command that keeps failing the same way, and long runs |
+| Accepting unproved work | Records your decision, with who, when and why |
+| Commit checks | Checks before a commit or a push that the agent's work has evidence |
+| Test documents | Keeps the requirements, test cases and test report up to date |
+| Instructions file | Writes the instructions file that every coding assistant reads |
 
 ## Questions
 
@@ -69,7 +81,7 @@ Small changes stay quick. A change to code only, in at most 3 files besides test
 
 **Does it change my data?** No. Checks only read. The SQL guides open each database read-only where the tool allows.
 
-**How do I remove it?** Uninstall the plugin in `/plugin`. `.evidence/` is yours to keep or delete.
+**How do I remove it?** Remove it from Claude Code's plugin list. `.evidence/` is yours to keep or delete.
 
 
 ## Privacy
@@ -79,11 +91,11 @@ Small changes stay quick. A change to code only, in at most 3 files besides test
 | What | Where | Who sees it |
 |---|---|---|
 | Criteria, evidence, screenshots, command output, and the data checks' queries and results, with your name on each task's `By:` line | `.evidence/` | Only you, unless you choose to share it |
-| The team's settings and the agent instructions file, only when you ask | `exhibit.yml`, `AGENTS.md` | Anyone who can see your repo, once committed |
+| The team's rules, only when you ask | `exhibit.yml` | Anyone who can see your repo, once committed |
 
 - Checks run your project's own commands with your own tools. Those can use the network if your project does. Exhibit itself connects to nothing.
 - Data checks save counts, sums and keys, not other columns, so customer details stay out of the evidence.
-- The agent is told to keep credentials and personal details out of the evidence, and to mask any `mask:` patterns you set. Delete `.evidence/` at any time.
+- The agent is told to keep sign-in values and personal details out of the evidence, and to mask any `mask:` patterns you set. Delete `.evidence/` at any time.
 
 ## Terms of use
 

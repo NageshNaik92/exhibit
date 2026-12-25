@@ -1,6 +1,6 @@
 # SQL Server
 
-Also Azure SQL, Azure Synapse and Microsoft Fabric. Run it with `sqlcmd -S <server> -d <database> -E -b -W -s "," -Q "<query>"`. `-E` signs in with your Windows account; use `-G` for Microsoft Entra ID instead. `-b` makes a failed query return an error code. Never use `-P` with a password. Use a login that can only read, if there is one.
+Also Azure SQL, Azure Synapse and Microsoft Fabric. Run it with the project's own SQL Server tool, signed in with your Windows account or Microsoft Entra ID, never with a sign-in value typed into the command. Make sure a failed query returns an error code, and save the output as CSV. Use a login that can only read, if there is one.
 
 Use `COUNT_BIG`, not `COUNT`: `COUNT` fails on a table with more than about 2.1 billion rows.
 
@@ -51,7 +51,7 @@ SELECT SUM(CAST(amount AS DECIMAL(38, 2))) AS total FROM analytics.fct_orders
 
 The `CAST` stops a large total from overflowing.
 
-**D7:** `dbt build --select fct_orders+` with the `dbt-sqlserver` or `dbt-fabric` adapter, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`) with the `dbt-sqlserver` or `dbt-fabric` adapter, against your development target.
 
 **Hash instead of keys,** for big tables: `SELECT CHECKSUM_AGG(CHECKSUM(order_id)) AS key_hash, COUNT_BIG(*) AS row_count FROM analytics.fct_orders`, run on both sides. Different results prove the keys differ. Equal results make it very likely they're the same, so say it's a hash comparison in the Proof cell.
 

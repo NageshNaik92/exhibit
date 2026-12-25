@@ -1,6 +1,6 @@
 # Snowflake
 
-Run it with the Snowflake CLI, `snow sql -q "<query>"`, or SnowSQL, `snowsql -q "<query>" -o output_format=csv -o header=true -o friendly=false -o timing=false`. Use a role that can only read, if there is one. Name tables in full, as `database.schema.table`, so the check reads the table you changed.
+Run it with the project's own Snowflake tool, signed in the way the project already signs in, with the output as CSV with a header. Use a role that can only read, if there is one. Name tables in full, as `database.schema.table`, so the check reads the table you changed.
 
 ```sql
 -- D1 row count
@@ -47,7 +47,7 @@ SELECT COUNT(*) - COUNT(discount) AS discount_nulls FROM analytics.dev.fct_order
 SELECT SUM(amount) AS total FROM analytics.dev.fct_orders
 ```
 
-**D7:** `dbt build --select fct_orders+`, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`), against your development target.
 
 **Hash instead of keys,** for big tables: `SELECT HASH_AGG(order_id) AS key_hash, COUNT(*) AS row_count FROM analytics.dev.fct_orders`, run on both sides. `HASH_AGG` ignores row order, so equal results mean the same keys, almost certainly.
 

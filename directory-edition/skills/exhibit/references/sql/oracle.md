@@ -1,6 +1,6 @@
 # Oracle
 
-Run a query file with `sqlplus -S -L /@analytics @q/01-d1-fct_orders.sql`, or with SQLcl, `sql -S /@analytics @q/01-d1-fct_orders.sql`. `/@analytics` signs in through an Oracle wallet or the operating system. Never put a password after the `/`. Start each file so it can only read, and end it with `EXIT`:
+Run a query file from `q/` with the project's own SQL*Plus or SQLcl, signed in through an Oracle wallet or the operating system, the way the project already signs in, never with a sign-in value typed into the command. Start each file so it can only read, and end it with `EXIT`:
 
 ```
 SET MARKUP CSV ON
@@ -62,7 +62,7 @@ SELECT COUNT(*) - COUNT(discount) AS discount_nulls FROM analytics.fct_orders
 SELECT SUM(amount) AS total FROM analytics.fct_orders
 ```
 
-**D7:** `dbt build --select fct_orders+` with the `dbt-oracle` adapter, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`) with the `dbt-oracle` adapter, against your development target.
 
 **Hash instead of keys,** for big tables: `SELECT SUM(ORA_HASH(order_id)) AS key_hash, COUNT(*) AS row_count FROM analytics.fct_orders`, run on both sides. Different results prove the keys differ. Equal results make it likely they're the same, so say it's a hash comparison in the Proof cell.
 

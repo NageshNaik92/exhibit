@@ -1,6 +1,6 @@
 # DuckDB
 
-Run it with `duckdb -readonly -csv <file>.duckdb -c "<query>"`. `-readonly` makes sure a check can't change anything. Close any other program that has the file open for writing first, or DuckDB will refuse to open it.
+Run it with the project's DuckDB tool, with the database file opened read-only and the output as CSV. Opening it read-only makes sure a check can't change anything. Close any other program that has the file open for writing first, or DuckDB will refuse to open it.
 
 ```sql
 -- D1 row count
@@ -47,7 +47,7 @@ SELECT COUNT(*) - COUNT(discount) AS discount_nulls FROM fct_orders
 SELECT SUM(amount) AS total FROM fct_orders
 ```
 
-**D7:** `dbt build --select fct_orders+` with the `dbt-duckdb` adapter.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`) with the `dbt-duckdb` adapter.
 
 **Hash instead of keys,** for big tables: `SELECT bit_xor(hash(order_id)) AS key_hash, COUNT(*) AS row_count FROM fct_orders`, run on both sides. Equal hashes and counts mean the same keys, almost certainly.
 

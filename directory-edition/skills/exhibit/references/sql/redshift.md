@@ -1,6 +1,6 @@
 # Amazon Redshift
 
-Redshift accepts Postgres connections, so run it with `psql -X --csv -h <cluster endpoint> -p 5439 -d <database> -c "<query>"`. Sign in with `~/.pgpass`, or with temporary credentials from `aws redshift get-cluster-credentials`, never a password in the command. Use a user that can only read, if there is one. `--csv` needs psql 12 or later on your computer.
+Redshift accepts Postgres connections, so run it with the project's own Postgres or Redshift tool, connected the way the project already connects, never with a sign-in value typed into the command, and with the output as CSV. Use a user that can only read, if there is one.
 
 ```sql
 -- D1 row count
@@ -49,7 +49,7 @@ SELECT SUM(amount) AS total FROM analytics.fct_orders
 
 Redshift doesn't enforce primary keys or unique constraints: it records them but allows duplicates. So a declared key is the right one to check, but never a reason to skip D2.
 
-**D7:** `dbt build --select fct_orders+` with the `dbt-redshift` adapter, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`) with the `dbt-redshift` adapter, against your development target.
 
 **Hash instead of keys,** for big tables: `SELECT SUM(CAST(CHECKSUM(order_id) AS DECIMAL(38, 0))) AS key_hash, COUNT(*) AS row_count FROM analytics.fct_orders`, run on both sides. Different results prove the keys differ. Equal results make it likely they're the same, so say it's a hash comparison in the Proof cell.
 

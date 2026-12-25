@@ -7,7 +7,7 @@
   "documentationUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#how-to-use-it",
   "repository": "https://github.com/nageshnaik92/exhibit",
   "license": "MIT",
-  "keywords": ["verification", "evidence", "agent-verification", "agent-quality", "agent-skills", "agentic-engineering", "agentic-ai", "ai-agents", "data-quality", "dbt", "snowflake", "duckdb"],
+  "keywords": ["verification", "evidence", "agent-verification", "agent-quality", "agent-skills", "agentic-engineering", "agentic-ai", "data-quality", "dbt", "snowflake", "duckdb"],
   "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#privacy",
   "termsOfServiceUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#terms-of-use"
