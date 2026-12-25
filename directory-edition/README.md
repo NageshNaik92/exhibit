@@ -28,7 +28,7 @@ The evidence folder holds the criteria, the saved output of every check and an `
 |---|---|---|---|---|
 | 1 | `total()` returns 0 for an empty cart | `npm test -- cart` | PASS | 14 passed · logs/01-tests.log |
 | 2 | `SUM(item_total)` in `fct_orders` equals `SUM(amount)` in `stg_order_items` | `dbt show --inline "…"` | PASS | 281,059.25 in both · q/02-reconcile.csv |
-| 3 | The Export button shows at desktop and phone sizes | screenshot | UNVERIFIED (no phone size here) | shots/3-desktop.png |
+| 3 | The Export button shows at desktop and phone sizes | screenshot | UNVERIFIED (no phone size here) | the desktop screenshot in shots/ |
 
 The verdict comes from the rows, never from the agent's confidence:
 

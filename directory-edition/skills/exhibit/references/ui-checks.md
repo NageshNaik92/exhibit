@@ -26,14 +26,14 @@ Never install a browser or Playwright without asking.
 
 ## 3. Take one screenshot per criterion
 
-- Save it as `shots/<criterion number>-<what it shows>.png` in the task folder.
+- Save it in `shots/` in the task folder, named `<criterion number>-<what it shows>`, in the format your screenshot tool writes.
 - Make the state visible. For "shows an error when the email is empty", the picture must show the error, not the empty form.
 - Add one at a phone's size when the criterion mentions phones or the change affects the layout.
 - Use demo data. Never take a picture of secrets or real customer records.
 
 ## 4. Look at it
 
-Open each picture and write in the Proof cell what you can see, not what you expected: `Export button visible top right, above the table · shots/01-export.png`.
+Open each picture and write in the Proof cell what you can see, not what you expected: `Export button visible top right, above the table · <the screenshot's path in shots/>`.
 
 Look for what would make it wrong: a spinner, an error, a sign-in page, missing styles, cut-off text, the old version. A saved file only proves that a picture was taken. If the picture doesn't show the criterion, the row isn't a `PASS`.
 

@@ -94,7 +94,7 @@ By: Sam Lee
 
 | # | Criterion | Check | Result | Proof |
 |---|-----------|-------|--------|-------|
-| 1 | Orders page shows an Export button | screenshot of http://localhost:3000/orders | PASS | Export button visible top right · shots/01-export.png |
+| 1 | Orders page shows an Export button | screenshot of http://localhost:3000/orders | PASS | Export button visible top right · the screenshot in shots/ |
 | 2 | Existing tests pass | `npm test` | PASS | exit code 0, 48 passed · logs/02-tests.log |
 | 3 | Button is usable on a phone | screenshot | UNVERIFIED (no mobile viewport available) | — |
 
