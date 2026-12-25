@@ -7,8 +7,6 @@ description: Use on any task that changes code, SQL, dbt models, pipelines or UI
 
 **No "done", "fixed", "works", "passes" or ✅ without an `EVIDENCE.md` that covers every criterion, checked after your last edit.** Skip this only when the task changes no files and no data.
 
-**The gate program.** If the project has `.exhibit/gates/GATES.md`, the project has built Exhibit's gates (the build-gates skill does this). That file lists the gate program's commands: use its `fingerprint`, `run` and `check` commands where the steps below say so. If there's no such file, do those steps by hand as described. Never build or change the gates unless the user asks.
-
 ## 1. Start, and freeze the criteria
 
 Before your first edit (reading code first is fine), make the task folder at the repo root: `.evidence/<YYYYMMDD-HHMM>-<who>-<short-slug>/`, such as `.evidence/20261213-0930-priya-shah-order-totals/`, with `q/`, `shots/` and `logs/` inside. Use local time. If `.evidence/.gitignore` doesn't exist, write it from [templates/evidence-gitignore.md](templates/evidence-gitignore.md). If the project has `exhibit.yml`, read it and follow it: it holds the team's rules ([references/config.md](references/config.md)).
@@ -46,7 +44,7 @@ Make the change. If `docs/architecture/Architecture.md` or `docs/deployment/Depl
 
 ## 4. Verify fresh
 
-After your **last edit**, run every check in `CRITERIA.md` again and save each output in the task folder with its exit code, as [references/evidence-format.md](references/evidence-format.md) shows. With the gate program, use its `run` command: it refuses commands that would change data and masks secrets. If a check fails, go back to step 3, then run all the checks again. That checks the change. When asked, or before a release, run every `[keep]` test from every task too: the gate program's `prepush` command does it, as does its pre-push hook.
+After your **last edit**, run every check in `CRITERIA.md` again and save each output in the task folder with its exit code, as [references/evidence-format.md](references/evidence-format.md) shows. If a check fails, go back to step 3, then run all the checks again. That checks the change. When asked, or before a release, run every `[keep]` test from every task too.
 
 - Checks only read: never change or delete data or files to verify.
 - A passing build doesn't prove the numbers. A screenshot you haven't opened proves nothing.
@@ -54,9 +52,9 @@ After your **last edit**, run every check in `CRITERIA.md` again and save each o
 
 ## 5. Write EVIDENCE.md
 
-Remove any temporary files your checks left behind. Then the fingerprint: with the gate program, use its `fingerprint` command and copy what it prints. Without it, write `Fingerprint: UNAVAILABLE`. Never make one up or work one out yourself.
+Remove any temporary files your checks left behind. Then write `Fingerprint: UNAVAILABLE`. Never make one up or work one out yourself.
 
-Write `EVIDENCE.md` from [templates/EVIDENCE.md](templates/EVIDENCE.md), one row per criterion with the same numbers, in the format in [references/evidence-format.md](references/evidence-format.md). `PASS` means that the output proves it. Otherwise it's `FAIL`, or `UNVERIFIED (<why>)`. "Should pass" and "partially" aren't results. An honest `UNVERIFIED` beats a guessed `PASS`. With the gate program, run its `check` command and fix what it reports.
+Write `EVIDENCE.md` from [templates/EVIDENCE.md](templates/EVIDENCE.md), one row per criterion with the same numbers, in the format in [references/evidence-format.md](references/evidence-format.md). `PASS` means that the output proves it. Otherwise it's `FAIL`, or `UNVERIFIED (<why>)`. "Should pass" and "partially" aren't results. An honest `UNVERIFIED` beats a guessed `PASS`.
 
 ## 6. Take the verdict from the rows
 
@@ -81,7 +79,7 @@ Explain each `FAIL` in a sentence; show the table only if asked. If you change a
 
 ## Rules
 
-- **When the gates stop you** with a message starting `Exhibit:`, fix what it names. Don't reword your message to get past it. Only the user can accept unproved work, with `/exhibit:accept` and a reason. Never run that command, write to `.evidence/.ledger/` or `docs/testing/accepted/`, loosen `exhibit.yml`, or press the user to accept.
+- **Only the user can accept unproved work.** Never loosen `exhibit.yml` to get past a check, or press the user to accept.
 - **When you're stuck**, don't lower the bar or loop: write `BLOCKED` with a `Needs:` line, such as `Needs: read access to the ANALYTICS.RAW schema`.
 - **A subagent's "success" is a claim.** Open its proof files yourself before you write `PASS`.
 - Don't commit unless asked. Keep credentials, customer data and personal details out of shared files.

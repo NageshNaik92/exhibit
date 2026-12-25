@@ -93,7 +93,7 @@ Exhibit doesn't connect to any database itself. The agent runs each query with t
 | Read-only guard | Recognises commands and SQL that would change or delete data. Rounds, captures and `exhibit.py run` refuse them, and `validate` reports saved SQL that writes | `safety.py` |
 | Running commands | Run the project's commands, with a time limit, and remove private paths from the output | `shell.py` |
 | Packaging | One manifest for each agent that has a plugin format | `.claude-plugin/`, `.cursor-plugin/`, `.agents/` |
-| Directory edition | The method as Markdown and JSON only, for catalogs that take no scripts or hooks. Its `build-gates` skill has the user's agent build the gates in the user's project, from specs whose cases and patterns are tested against this code | `directory-edition/`, `tests/test_directory_edition.py` |
+| Directory edition | The method as Markdown and JSON only, for catalogs that take no scripts or hooks. It has no gates and changes nothing on the user's machine beyond the task's own files | `directory-edition/`, `tests/test_directory_edition.py` |
 | Git hooks | Installed only on request. pre-commit compares the files with the newest evidence and the ledger, with no tests; pre-push runs every automated test case as an unrecorded round, leaving `docs/` as it was | `scripts/exhibit_core/githooks.py`, `tests/test_githooks.py` |
 | Demo project | A dbt project on DuckDB with made-up data, for trying Exhibit. One script sets it up in a folder of its own and another starts it again. It isn't part of the plugin's code | `examples/duckdb-orders/` |
 

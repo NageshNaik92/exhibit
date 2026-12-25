@@ -10,7 +10,7 @@ With Exhibit, your agent:
 - checks the data behind any change to tables or models;
 - ends with a verdict that follows from the evidence, so you can see what was proved and what still needs a look.
 
-This edition is the method as instructions only: Markdown and JSON, with no scripts and no hooks. If you want code in your project to hold the agent to it, its `build-gates` skill can build Exhibit's gates there, with your approval at each step.
+This edition is the method as instructions only: Markdown and JSON, with no scripts and no hooks. Beyond the work you ask for, the agent writes only to `.evidence/` in your project, and to `exhibit.yml` and `AGENTS.md` if you ask it to.
 
 ## What you'll see
 
@@ -41,7 +41,7 @@ The verdict comes from the rows, never from the agent's confidence:
 
 ## How to use it
 
-1. **Install it.** In Claude Code, open `/plugin`, find **exhibit** in the plugin directory, and install it. Don't install this edition and the main Exhibit plugin together: they use the same names.
+1. **Install it.** In Claude Code, open `/plugin`, find **exhibit** in the plugin directory, and install it. If you also have the main Exhibit plugin, keep only one: they use the same names.
 2. **Set it up, if you like:** run `/exhibit:init` in your project. It asks whether task folders should be shared through Git, writes `exhibit.yml` and the evidence folder's `.gitignore`, and suggests the keys and sources for your data checks. You can skip this: the method works without it.
 3. **Work as usual.** Ask for a change to code, SQL, dbt models, pipelines or UI, and the `exhibit` skill comes in on its own. To be sure, say "use Exhibit".
 4. **Read the verdict.** Check the rows listed under `Need to check separately:` yourself. `/exhibit:report` shows the latest evidence, and `/exhibit:pr` turns it into a pull request description.
@@ -57,69 +57,33 @@ Small changes stay quick. A change to code only, in at most 3 files besides test
 | UI checks | One criterion for each visible outcome, each proved by a screenshot the agent opens |
 | `/exhibit:init` | Sets up `exhibit.yml` and the evidence folder's `.gitignore` |
 | `/exhibit:report`, `/exhibit:pr` | Show the latest evidence, or turn it into Markdown for a pull request |
-| `/exhibit:accept <why>` | Accepts unproved work, once the accept gate is built |
 | `/exhibit:agents-file` | Writes or updates `AGENTS.md`, showing a draft first |
-| `build-gates` skill | Builds the gates below in your project, only when you ask: `/exhibit:build-gates` |
 
-**What you need:** Claude Code, and the tools your project already uses to test and query: a test runner, dbt or a database's own command-line tool. The gates also need Python 3.8 or later, or Node. Nothing else is installed or downloaded.
-
-## The gates (optional)
-
-Without the gates, the agent follows the method by agreement. With them, code in your project checks its work. `/exhibit:build-gates` builds whichever you choose:
-
-| Gate | What it does |
-|---|---|
-| Stop gate | Sends the agent back when it says "done" without complete, current evidence. That covers: no evidence; files changed since; a cited command that never ran; proof older than the last edit; criteria changed silently; or a verdict that doesn't follow from the rows. You choose whether it sends the agent back at most 3 times per request, or only warns |
-| Ledger | Records each command the agent ran and each file it changed, with output kept only as hashes, so the stop gate checks what really happened |
-| Limits | Stops a command that keeps failing the same way. After 400 commands and edits in one request, tells the agent to stop and report. Warns about going in circles or about a token budget |
-| Accept | Records your decision to accept unproved work, with who, when and why, in `docs/testing/accepted/` |
-| Fingerprint | Tells whether files changed after the checks |
-| Evidence check | Checks `EVIDENCE.md`: every criterion covered, proof files present, results allowed, the verdict right, no secrets and no SQL that writes |
-| Check runner | Runs a check and saves its output with the exit code. Refuses commands that would change or delete data, masks secrets, and skips a check when nothing has changed |
-| Commit hooks | Two Git hooks, which Git runs whoever commits. pre-commit is a quick check, with no tests, that the agent's work has evidence; a person's own commits are never stopped. pre-push runs every `[keep]` test from every task, the full check that day-to-day verifying leaves out |
-
-How it works:
-1. It asks which gates to build, and whether the hooks go in the team's settings or only yours.
-2. Your agent writes the gate program in `.exhibit/gates/`, using only the standard library of Python or Node.
-3. It tests the program against every conformance case in the specs. The specs give exact patterns and messages, so every build behaves the same way.
-4. It shows you the exact settings change and writes it only after your yes.
-5. If you chose the commit hooks, it shows them and the folder Git runs hooks from, and writes them only after your yes. Hooks aren't shared through Git: each person installs their own.
-
-The code is yours: read it, review it, commit it. The Claude Code hooks run only in Claude Code. In other agents, the skill can still use the gate program's `fingerprint`, `run` and `check` commands. `check` and `prepush` can run in CI, and Git runs the commit hooks whoever commits.
+**What you need:** Claude Code, and the tools your project already uses to test and query: a test runner, dbt or a database's own command-line tool. Nothing is installed or downloaded.
 
 ## Questions
 
 **What if the agent can't check something?** It marks the row `UNVERIFIED`, says why and lists it for you, rather than guessing. That might be a phone size it can't open, or a production table it can't reach.
 
-**Can I accept work that isn't fully proved?** Yes: with the gates built, run `/exhibit:accept` with your reason. Only you can do this: the agent is told never to run it or to press you to.
+**Can I accept work that isn't fully proved?** That's your call: the verdict tells you what wasn't proved. The agent is told never to call such work done, or to press you to accept it.
 
-**Does it change my data?** No. Checks only read. The SQL guides open each database read-only where the tool allows. With the gates, the check runner refuses commands that would change or delete data.
+**Does it change my data?** No. Checks only read. The SQL guides open each database read-only where the tool allows.
 
-**How do I remove it?** Uninstall the plugin in `/plugin`. If you built the gates, also delete:
-- their hook entries from your Claude Code settings file;
-- the `.exhibit/gates/` folder;
-- any Git hook that holds Exhibit's marker line.
+**How do I remove it?** Uninstall the plugin in `/plugin`. `.evidence/` is yours to keep or delete.
 
-`.evidence/` is yours to keep or delete.
-
-**Where's the version with the gates already built?** In the [main Exhibit plugin](https://github.com/nageshnaik92/exhibit#readme), which you install from its own marketplace.
 
 ## Privacy
 
-**Exhibit collects nothing and sends nothing.** It has no server, account or telemetry. This edition contains no code. Everything the agent writes is a file in your own project:
+**Exhibit collects nothing and sends nothing.** It has no server, account or telemetry. This edition contains no code. Everything it has the agent write is a file in your own project:
 
 | What | Where | Who sees it |
 |---|---|---|
-| Criteria, evidence, screenshots, command output, and the data checks' queries and results | `.evidence/` | Only you, unless you choose to share it |
-| With the gates: each command the agent runs, its exit code, and the path and hash of each file it edits | `.evidence/.ledger/` | Only you. Git ignores it |
-| With the gates: your decisions to accept unproved work, with your Git name | `docs/testing/accepted/` | Anyone who can see your repo |
-| With the gates: the gate program, and its hook entries in your Claude Code settings | `.exhibit/gates/`, `.claude/settings.json` or `.claude/settings.local.json` | As you choose |
-| With the commit hooks: the two hooks, and the logs of each full check | The folder `git rev-parse --git-path hooks` names; `.evidence/prepush/` | Only you |
+| Criteria, evidence, screenshots, command output, and the data checks' queries and results, with your name on each task's `By:` line | `.evidence/` | Only you, unless you choose to share it |
+| The team's settings and the agent instructions file, only when you ask | `exhibit.yml`, `AGENTS.md` | Anyone who can see your repo, once committed |
 
-- The stop gate reads the agent's last message to see whether it says the work is done. The message isn't stored.
-- Checks run your project's own commands with your own tools. Those can use the network if your project does. The gates connect to nothing.
+- Checks run your project's own commands with your own tools. Those can use the network if your project does. Exhibit itself connects to nothing.
 - Data checks save counts, sums and keys, not other columns, so customer details stay out of the evidence.
-- The check runner masks private keys, well-known tokens, passwords in database addresses, and any `mask:` patterns you set. It can't recognise every secret. Delete `.evidence/` at any time.
+- The agent is told to keep credentials and personal details out of the evidence, and to mask any `mask:` patterns you set. Delete `.evidence/` at any time.
 
 ## Terms of use
 
