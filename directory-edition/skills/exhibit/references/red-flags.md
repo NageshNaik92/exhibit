@@ -30,4 +30,4 @@ If you notice one of these thoughts, stop and run the check.
 
 **The problem:** exit code 0 means a picture was saved. It could show a login page, a spinner or an error.
 
-**Instead:** open the image and write down what you see: `Export button visible top right · shots/01-export.png`. If it shows a login page, the criterion isn't proven.
+**Instead:** open the image and write down what you see: `Export button visible top right · <the screenshot's path in shots/>`. If it shows a login page, the criterion isn't proven.

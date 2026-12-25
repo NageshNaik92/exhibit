@@ -11,6 +11,8 @@ EDITION = ROOT / "directory-edition"
 
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
+FONTS = {".woff", ".woff2", ".ttf", ".otf", ".eot"}
+IMAGE_NAME = re.compile(r"[\w<>*-]*\.(?:png|jpe?g|gif|webp|svg|ico|bmp|woff2?|ttf|otf|eot)\b", re.I)
 MANIFEST_FIELDS = {"name", "version", "description", "author", "homepage", "repository", "license", "keywords", "icon",
                    "privacyPolicyUrl", "documentationUrl", "termsOfServiceUrl", "categories", "tags", "contributors"}
 FORBIDDEN_NAMES = {"agents.md", "claude.md", "claude.local.md", "hooks.json", ".mcp.json", ".lsp.json", "monitors.json",
@@ -112,6 +114,15 @@ class PortalRulesTest(unittest.TestCase):
         main = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
         self.assertEqual(mine, main)
 
+
+    def test_only_the_icon_and_no_text_names_an_image(self):
+        """In a new plugin the directory takes the icon alone, and counts it as another image if any text names one."""
+        self.assertEqual([p.relative_to(EDITION).as_posix() for p in files() if p.suffix.lower() in IMAGES | FONTS],
+                         [".claude-plugin/icon.png"])
+        for path in files():
+            if path.suffix.lower() in TEXT and path.name != "plugin.json":
+                found = IMAGE_NAME.search(path.read_text(encoding="utf-8"))
+                self.assertIsNone(found, "%s names %s" % (path.relative_to(EDITION), found and found.group(0)))
 
     def test_nothing_makes_a_lasting_change_to_the_machine(self):
         """The directory refuses, without a person's review, a plugin that builds hooks or changes settings."""
