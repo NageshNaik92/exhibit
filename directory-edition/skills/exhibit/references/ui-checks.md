@@ -16,20 +16,20 @@ Use the first one that works:
 
 | Tool | Command |
 |---|---|
-| A browser tool you have, such as a browser MCP server | Save its picture in `shots/` |
+| A browser tool you have | Save its picture in `shots/` |
 | Playwright, if the project already has it | Its screenshot command, as the project's own scripts or Playwright's documentation show |
 | None | Mark the row `UNVERIFIED (no browser tool)` |
 
 If the page doesn't open, returns an error such as 404, or doesn't have the element, fix the cause. Don't work around it by taking a picture of something else.
 
-Never install a browser or Playwright without asking.
+Never add a browser or Playwright without asking.
 
 ## 3. Take one screenshot per criterion
 
 - Save it in `shots/` in the task folder, named `<criterion number>-<what it shows>`, in the format your screenshot tool writes.
 - Make the state visible. For "shows an error when the email is empty", the picture must show the error, not the empty form.
 - Add one at a phone's size when the criterion mentions phones or the change affects the layout.
-- Use demo data. Never take a picture of secrets or real customer records.
+- Use demo data. Never take a picture of sign-in values or real customer records.
 
 ## 4. Look at it
 
@@ -43,7 +43,7 @@ For anything that happens after a click, record the action and what changed:
 
 | Action | What to record |
 |---|---|
-| Download | File name, size, and that it opens |
+| Exported file | File name, size, and that it opens |
 | Navigation | The new address and what the page shows |
 | Message | Its exact words |
 | Saved change | That it's still there after reloading |

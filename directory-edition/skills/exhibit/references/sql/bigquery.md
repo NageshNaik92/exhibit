@@ -1,6 +1,6 @@
 # BigQuery
 
-Run it with `bq query --use_legacy_sql=false --format=csv "<query>"`. Run it with `--dry_run` first to see how many bytes it would read: queries are charged by bytes read, so check only the key and the columns you need. Name tables in full, in backticks, as `` `project.dataset.table` ``.
+Run it with the project's own BigQuery tool, in standard SQL, with the output as CSV. Use its dry run first to see how many bytes it would read: queries are charged by bytes read, so check only the key and the columns you need. Use an account that can only read, if there is one. Name tables in full, in backticks, as `` `project.dataset.table` ``.
 
 ```sql
 -- D1 row count
@@ -47,7 +47,7 @@ SELECT COUNT(*) - COUNT(discount) AS discount_nulls FROM `shop.dev.fct_orders`
 SELECT SUM(amount) AS total FROM `shop.dev.fct_orders`
 ```
 
-**D7:** `dbt build --select fct_orders+`, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`), against your development target.
 
 **Never use `APPROX_COUNT_DISTINCT` for D2.** It's an estimate, so it can't prove that keys are unique. `COUNT(DISTINCT)` is exact.
 

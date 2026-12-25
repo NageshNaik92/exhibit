@@ -53,19 +53,7 @@ The header lines, then exactly one table, then the verdict.
 
 ## Saving output with its exit code
 
-Redirect the output yourself, to `logs/NN-<name>.log` in the latest task folder. Don't pipe a check into `tail` or `tee`: you get the exit code of the last command in the pipe, not of the check.
-
-Bash:
-```bash
-pytest -q > "$TASK/logs/01-tests.log" 2>&1; echo "exit code: $?" >> "$TASK/logs/01-tests.log"
-```
-
-PowerShell:
-```powershell
-pytest -q *> "$TASK/logs/01-tests.log"; "exit code: $LASTEXITCODE" >> "$TASK/logs/01-tests.log"
-```
-
-Here `TASK` is the path to your task folder. Open the log afterwards and read it.
+Save each check's output to `logs/NN-<name>.log` in the latest task folder: the command on the first line, then everything it printed, then a last line `exit code: <n>`. Take the exit code of the check itself, never of a command after it in a pipe. Open the log afterwards and read it.
 
 ## Example 1: data
 
@@ -77,9 +65,9 @@ By: Priya Shah
 
 | # | Criterion | Check | Result | Proof |
 |---|-----------|-------|--------|-------|
-| 1 | One row per order_id | `duckdb dev.duckdb -csv -f q/01-keys.sql` | PASS | 1204 rows = 1204 distinct keys · q/01-keys.csv |
-| 2 | Row count matches the baseline | `duckdb dev.duckdb -csv -f q/02-count.sql` | PASS | 1204 before, 1204 after · q/00-baseline.csv, q/02-count.csv |
-| 3 | dbt build passes for fct_orders | `dbt build --select fct_orders` | PASS | exit code 0, 0 errors · logs/03-dbt-build.log |
+| 1 | One row per order_id | `<the project's query tool> q/01-keys.sql` | PASS | 1204 rows = 1204 distinct keys · q/01-keys.csv |
+| 2 | Row count matches the baseline | `<the project's query tool> q/02-count.sql` | PASS | 1204 before, 1204 after · q/00-baseline.csv, q/02-count.csv |
+| 3 | dbt build passes for fct_orders | `<dbt build for fct_orders>` | PASS | exit code 0, 0 errors · logs/03-dbt-build.log |
 
 VERDICT: DONE
 ```
@@ -95,7 +83,7 @@ By: Sam Lee
 | # | Criterion | Check | Result | Proof |
 |---|-----------|-------|--------|-------|
 | 1 | Orders page shows an Export button | screenshot of http://localhost:3000/orders | PASS | Export button visible top right · the screenshot in shots/ |
-| 2 | Existing tests pass | `npm test` | PASS | exit code 0, 48 passed · logs/02-tests.log |
+| 2 | Existing tests pass | `<the project's test command>` | PASS | exit code 0, 48 passed · logs/02-tests.log |
 | 3 | Button is usable on a phone | screenshot | UNVERIFIED (no mobile viewport available) | — |
 
 VERDICT: DONE WITH 1 UNVERIFIED

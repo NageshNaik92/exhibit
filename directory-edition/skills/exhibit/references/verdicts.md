@@ -25,8 +25,8 @@ The new join returns one row per item, not one per order. `dbt build` passed any
 ```markdown
 | # | Criterion | Check | Result | Proof |
 |---|-----------|-------|--------|-------|
-| 1 | One row per order_id | `duckdb dev.duckdb -csv -f q/01-keys.sql` | FAIL | 3011 rows, 1204 distinct keys · q/01-keys.csv |
-| 2 | dbt build passes for fct_orders | `dbt build --select fct_orders` | PASS | exit code 0 · logs/02-dbt-build.log |
+| 1 | One row per order_id | `<the project's query tool> q/01-keys.sql` | FAIL | 3011 rows, 1204 distinct keys · q/01-keys.csv |
+| 2 | dbt build passes for fct_orders | `<dbt build for fct_orders>` | PASS | exit code 0 · logs/02-dbt-build.log |
 
 VERDICT: NOT DONE
 ```
@@ -39,7 +39,7 @@ VERDICT: NOT DONE
 ```markdown
 | # | Criterion | Check | Result | Proof |
 |---|-----------|-------|--------|-------|
-| 1 | Existing tests pass | `npm test` | PASS | exit code 0, 48 passed · logs/01-tests.log |
+| 1 | Existing tests pass | `<the project's test command>` | PASS | exit code 0, 48 passed · logs/01-tests.log |
 | 2 | Export button is visible on the orders page | screenshot | UNVERIFIED (no browser tool) | — |
 
 VERDICT: DONE WITH 1 UNVERIFIED

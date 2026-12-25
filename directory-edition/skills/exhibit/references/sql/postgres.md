@@ -1,6 +1,6 @@
 # Postgres
 
-Run it with `psql -X --csv -c "<query>"`, connecting through your usual `PGHOST`, `PGDATABASE` and `PGUSER` settings or `~/.pgpass`, never a password in the command. Set `PGOPTIONS="-c default_transaction_read_only=on"` first, so a check can't change anything. `--csv` needs psql 12 or later. On older versions use `-A -F ,`.
+Run it with the project's own Postgres tool, connected the way the project already connects, never with a sign-in value typed into the command, and with the output as CSV. Start every query with `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY;`, so the check can't change anything.
 
 ```sql
 -- D1 row count
@@ -49,7 +49,7 @@ SELECT COUNT(*) - COUNT(discount) AS discount_nulls FROM analytics.fct_orders
 SELECT SUM(amount) AS total FROM analytics.fct_orders
 ```
 
-**D7:** `dbt build --select fct_orders+`, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`), against your development target.
 
 **Hash instead of keys,** for big tables: `SELECT md5(string_agg(order_id::text, ',' ORDER BY order_id)) AS key_hash, COUNT(*) AS row_count FROM analytics.fct_orders`, run on both sides.
 

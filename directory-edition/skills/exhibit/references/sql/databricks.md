@@ -1,6 +1,6 @@
 # Databricks
 
-Also Spark SQL. In a dbt project, use `dbt show`. Otherwise use the Databricks SQL CLI, `dbsqlcli -e "<query>"`, signed in through its settings file or the `DBSQLCLI_HOST_NAME`, `DBSQLCLI_HTTP_PATH` and `DBSQLCLI_ACCESS_TOKEN` environment variables, never a token in the command. Use a SQL warehouse and a user that can only read, if there is one.
+Also Spark SQL. In a dbt project, use `dbt show`. Otherwise use the project's own Databricks SQL tool, signed in the way the project already signs in. Use a SQL warehouse and a user that can only read, if there is one.
 
 You can't run a notebook from here. If the change is in a notebook and none of these tools is available, mark the rows `UNVERIFIED (no warehouse access in this session)` and say which queries the user should run.
 
@@ -53,7 +53,7 @@ SELECT SUM(amount) AS total FROM main.analytics.fct_orders
 
 Databricks records primary keys but doesn't enforce them, so always run D2.
 
-**D7:** `dbt build --select fct_orders+` with the `dbt-databricks` adapter, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`) with the `dbt-databricks` adapter, against your development target.
 
 **Hash instead of keys,** for big tables: `SELECT bit_xor(xxhash64(order_id)) AS key_hash, COUNT(*) AS row_count FROM main.analytics.fct_orders`, run on both sides. Equal hashes and counts mean the same keys, almost certainly.
 

@@ -19,13 +19,13 @@ Write `CRITERIA.md` from [templates/CRITERIA.md](templates/CRITERIA.md): numbere
 
 ```
 1. [keep] total() returns 0 for an empty cart
-   test: npm test -- cart
+   test: <the project's test command for the cart>
 2. SUM(item_total) in fct_orders equals SUM(amount) in stg_order_items
-   check [baseline]: dbt show --inline "select sum(amount) as total from {{ ref('stg_order_items') }}"
+   check [baseline]: <the project's query tool>: select sum(amount) as total from {{ ref('stg_order_items') }}
 3. The orders page shows an Export button, top right, at desktop and phone sizes
 ```
 
-- `test:` is a command that fails when the criterion is false. Prefer it. For what must not break, name the tests that cover the files you change, not the whole suite: the full run is for when the user asks, or before a release (step 4).
+- `test:` is a command that fails when the criterion is false. Prefer it. Use the project's own test and query commands: find them in `exhibit.yml`, the project's README, its build files or its CI. For what must not break, name the tests that cover the files you change, not the whole suite: the full run is for when the user asks, or before a release (step 4).
 - `check:` shows something you have to read. One query can serve several criteria: repeat the same line.
 - `[baseline]` means: also run it before the edit.
 - `[keep]` marks a criterion that should stay true whatever new data arrives.
@@ -81,7 +81,7 @@ Explain each `FAIL` in a sentence; show the table only if asked. If you change a
 
 - **Only the user can accept unproved work.** Never loosen `exhibit.yml` to get past a check, or press the user to accept.
 - **When you're stuck**, don't lower the bar or loop: write `BLOCKED` with a `Needs:` line, such as `Needs: read access to the ANALYTICS.RAW schema`.
-- **A subagent's "success" is a claim.** Open its proof files yourself before you write `PASS`.
-- Don't commit unless asked. Keep credentials, customer data and personal details out of shared files.
-- **The agent instructions file.** Only when the user asks to set up or fix `AGENTS.md`, follow [references/agents-md.md](references/agents-md.md). Never write it unasked.
+- **A helper's "success" is a claim.** Open its proof files yourself before you write `PASS`.
+- Don't commit unless asked. Keep sign-in values, customer data and personal details out of shared files.
+- **What this edition leaves out:** checking by code that the evidence is current, a record of the commands run, limits on repeated failures, accepting unproved work, checks before a commit, the test documents and writing the instructions file for every agent. If the user asks for one, say in one line that this edition leaves it out and that the main Exhibit plugin does it. Then go on with the method.
 - If you're thinking "this is too small to check" or "it's obviously fine", read [references/red-flags.md](references/red-flags.md).

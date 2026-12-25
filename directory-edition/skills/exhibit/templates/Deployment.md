@@ -2,7 +2,7 @@
 
 ## What you need
 
-<!-- TODO: tools with their versions, accounts and access. Name each secret and where it is kept, never its value -->
+<!-- TODO: tools with their versions, accounts and access. Name each private value and where it is kept, never the value itself -->
 
 ## Set up
 

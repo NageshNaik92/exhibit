@@ -1,6 +1,6 @@
 # MySQL and MariaDB
 
-Run it with `mysql --batch -e "SET SESSION TRANSACTION READ ONLY; <query>"`, or `mariadb` with the same options. The first statement makes sure the check can't change anything. `--batch` prints tab-separated columns with a header, so save the output as `.txt`. Keep the sign-in in `~/.my.cnf` or a file given with `--defaults-extra-file`. Never use `-p` with a password.
+Run it with the project's own MySQL or MariaDB tool, signed in the way the project already signs in, never with a sign-in value typed into the command. Start every query with `SET SESSION TRANSACTION READ ONLY;`, so the check can't change anything. If the output is tab-separated, save it as `.txt`.
 
 In MySQL, a schema is the same thing as a database, so `analytics.fct_orders` is table `fct_orders` in database `analytics`.
 
@@ -62,7 +62,7 @@ SELECT COUNT(*) - COUNT(discount) AS discount_nulls FROM analytics.fct_orders
 SELECT SUM(amount) AS total FROM analytics.fct_orders
 ```
 
-**D7:** `dbt build --select fct_orders+` with the `dbt-mysql` or `dbt-mariadb` adapter, against your development target.
+**D7:** dbt build for the changed models and everything after them (`fct_orders+`) with the `dbt-mysql` or `dbt-mariadb` adapter, against your development target.
 
 **Hash instead of keys,** for big tables: `SELECT BIT_XOR(CRC32(order_id)) AS key_hash, COUNT(*) AS row_count FROM analytics.fct_orders`, run on both sides. Different results prove the keys differ. Equal results make it likely they're the same, so say it's a hash comparison in the Proof cell.
 
