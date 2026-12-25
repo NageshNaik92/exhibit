@@ -14,7 +14,7 @@ EDITION = ROOT / "directory-edition"
 SPECS = EDITION / "skills" / "build-gates" / "specs"
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from exhibit_core import claims, evidence, fingerprint, gate, ledger, masking, safety, unchanged  # noqa: E402
+from exhibit_core import claims, evidence, fingerprint, gate, ledger, limits, masking, safety, unchanged  # noqa: E402
 
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
@@ -210,8 +210,13 @@ class SpecsTest(unittest.TestCase):
             check("check-runner.md", pattern.pattern)
         check("check-runner.md", safety.START)
         check("check-runner.md", safety.GIT)
+        check("check-runner.md", "NET: " + safety.NET)
+        net = "|".join(safety.NET.split(", "))
+        words = "|".join(limits.WAIT_WORDS.split(", "))
+        check("limits.md", "WORDS: " + limits.WAIT_WORDS)
+        check("limits.md", limits.WAITS.pattern.replace(words, "WORDS"))
         for pattern, why in safety.COMMANDS:
-            text = pattern.replace(safety.START, "START").replace(safety.GIT, "GIT")
+            text = pattern.replace(safety.START, "START").replace(safety.GIT, "GIT").replace(net, "NET")
             check("check-runner.md", "%s  => %s" % (text, why))
         for pattern, why in safety.SQL_WRITES:
             check("check-runner.md", "%s  => %s" % (pattern, why))
