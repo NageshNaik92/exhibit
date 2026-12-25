@@ -2,12 +2,12 @@
 
 `exhibit.yml` at the repo root, or `exhibit.json` with the same shape, holds the team's rules. Read it at the start of every task that changes files, and follow it. Where it says nothing, use the defaults in the other guides. If it can't be read, say so to the user and use the defaults.
 
-**These are the team's rules, not yours.** Change the file only when the user asks you to. Never change it to get past a check or the stop gate. If you do edit it, the stop gate, where the project has built it, keeps its default rules for the rest of the session.
+**These are the team's rules, not yours.** Change the file only when the user asks you to. Never change it to get past a check.
 
 | Setting | What you do |
 |---|---|
 | `evidence_dir` | Put the task folders here instead of `.evidence/`. Every path in the other guides that starts with `.evidence/` starts here instead |
-| `commit_evidence` | `true`: the team shares task folders through Git, so keep anything private out of them. Raw logs and the ledger are never shared |
+| `commit_evidence` | `true`: the team shares task folders through Git, so keep anything private out of them. Raw logs are never shared |
 | `data.runner` | Run queries with this runner. `auto` means choose as [runners.md](runners.md) says |
 | `data.dbt_select` | The selector for D7, such as `state:modified+`. If dbt says it needs state that isn't there, use `<model>+` and say so |
 | `data.defaults.row_count_change` | `report`: any change in D1 is explained. `must_equal`: any change is a `FAIL`. A number, such as `5`: up to that percentage passes without explaining |
@@ -20,10 +20,7 @@
 | `ui.tool` | How to take screenshots: `playwright` or `browser-mcp`. `auto` means the first that works |
 | `ui.viewports` | Take each screenshot at every size listed: `desktop`, `mobile` or both |
 | `code.test_cmd`, `code.build_cmd` | The commands that test and build the project. Run them as part of your checks. `auto` means find them in the project |
-| `mask` | Regular expressions for private values, such as customer emails. The gate program's `run` command replaces them with `[masked]` in what it saves and shows. Keep these values out of every other file too |
-| `limits.same_failure` | Read by the built gates. The same command failing this many times in a row, with no file changed in between, stops the turn (Claude Code). It also warns when a file goes back to an earlier version twice in one request. Default 5; 0 turns both off |
-| `limits.tool_calls` | Read by the built gates. After this many commands and edits in one request, you're told to stop and report. Default 400, above the busiest real request measured (294). 0 is no limit |
-| `limits.tokens` | Read by the built gates. After about this many new tokens in one request, you and the user are told. Nothing stops. Default 0, no limit |
-| `gate.mode`, `gate.max_blocks_per_request` | How the built stop gate treats you in Claude Code. They change nothing about how you work: prove everything either way |
+| `mask` | Regular expressions for private values, such as customer emails. Replace them with `[masked]` in anything you save, and keep these values out of every file |
+| `limits`, `gate` | Not used by this edition. Leave them as they are |
 
 A setting the table doesn't list may be for a newer version of Exhibit. Leave it alone, and mention it to the user once.

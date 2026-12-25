@@ -1,6 +1,6 @@
 # Evidence format
 
-`CRITERIA.md` and `EVIDENCE.md` are read by people, and by the stop gate where the project has built it, so follow the format exactly.
+`CRITERIA.md` and `EVIDENCE.md` are read by people and by tools, so follow the format exactly.
 
 ## CRITERIA.md
 
@@ -20,7 +20,7 @@ Changed: #2 added; the request implies no orders are lost
 - `By:` is the user's name. Take it from Git first, then from what the user has told you, then from the computer login, then `unknown`. If it isn't from Git, add the source as `(from chat)`, `(from profile)` or `(computer login)`, for example `pshah (computer login)`. No other label is allowed. Never work a name out from an email address, file path or account ID. `CRITERIA.md` and `EVIDENCE.md` both have this line.
 - Criteria are single lines in the form `1. <text>`, between the `Request:` line and the `Baselines:` line. Leave a blank line before and after the list.
 - Under a criterion, an indented `test: <command>` proves it by its exit code, and `check: <command>` shows something to read. `[baseline]` after either word runs it before the first edit too. They can change without a `Changed:` line.
-- `Size: small`, after `By:`, marks a small change to code only. The stop gate reports it if the change grew.
+- `Size: small`, after `By:`, marks a small change to code only.
 - `[keep]` is optional. It goes straight after the number, in lowercase, and marks a criterion that should stay true after this task. Adding or removing it doesn't need a `Changed:` line.
 - The tag belongs only in `CRITERIA.md`. Leave it out of the evidence table.
 - Don't renumber. A new criterion takes the next free number.
@@ -32,7 +32,7 @@ The header lines, then exactly one table, then the verdict.
 
 | Part | Rule |
 |---|---|
-| `Fingerprint:` | 12 or more hex characters from the gate program's `fingerprint` command, or `UNAVAILABLE` |
+| `Fingerprint:` | `UNAVAILABLE`: this edition can't compute one |
 | `Completed:` | ISO-8601 timestamp |
 | `By:` | The person the work was done for. Same rules as in `CRITERIA.md` |
 | Table header | `#`, `Criterion`, `Check`, `Result`, `Proof`, in that order |
@@ -53,7 +53,7 @@ The header lines, then exactly one table, then the verdict.
 
 ## Saving output with its exit code
 
-If the project has the gate program, use its `run` command: it saves the output and the exit code as `logs/NN-<name>.log` in the latest task folder. Otherwise redirect the output yourself. Don't pipe a check into `tail` or `tee`: you get the exit code of the last command in the pipe, not of the check.
+Redirect the output yourself, to `logs/NN-<name>.log` in the latest task folder. Don't pipe a check into `tail` or `tee`: you get the exit code of the last command in the pipe, not of the check.
 
 Bash:
 ```bash

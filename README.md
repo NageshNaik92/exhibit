@@ -50,7 +50,7 @@ npx skills add nageshnaik92/exhibit
 
 **Other agents get the method and the evidence table, not the stop gate.** The gate, the ledger and `/exhibit:accept` need Claude Code's hooks. Only Claude Code has been tested so far. See [compatibility](docs/guide.md#compatibility) for what each agent gets.
 
-**Without scripts or hooks:** the [directory edition](directory-edition/README.md) is the method as Markdown only. Its `build-gates` skill can build the stop gate, the ledger and the limits in your project, from exact specs, with your yes at each step. Install one edition or the other, not both.
+**Without scripts or hooks:** the [directory edition](directory-edition/README.md) is the method as Markdown only, with no gates. Install one edition or the other, not both.
 
 ## Update
 

@@ -1,20 +1,13 @@
-"""The directory edition: Markdown and JSON only, with no scripts and no hooks.
-
-Its build-gates specs describe the full plugin's gates exactly, so the cases and patterns they quote are checked against
-the plugin's own code here: a change to one without the other fails.
+"""The directory edition: Markdown and JSON only, with no scripts and no hooks, and nothing that changes the user's
+machine beyond the task's own files: no gates to build, no settings or Git hooks to write, no other plugin to install.
 """
 import json
 import re
-import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EDITION = ROOT / "directory-edition"
-SPECS = EDITION / "skills" / "build-gates" / "specs"
-sys.path.insert(0, str(ROOT / "scripts"))
-
-from exhibit_core import claims, evidence, fingerprint, gate, ledger, limits, masking, safety, unchanged  # noqa: E402
 
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"}
 TEXT = {".md", ".txt", ".json", ".yaml", ".yml"}
@@ -34,37 +27,13 @@ REFUSED_TEXT = [
     (re.compile(r"!`"), "a shell line"),
     (re.compile(r"os\.environ|process\.env|\$\{?[A-Z_]*(?:KEY|TOKEN|SECRET|PASSWORD)\b"), "reading a secret"),
 ]
+LASTING = re.compile(r"build-gates|gate program|\.exhibit/gates|/exhibit:accept|settings(?:\.local)?\.json|git-path hooks"
+                     r"|pre-commit|pre-push|hook entr|\binstall (?:the|another) [^.\n]*plugin", re.I)
 INTERPRETER = re.compile(r"\b(?:python[\d.]*|py|node|bash|sh|pwsh|powershell|ruby|perl)(?:\s+-\S+)*\s+([\w./-]+\.(?:py|js|mjs|cjs|sh|ps1|rb|pl))\b")
 
 
 def files():
     return sorted(p for p in EDITION.rglob("*") if p.is_file())
-
-
-def spec(name):
-    return (SPECS / name).read_text(encoding="utf-8")
-
-
-def table(text, heading):
-    """The rows of the first table under a ### heading, as lists of cells."""
-    part = text.split("### %s\n" % heading, 1)[1].split("\n#", 1)[0]
-    rows = []
-    for line in part.splitlines():
-        if line.startswith("|") and not re.match(r"\|[-| :]+\|$", line):
-            rows.append([cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", line.strip()[1:-1])])
-    return rows[1:]  # without the header
-
-
-def code(cell):
-    return cell[1:-1] if cell.startswith("`") and cell.endswith("`") else cell
-
-
-def yes(cell):
-    return {"yes": True, "no": False}[cell]
-
-
-def squeeze(text):
-    return re.sub(r"\s+", "", text)
 
 
 class PortalRulesTest(unittest.TestCase):
@@ -144,95 +113,15 @@ class PortalRulesTest(unittest.TestCase):
         self.assertEqual(mine, main)
 
 
-class SpecsTest(unittest.TestCase):
-    NAMES = ("ledger.md", "stop-gate.md", "limits.md", "accept.md", "fingerprint.md", "evidence-check.md", "check-runner.md",
-             "commit-hooks.md")
-
-    def test_every_gate_has_a_spec_with_conformance_cases(self):
-        skill = (EDITION / "skills" / "build-gates" / "SKILL.md").read_text(encoding="utf-8")
-        for name in self.NAMES:
-            with self.subTest(spec=name):
-                text = spec(name)
-                self.assertIn("\n## Conformance\n", text)
-                self.assertGreaterEqual(len(re.findall(r"(?m)^\| .+ \|$", text.split("\n## Conformance\n")[1])), 6)
-                self.assertIn("(specs/%s)" % name, skill)
-
-    def test_claim_cases(self):
-        rows = table(spec("stop-gate.md"), "Claim cases")
-        self.assertGreaterEqual(len(rows), 50)
-        for message, expected in rows:
-            text = message.replace("\\n", "\n").replace("\\*", "*")
-            with self.subTest(message=text):
-                self.assertEqual(claims.is_claim(text), yes(expected))
-
-    def test_change_cases(self):
-        for command, expected in table(spec("ledger.md"), "Change cases"):
-            with self.subTest(command=command):
-                self.assertEqual(ledger.changes_files(code(command)), yes(expected))
-
-    def test_refusal_cases(self):
-        for command, expected in table(spec("check-runner.md"), "Refusal cases"):
-            with self.subTest(command=command):
-                self.assertEqual(safety.reason(code(command)) is not None, yes(expected))
-
-    def test_masking_cases(self):
-        for text, expected in table(spec("check-runner.md"), "Masking cases"):
-            with self.subTest(text=text):
-                self.assertEqual(masking.mask(code(text)), code(expected))
-
-    def test_verdict_cases(self):
-        for results, expected in table(spec("evidence-check.md"), "Verdict cases"):
-            rows = [evidence.Row(n, "c", "", result.strip(), None, "", []) for n, result in enumerate(results.split(","), 1)]
-            with self.subTest(results=results):
-                self.assertEqual(evidence.expected_verdict(rows), expected)
-
-    def test_match_cases(self):
-        for recorded, current, expected in table(spec("fingerprint.md"), "Match cases"):
-            with self.subTest(recorded=recorded, current=current):
-                self.assertEqual(fingerprint.matches(recorded, current) and current != fingerprint.UNAVAILABLE, yes(expected))
-
-    def test_the_patterns_quoted_are_the_plugins(self):
-        quoted = {name: squeeze(spec(name).replace('\\"', '"')) for name in self.NAMES}
-
-        def check(name, pattern):
-            with self.subTest(spec=name, pattern=pattern[:60]):
-                self.assertIn(squeeze(pattern.replace('\\"', '"')), quoted[name])
-
-        for pattern in (gate.ROUTINE, gate.PYTHON):
-            check("stop-gate.md", pattern.pattern)
-        for pattern in (claims.VERDICT, claims.CLAIM, claims.DOUBT, claims.WAITING, claims.OFFER, claims.CODE):
-            check("stop-gate.md", pattern.pattern)
-        for pattern in (ledger.CHANGES, ledger.REDIRECT, ledger.HEREDOC, ledger.QUOTED):
-            check("ledger.md", pattern.pattern)
-        for pattern in (evidence.PROOF_PATH, evidence.URL):
-            check("evidence-check.md", pattern.pattern)
-        for pattern in (unchanged.DATABASE, safety.SEARCHES, safety.RUNS_CODE, safety.ARGUMENT, safety.SQL_FILE):
-            check("check-runner.md", pattern.pattern)
-        check("check-runner.md", safety.START)
-        check("check-runner.md", safety.GIT)
-        check("check-runner.md", "NET: " + safety.NET)
-        net = "|".join(safety.NET.split(", "))
-        words = "|".join(limits.WAIT_WORDS.split(", "))
-        check("limits.md", "WORDS: " + limits.WAIT_WORDS)
-        check("limits.md", limits.WAITS.pattern.replace(words, "WORDS"))
-        for pattern, why in safety.COMMANDS:
-            text = pattern.replace(safety.START, "START").replace(safety.GIT, "GIT").replace(net, "NET")
-            check("check-runner.md", "%s  => %s" % (text, why))
-        for pattern, why in safety.SQL_WRITES:
-            check("check-runner.md", "%s  => %s" % (pattern, why))
-        for pattern, kind in masking.SECRETS:
-            check("check-runner.md", pattern.pattern)
-            check("check-runner.md", kind)
-        for pattern in masking.PLACES:
-            check("check-runner.md", pattern.pattern)
-
-    def test_the_lists_quoted_are_the_plugins(self):
-        tools = re.search(r"TOOLS: (.+)", spec("stop-gate.md")).group(1).split()
-        self.assertEqual(tools, sorted(gate.TOOLS - {"npx"}), "the spec leaves out package launchers, nothing else")
-        ignored = spec("fingerprint.md").split("## What doesn't count")[1].split("```text\n")[1].split("```")[0].split()
-        self.assertEqual(tuple(ignored), fingerprint.IGNORED)
-        self.assertIn("**2 seconds**", spec("overview.md"))
-        self.assertEqual(gate.SAME_TIME, 2)
+    def test_nothing_makes_a_lasting_change_to_the_machine(self):
+        """The directory refuses, without a person's review, a plugin that builds hooks or changes settings."""
+        for path in files():
+            if path.suffix.lower() == ".md":
+                text = path.read_text(encoding="utf-8")
+                found = LASTING.search(text)
+                self.assertIsNone(found, "%s has %s" % (path.relative_to(EDITION), found and found.group(0)))
+        self.assertEqual(sorted(p.name for p in (EDITION / "skills").iterdir()), ["exhibit"])
+        self.assertFalse((EDITION / "commands" / "accept.md").exists())
 
 
 if __name__ == "__main__":
