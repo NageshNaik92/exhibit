@@ -6,7 +6,7 @@ Settings: `limits.same_failure` (default 5), `limits.tool_calls` (default 400), 
 
 ## The same failure
 
-On `PostToolUseFailure`. Skip it if `same_failure` is 0, the line isn't `failed`, or the command matches `WAITS` (it waits for something outside the project, so asking again is the point) or `OWN` (it reads the task folder, which the agent may have just corrected).
+On `PostToolUseFailure`. Skip it if `same_failure` is 0, the line isn't `failed`, or the command matches `WAITS` (it waits for something outside the project, so asking again is the point) or `OWN` (it reads the task folder, which the agent may have just corrected). In `WAITS`, `WORDS` is the comma-separated words on its line, joined with `|` into one alternation.
 
 1. **Count** the failures in a row: go back through the ledger's tool lines, newest first. Skip a line from another agent (`agent` differs), unless it has `file_path`: then stop. Stop at a line from another request or with `file_path`. If it's the same command: stop if it didn't fail, else count one. Stop at any other command with `changes_files`.
 2. If the count is under 2, stop.
@@ -16,7 +16,8 @@ On `PostToolUseFailure`. Skip it if `same_failure` is 0, the line isn't `failed`
 6. If the count equals the larger of 2 and (the limit minus 2), send the agent: `Exhibit: this command has failed <count> times and no file changed in between. Running it again won't help: read the error, change something, or report BLOCKED with a Needs: line.`
 
 ```text
-WAITS (IGNORECASE):  \b(sleep|start-sleep|timeout|until|while|watch|ping|curl|wget|invoke-webrequest|invoke-restmethod|test-netconnection|wait-on|pg_isready|nc|kubectl|docker|gh\s+(run|pr|api))\b
+WORDS:               sleep, start-sleep, timeout, until, while, watch, ping, curl, wget, invoke-webrequest, invoke-restmethod, test-netconnection, wait-on, pg_isready, nc, kubectl, docker
+WAITS (IGNORECASE):  \b(WORDS|gh\s+(run|pr|api))\b
 OWN (IGNORECASE):    <the gate program's file name, as a regular expression>["']?\s+(?!run\b)
 ```
 

@@ -31,6 +31,7 @@ Check the command in lowercase against `COMMANDS`, quotes included, so `bash -c 
 
 ~~~text
 START:  (?:^|[;&|("']\s*|(?:^|\s)(?:sudo|cmd\s+/c|bash\s+-c|sh\s+-c)\s+["']?)
+NET:    curl, wget, https?, invoke-restmethod, invoke-webrequest, irm, iwr
 GIT:    \bgit\s+(?:(?:-c|--git-dir|--work-tree|--namespace|--config-env)\s+(?:"[^"]*"|'[^']*'|[^\s"']\S*)\s+|-(?!(?:c|-git-dir|-work-tree|-namespace|-config-env)\s)\S+\s+)*
 
 COMMANDS, in order, as  pattern => reason:
@@ -47,7 +48,7 @@ GITstash\b(?!\s+(list|show)\b)  => moves or deletes uncommitted changes
 \bfind\s[^\n;&|]*\s-delete\b  => deletes files
 \b(shutil\.rmtree|os\.(remove|unlink|rmdir|removedirs)|fs\.(rm|rmdir|unlink)(sync)?)\s*\(  => deletes files
 \.unlink\s*\(  => deletes files
-\b(curl|wget|https?|invoke-restmethod|invoke-webrequest|irm|iwr|gh\s+api)\s[^\n;&|]*(-x\s*|--request[\s=]+|--method[\s=]+|-method\s+)["']?delete\b  => sends a delete request
+\b(NET|gh\s+api)\s[^\n;&|]*(-x\s*|--request[\s=]+|--method[\s=]+|-method\s+)["']?delete\b  => sends a delete request
 \bhttps?\s+(-\S+\s+)*delete\s  => sends a delete request
 \bgh\s+(release|repo|issue|run|secret|variable|cache|gist|label)\s+delete\b  => deletes something on GitHub
 \bgh\s+(release\s+create|pr\s+merge)\b  => publishes to GitHub
@@ -67,7 +68,7 @@ ARGUMENT (DOTALL):  '([^']*)'|"((?:\\.|[^"\\])*)"
 SQL_FILE (IGNORECASE):  [^\s"'=<>|;&]+\.sql\b
 ~~~
 
-Every pattern here is matched against the lowercased command, so the branch rule's `-d` refuses `git branch -d` and `git branch -D` alike. `GIT` is `git` and any options before its subcommand, including those that take a value, such as `-C <path>`, so `git -C repo push` is refused too. Each option can be read only one way, so a long or odd command can't make the match slow.
+Every pattern here is matched against the lowercased command, so the branch rule's `-d` refuses `git branch -d` and `git branch -D` alike. `GIT` is `git` and any options before its subcommand, including those that take a value, such as `-C <path>`, so `git -C repo push` is refused too. `NET` is its comma-separated words, the tools that send web requests, joined with `|` into one alternation. Each option can be read only one way, so a long or odd command can't make the match slow.
 
 ## SQL that writes
 

@@ -29,6 +29,8 @@ START = r"(?:^|[;&|(\"']\s*|(?:^|\s)(?:sudo|cmd\s+/c|bash\s+-c|sh\s+-c)\s+[\"']?
 # git and its options before the subcommand, with their values: -C <path> and -c <name=value> (one rule, as the text is
 # lowercased), --git-dir <path> and the like; a value can be quoted. Each option can be read only one way, so a long
 # or odd command can't make the match slow.
+# Tools that send web requests, as words: the directory edition's spec quotes this list.
+NET = "curl, wget, https?, invoke-restmethod, invoke-webrequest, irm, iwr"
 GIT = r"\bgit\s+(?:(?:-c|--git-dir|--work-tree|--namespace|--config-env)\s+(?:\"[^\"]*\"|'[^']*'|[^\s\"']\S*)\s+|-(?!(?:c|-git-dir|-work-tree|-namespace|-config-env)\s)\S+\s+)*"
 
 # Commands that delete, overwrite history or publish. Checked on the whole command, quotes included, so that
@@ -47,7 +49,7 @@ COMMANDS = [
     (r"\bfind\s[^\n;&|]*\s-delete\b", "deletes files"),
     (r"\b(shutil\.rmtree|os\.(remove|unlink|rmdir|removedirs)|fs\.(rm|rmdir|unlink)(sync)?)\s*\(", "deletes files"),
     (r"\.unlink\s*\(", "deletes files"),
-    (r"\b(curl|wget|https?|invoke-restmethod|invoke-webrequest|irm|iwr|gh\s+api)\s[^\n;&|]*"
+    (r"\b(" + "|".join(NET.split(", ")) + r"|gh\s+api)\s[^\n;&|]*"
      r"(-x\s*|--request[\s=]+|--method[\s=]+|-method\s+)[\"']?delete\b", "sends a delete request"),
     (r"\bhttps?\s+(-\S+\s+)*delete\s", "sends a delete request"),
     (r"\bgh\s+(release|repo|issue|run|secret|variable|cache|gist|label)\s+delete\b", "deletes something on GitHub"),

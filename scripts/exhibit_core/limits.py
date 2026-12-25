@@ -16,8 +16,9 @@ from .fingerprint import fingerprint
 
 WARN_BEFORE = 2  # tell the agent this many failures before stopping it
 # Asking again is the point of these: they wait for something outside the project.
-WAITS = re.compile(r"\b(sleep|start-sleep|timeout|until|while|watch|ping|curl|wget|invoke-webrequest|invoke-restmethod|"
-                   r"test-netconnection|wait-on|pg_isready|nc|kubectl|docker|gh\s+(run|pr|api))\b", re.I)
+WAIT_WORDS = ("sleep, start-sleep, timeout, until, while, watch, ping, curl, wget, invoke-webrequest, invoke-restmethod, "
+              "test-netconnection, wait-on, pg_isready, nc, kubectl, docker")
+WAITS = re.compile(r"\b(" + "|".join(WAIT_WORDS.split(", ")) + r"|gh\s+(run|pr|api))\b", re.I)
 # These read the task folder, whose files the agent may have just corrected.
 OWN = re.compile(r"exhibit\.py[\"']?\s+(?!run\b)", re.I)
 
