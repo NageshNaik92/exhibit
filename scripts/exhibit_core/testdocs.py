@@ -559,6 +559,26 @@ def set_result(root, case, result, actual, by, tested_on, notes_text="", round_n
     return record["round"]
 
 
+def retire(root, row_id, reason, by, today):
+    """Set a test case or requirement to Retired, with why, who and when after its text. Return notes for the user."""
+    if not reason.strip():
+        raise DocsError("Say why %s is retired." % row_id)
+    build(root)
+    docs = load(root)
+    table = CASES if row_id.upper().startswith(PREFIX[CASES] + "-") else REQUIREMENTS
+    row = next((r for r in docs.tables[table] if r["ID"] == row_id.upper()), None)
+    if row is None:
+        raise DocsError("There's no %s in %s/%s." % (row_id, FOLDER, FILES[table]))
+    if row["Status"] == "Retired":
+        raise DocsError("%s is already retired." % row["ID"])
+    text = "Test case" if table == CASES else "Requirement"
+    row.update({"Status": "Retired", text: "%s (retired by %s on %s: %s)" % (row[text], by, today, reason.strip())})
+    save(docs)
+    build(root)
+    left = [c["ID"] for c in docs.cases if c["Status"] == "Active" and linked(c) == [row["ID"]]]
+    return ["%s still covers only %s. Retire it too if it no longer applies." % (c, row["ID"]) for c in left]
+
+
 # --- Building -------------------------------------------------------------
 
 def build(root):
@@ -688,7 +708,7 @@ def _summary_rows(docs):
         "Manual results: on the Round results sheet, fill in the yellow cells, then save and close the workbook.",
         "You can also edit or add requirements and test cases. Leave the ID of a new row empty.",
         "Then ask your agent to rebuild the workbook, or run: exhibit.py docs build",
-        "To remove something, set its Status to Retired. Deleted rows come back.",
+        "To remove something, set its Status to Retired, or run: exhibit.py docs retire TC-001 \"why\". Deleted rows come back.",
         "Results recorded by a command can't be edited. Run a new round instead.",
         "Any app that can open and save .xlsx files will do. Keep that format when you save.",
     )]

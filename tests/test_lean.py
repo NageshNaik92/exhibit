@@ -220,6 +220,45 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("#1 is [keep] but has no test: line", cli(self.root, "verify").stdout)
 
 
+class CaseUpkeepTest(unittest.TestCase):
+    OTHER = PY + ' -c "print(7)"'
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "Totals", by="Priya Shah")
+
+    def verify(self, command):
+        criteria(self.task, "1. [keep] The total is right\n   test: %s\n" % command)
+        done = cli(self.root, "verify")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout
+
+    def test_a_new_command_updates_the_case(self):
+        self.verify(OK)
+        said = self.verify(self.OTHER)
+        cases = testdocs.load(self.root).cases
+        self.assertEqual([(c["ID"], c["Steps or command"]) for c in cases], [("TC-001", self.OTHER)], "no duplicate")
+        self.assertIn("Updated TC-001 for #1: it ran %s, now %s" % (OK, self.OTHER), said)
+
+    def test_it_adds_a_case_when_it_cant_tell_which(self):
+        self.verify(OK)
+        docs = testdocs.load(self.root)
+        docs.cases.append(dict(docs.cases[0], ID="TC-002", **{"Steps or command": BAD}))
+        docs.cases.append(dict(docs.cases[0], ID="TC-003", Type="Manual", **{"Test case": "Manual one"}))
+        testdocs.save(docs)
+        self.verify(self.OTHER)
+        self.assertEqual([c["Steps or command"] for c in testdocs.load(self.root).cases], [OK, BAD, OK, self.OTHER])
+
+    def test_a_manual_case_with_the_same_title_is_left_alone(self):
+        self.verify(OK)
+        docs = testdocs.load(self.root)
+        docs.cases[0].update({"Type": "Manual", "Steps or command": "1. Open the page."})
+        testdocs.save(docs)
+        self.verify(self.OTHER)
+        self.assertEqual([(c["Type"], c["Steps or command"]) for c in testdocs.load(self.root).cases],
+                         [("Manual", "1. Open the page."), ("Automated", self.OTHER)])
+
+
 class VerifyGateTest(GateCase):
     def test_the_gate_accepts_what_verify_ran_after_the_last_edit(self):
         self.edit()

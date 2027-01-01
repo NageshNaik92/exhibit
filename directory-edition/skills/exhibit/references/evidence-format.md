@@ -20,6 +20,7 @@ Changed: #2 added; the request implies no orders are lost
 - `By:` is the user's name. Take it from Git first, then from what the user has told you, then from the computer login, then `unknown`. If it isn't from Git, add the source as `(from chat)`, `(from profile)` or `(computer login)`, for example `pshah (computer login)`. No other label is allowed. Never work a name out from an email address, file path or account ID. `CRITERIA.md` and `EVIDENCE.md` both have this line.
 - Criteria are single lines in the form `1. <text>`, between the `Request:` line and the `Baselines:` line. Leave a blank line before and after the list.
 - Under a criterion, an indented `test: <command>` proves it by its exit code, and `check: <command>` shows something to read. `[baseline]` after either word runs it before the first edit too. They can change without a `Changed:` line.
+- A criterion about a document's wording can have a `test:` too: a search of that file for the exact text, which fails when the text is missing.
 - `Size: small`, after `By:`, marks a small change to code only.
 - `[keep]` is optional. It goes straight after the number, in lowercase, and marks a criterion that should stay true after this task. Adding or removing it doesn't need a `Changed:` line.
 - The tag belongs only in `CRITERIA.md`. Leave it out of the evidence table.

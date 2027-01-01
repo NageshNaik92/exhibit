@@ -301,6 +301,14 @@ def cmd_docs_result(args, root):
     return 0
 
 
+def cmd_docs_retire(args, root):
+    notes = testdocs.retire(root, args.id, args.reason, args.by or rounds.user_name(root), datetime.date.today().isoformat())
+    print("%s is retired." % args.id.upper())
+    for note in notes:
+        print("Note: %s" % note)
+    return 0
+
+
 def cmd_agents_facts(args, root):
     found = agents.facts(root)
     print(json.dumps(found, indent=2) if args.json else agents.render_facts(found))
@@ -462,6 +470,12 @@ def build_parser():
     command.add_argument("--note", default="", help="anything else worth recording")
     command.add_argument("--round", help="round to record it in (default: the latest with this test case)")
     command.set_defaults(run=cmd_docs_result)
+
+    command = actions.add_parser("retire", help="retire a test case or requirement that no longer applies, and say why")
+    command.add_argument("id", metavar="TC-001")
+    command.add_argument("reason", help="why it no longer applies")
+    command.add_argument("--by", help="who retired it (default: your Git name)")
+    command.set_defaults(run=cmd_docs_retire)
     return parser
 
 

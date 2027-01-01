@@ -1,4 +1,5 @@
 import csv
+import datetime
 import io
 import json
 import subprocess
@@ -323,6 +324,43 @@ class NoSpreadsheetAppTest(DocsCase):
         done = cli(self.root, "docs", "result", "TC-001", "fail", "--actual", "x", "--by", "Sam Lee")
         self.assertEqual(done.returncode, 2)
         self.assertIn("recorded by a command", done.stderr)
+
+
+class RetireTest(DocsCase):
+    def test_a_case_is_retired_with_why_who_and_when(self):
+        done = cli(self.root, "docs", "retire", "tc-002", "Replaced by TC-001", "--by", "Sam Lee")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("TC-002 is retired.", done.stdout)
+        row = testdocs.load(self.root).cases[1]
+        today = datetime.date.today().isoformat()
+        self.assertEqual((row["Status"], row["Test case"]),
+                         ("Retired", "Check 2 (retired by Sam Lee on %s: Replaced by TC-001)" % today))
+        cells = [cell for row in xlsx.read(self.workbook.read_bytes())[CASES] for cell in row]
+        self.assertIn("Retired", cells, "the workbook is rebuilt with it")
+        self.assertEqual(testdocs.check(self.root)[0], [])
+
+    def test_a_requirement_names_the_cases_left_on_it(self):
+        done = cli(self.root, "docs", "retire", "REQ-002", "Phones are out of scope", "--by", "Sam Lee")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(testdocs.load(self.root).requirements[1]["Status"], "Retired")
+        self.assertNotIn("TC-003", done.stdout, "it also covers REQ-001")
+        docs = testdocs.load(self.root)
+        docs.cases[1]["Requirements"] = "REQ-002"
+        docs.requirements[1]["Status"] = "Active"
+        testdocs.save(docs)
+        testdocs.build(self.root)
+        done = cli(self.root, "docs", "retire", "REQ-002", "Out of scope", "--by", "Sam Lee")
+        self.assertIn("Note: TC-002 still covers only REQ-002. Retire it too if it no longer applies.", done.stdout)
+
+    def test_mistakes_change_nothing(self):
+        cli(self.root, "docs", "retire", "TC-001", "Old", "--by", "Sam Lee")
+        before = self.files()
+        for args, said in ((("TC-009", "x"), "There's no TC-009 in docs/testing/test-cases.csv."),
+                           (("TC-001", "x"), "TC-001 is already retired."), (("TC-002", "  "), "Say why TC-002 is retired.")):
+            done = cli(self.root, "docs", "retire", *args)
+            self.assertEqual(done.returncode, 2, done.stdout)
+            self.assertIn(said, done.stderr)
+        self.assertEqual(self.files(), before)
 
 
 class MergeTest(DocsCase):

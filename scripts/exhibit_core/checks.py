@@ -214,8 +214,12 @@ def _register(root, task, criteria, wanted):
         lines.append("Added %s: %s" % (need["ID"], request))
     for n in keep:
         command = re.sub(r"^(?:python3(?:\.\d+)?|py(?:\s+-3(?:\.\d+)?)?)(?=\s)", "python", tests[n].command)
-        case = next((row for row in docs.cases if row["Steps or command"] == command and row["Test case"] == criteria.items[n]
-                     and row["Status"] == "Active"), None)
+        same = [row for row in docs.cases if row["Test case"] == criteria.items[n] and row["Status"] == "Active"]
+        case = next((row for row in same if row["Steps or command"] == command), None)
+        if case is None and len(same) == 1 and same[0]["Type"] == "Automated":
+            case = same[0]  # the criterion's command changed: one case, not a duplicate
+            lines.append("Updated %s for #%d: it ran %s, now %s" % (case["ID"], n, case["Steps or command"], command))
+            case["Steps or command"] = command
         if case is None:
             case = {"ID": testdocs.next_id(docs.cases, testdocs.CASES), "Requirements": need["ID"],
                     "Area": title.group(1).strip() if title else task.name, "Test case": criteria.items[n],

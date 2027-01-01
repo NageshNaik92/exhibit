@@ -163,6 +163,11 @@ class SameMethodTest(unittest.TestCase):
         self.assertIn("Write each check in the form your command tool accepts, and try it once before the edit.", text)
         self.assertIn("On Windows, a program path written with `/` may not start.", text)
 
+    def test_a_documents_wording_has_a_test(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("A criterion about a document's wording can have a `test:` too: a search of that file for the exact "
+                      "text, which fails when the text is missing.", text)
+
     def test_a_passing_check_is_quoted_by_its_summary(self):
         text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
         self.assertIn("When a check passed, read the end of its log for the summary", text)

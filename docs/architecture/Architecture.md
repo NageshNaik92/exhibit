@@ -162,7 +162,7 @@ options:
   --version      show program's version number and exit
 ```
 
-```console captured a5588c07b2ec
+```console captured 94e22c701887
 $ python scripts/exhibit.py docs --help
 usage: exhibit docs [-h] <action> ...
 
@@ -178,6 +178,8 @@ positional arguments:
     sync      after a change: capture, build, run a round and check, in one
               step
     result    record a manual result without opening the workbook
+    retire    retire a test case or requirement that no longer applies, and
+              say why
 
 options:
   -h, --help  show this help message and exit
