@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - Checks that write to files are refused: output sent into a file with `>` or `>>`, `tee`, `sed -i`, `mv`, `Set-Content`, `Out-File`, `Move-Item` and the like, and code run with `-c` or `-e` that opens a file to write. Output sent to nothing, such as `> /dev/null`, and `>` inside a quoted argument still run. The directory edition says the same, and to mask a sign-in value before output goes into a shared file.
 - A Word file in `docs/` that unpacks to more than 100 MB isn't unpacked. The session recorder, for people working on Exhibit, never copies `.env` files, private keys or key stores.
 - The workflows pin each action to a commit SHA, check out without keeping the token, and Dependabot keeps the pins current.
+- The evals and Playwright workflows install exact versions of their npm packages: Claude Code 2.1.358 and playwright-core 1.66.1. Dependabot doesn't update these: change them by hand.
 
 ### Added
 - `directory-edition/`: Exhibit as Markdown and JSON only, with no scripts, no hooks and no gates. It changes nothing on the user's machine beyond the task's own files. A test holds the edition to the plugin directory's file rules.

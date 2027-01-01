@@ -30,7 +30,7 @@ jobs:
       - name: Install Claude Code and the sandbox tools
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap socat
-          npm install -g @anthropic-ai/claude-code
+          npm install -g @anthropic-ai/claude-code@2.1.358
       - name: Run
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

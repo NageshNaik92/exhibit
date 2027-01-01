@@ -53,3 +53,4 @@ REQ-051,"A lighter documents option: documents: false in exhibit.yml stops Exhib
 REQ-052,"Update the README, the demo GIF and the other pages people read to understand the plugin, for the main plugin and the directory edition, with no invented claims and the version unchanged",User request,Active,Nagesh Naik,2027-01-01
 REQ-053,"For a page that needs a sign-in, both editions' UI guides say to use the project's own screenshot script with a test account as the check, else UNVERIFIED, with no code change",User request,Active,Nagesh Naik,2027-01-02
 REQ-054,"Review the whole repo for security, fix what's found in both editions, and set version 1.1.0 in the two main plugin manifests and the directory edition's, updating the version script to suit",User request,Active,Nagesh Naik,2027-01-02
+REQ-055,Pin the npm packages that the evals and playwright workflows install to exact versions,User request,Active,Nagesh Naik,2027-01-02

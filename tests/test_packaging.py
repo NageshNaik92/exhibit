@@ -71,6 +71,20 @@ class WorkflowTest(unittest.TestCase):
             with self.subTest(workflow=path.name):
                 self.assertEqual(text.count("actions/checkout@"), text.count("persist-credentials: false"))
 
+    def test_every_npm_package_is_pinned_to_a_version(self):
+        installs = []
+        for path in self.workflows():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "npm install" in line:
+                    packages = [word for word in line.split("npm install", 1)[1].split()
+                                if not word.startswith(("-", '"', "$"))]
+                    installs.append(path.name)
+                    with self.subTest(workflow=path.name, line=line.strip()):
+                        self.assertTrue(packages)
+                        for package in packages:
+                            self.assertRegex(package, r"^(@[\w.-]+/)?[\w.-]+@\d+\.\d+\.\d+$")
+        self.assertEqual(sorted(installs), ["ci.yml", "evals.yml"])
+
     def test_dependabot_keeps_the_pins_current(self):
         text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
         self.assertIn("package-ecosystem: github-actions", text)
