@@ -1,13 +1,13 @@
 {
   "name": "exhibit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Prove agent work before it's called done, data first: frozen criteria, fresh checks and an evidence table, with data checks for dbt and 10 databases.",
   "author": { "name": "Nagesh Naik", "url": "https://github.com/nageshnaik92" },
   "homepage": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition",
   "documentationUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#how-to-use-it",
   "repository": "https://github.com/nageshnaik92/exhibit",
   "license": "MIT",
-  "keywords": ["verification", "evidence", "agent-verification", "agent-quality", "agent-skills", "agentic-engineering", "agentic-ai", "data-quality", "dbt", "snowflake", "duckdb"],
+  "keywords": ["verification", "evidence", "acceptance-criteria", "agent-verification", "agent-quality", "agent-skills", "agentic-engineering", "agentic-ai", "data-quality", "dbt", "snowflake", "duckdb"],
   "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#privacy",
   "termsOfServiceUrl": "https://github.com/nageshnaik92/exhibit/tree/master/directory-edition#terms-of-use"

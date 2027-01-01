@@ -88,4 +88,23 @@ def for_current_files(root):
         found = [record for record in testdocs.load_accepted(root) if matches(record["fingerprint"], current)]
     except testdocs.DocsError:
         return None
+    found = [record for record in found if _trusted(root, record)]
     return found[-1] if found else None
+
+
+def _trusted(root, record):
+    """A decision counts unless a ledger here shows the agent touching Exhibit's records since it was made, which could
+    mean the agent wrote it. The user's own acceptance of it in that ledger, after the touch, still counts."""
+    from .paths import evidence_dir
+    folder = evidence_dir(root) / ".ledger"
+    made = str(record.get("date") or "").replace(" ", "T")
+    doubted = False
+    for path in sorted(folder.glob("*.jsonl")) if folder.is_dir() else ():
+        lines = ledger.read(path)
+        touches = [i for i, line in enumerate(lines) if ledger.touches_records(line, root)]
+        if any(line.get("event") == "accepted" and line.get("record") == record.get("name") and i > max(touches or [-1])
+               for i, line in enumerate(lines)):
+            return True
+        if any(str(lines[i].get("ts") or "9999")[:16] >= made[:16] for i in touches):
+            doubted = True
+    return not doubted

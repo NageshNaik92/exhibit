@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Exhibit command-line entry point."""
+import sys
+
+if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
+    # Claude Code runs this around tool calls, before edits too, so load nothing else first.
+    from exhibit_core import hookio
+    sys.exit(hookio.main())
+
 import argparse
 import contextlib
 import datetime
 import io
 import json
 import re
-import sys
 from pathlib import Path
-
-if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
-    # Claude Code runs this after every tool call, so don't spend time loading the rest.
-    from exhibit_core import hookio
-    sys.exit(hookio.main())
 
 from exhibit_core import __version__, agents, browser, checks, ci, config, githooks, init, projectdocs, rounds, tasks, testdocs
 from exhibit_core.evidence import validate_task
@@ -62,7 +63,7 @@ def cmd_baseline(args, root):
 
 def cmd_verify(args, root):
     def documents():
-        if not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
+        if not config.documents_on(root) or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
             return [], True
         shown = io.StringIO()
         with contextlib.redirect_stdout(shown):
@@ -301,6 +302,14 @@ def cmd_docs_result(args, root):
     return 0
 
 
+def cmd_docs_retire(args, root):
+    notes = testdocs.retire(root, args.id, args.reason, args.by or rounds.user_name(root), datetime.date.today().isoformat())
+    print("%s is retired." % args.id.upper())
+    for note in notes:
+        print("Note: %s" % note)
+    return 0
+
+
 def cmd_agents_facts(args, root):
     found = agents.facts(root)
     print(json.dumps(found, indent=2) if args.json else agents.render_facts(found))
@@ -462,6 +471,12 @@ def build_parser():
     command.add_argument("--note", default="", help="anything else worth recording")
     command.add_argument("--round", help="round to record it in (default: the latest with this test case)")
     command.set_defaults(run=cmd_docs_result)
+
+    command = actions.add_parser("retire", help="retire a test case or requirement that no longer applies, and say why")
+    command.add_argument("id", metavar="TC-001")
+    command.add_argument("reason", help="why it no longer applies")
+    command.add_argument("--by", help="who retired it (default: your Git name)")
+    command.set_defaults(run=cmd_docs_retire)
     return parser
 
 

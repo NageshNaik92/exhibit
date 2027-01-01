@@ -175,8 +175,13 @@ def unchanged(lines, current):
 
 
 def is_accepted(lines, root, current):
-    """Return True if the user accepted the files exactly as they are now."""
-    marks = [i for i, line in enumerate(lines) if line.get("event") == "accepted"]
+    """Return True if the user accepted the files exactly as they are now.
+
+    Only Exhibit writes an acceptance, when the user types /exhibit:accept. One from before the agent last touched
+    Exhibit's records could be the agent's own, so it doesn't count.
+    """
+    touched = max([i for i, line in enumerate(lines) if ledger.touches_records(line, root)] or [-1])
+    marks = [i for i, line in enumerate(lines) if line.get("event") == "accepted" and i > touched]
     if not marks:
         return False
     if current == prints.UNAVAILABLE:
@@ -326,8 +331,8 @@ def _round_commands(root):
 
 
 def _document_problems(root):
-    from . import projectdocs, testdocs
-    if not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
+    from . import config, projectdocs, testdocs
+    if not config.documents_on(root) or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
         return []  # this project doesn't use them
     try:
         found = testdocs.check(root)[0] + projectdocs.check(root)[0]

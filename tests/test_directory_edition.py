@@ -148,5 +148,76 @@ class PortalRulesTest(unittest.TestCase):
         self.assertFalse((EDITION / "commands" / "accept.md").exists())
 
 
+class SameMethodTest(unittest.TestCase):
+    """The edition keeps what the main plugin's check runner does, as guidance."""
+
+    def test_a_missing_program_or_an_old_failure_is_never_a_result(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("If the output says a program the check runs wasn't found, the row is `FAIL`", text)
+        self.assertIn("whatever the exit code", text)
+        self.assertIn("A failed check runs again after the fix. Never give its old result.", text)
+        self.assertIn("If git tracks compiled files", text)
+
+    def test_each_check_is_written_for_the_tool_that_runs_it(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("Write each check in the form your command tool accepts, and try it once before the edit.", text)
+        self.assertIn("On Windows, a program path written with `/` may not start.", text)
+
+    def test_the_criteria_come_before_the_first_edit(self):
+        """The plugin has a hook that says so before the first edit. The edition has none, so its text says it."""
+        skill = (EDITION / "skills" / "exhibit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("**Before your first edit** (reading code first is fine)", skill)
+        for folder in (EDITION, ROOT):
+            text = (folder / "skills" / "exhibit" / "references" / "red-flags.md").read_text(encoding="utf-8")
+            self.assertIn("| \"I'll make this first edit, then start\" | That edit is where the criteria get skipped.", text)
+
+    def test_a_passed_check_is_given_again_only_while_nothing_it_reads_changed(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("A check that passed may be given again instead of run only when it says which files it reads", text)
+        self.assertIn("you changed none of those files and ran nothing that changes files", text)
+        self.assertIn("Name every file it reads, tests and config included, or leave it out.", text)
+        guide = (EDITION / "skills" / "exhibit" / "references" / "config.md").read_text(encoding="utf-8")
+        self.assertIn("| `reuse` |", guide)
+
+    def test_the_team_can_turn_the_documents_off(self):
+        skill = (EDITION / "skills" / "exhibit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("update it, unless `exhibit.yml` has `documents: false`.", skill)
+        guide = (EDITION / "skills" / "exhibit" / "references" / "config.md").read_text(encoding="utf-8")
+        self.assertIn("| `documents` | `false` turns the project documents off: create and update nothing in `docs/`.", guide)
+
+    def test_a_documents_wording_has_a_test(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("A criterion about a document's wording can have a `test:` too: a search of that file for the exact "
+                      "text, which fails when the text is missing.", text)
+
+    def test_checks_write_to_no_file_and_sign_in_values_are_masked(self):
+        skill = (EDITION / "skills" / "exhibit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("never change or delete data or files to verify, and never send a check's output into a project file.", skill)
+        self.assertIn("where output has a sign-in value in it, write `[masked]` in its place first.", skill)
+
+    def test_a_signed_in_page_uses_the_projects_own_script(self):
+        rule = ("f the project has its own screenshot script that signs in with a test account, use it as the check, "
+                "such as `check: <the project's screenshot script>`, then open the picture as for any screenshot. "
+                "Otherwise the row is `UNVERIFIED (needs sign-in)`. Never sign in with the user's own account or type "
+                "sign-in values into a command.")
+        for folder in (EDITION, ROOT):
+            text = (folder / "skills" / "exhibit" / "references" / "ui-checks.md").read_text(encoding="utf-8")
+            self.assertIn(rule, " ".join(text.split()), folder)
+
+    def test_its_readme_tells_people_what_changed(self):
+        """The edition's README says what its skill now does: criteria first, checks given again, documents off."""
+        text = (EDITION / "README.md").read_text(encoding="utf-8")
+        self.assertIn("sets checkable criteria before its first edit", text)
+        self.assertIn("Its row then says `Given again: nothing it reads changed`", text)
+        self.assertIn("With `documents: false` in `exhibit.yml`, it leaves `docs/` alone.", text)
+        evidence = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("`Given again: nothing it reads changed`", evidence, "the README quotes the skill's own words")
+
+    def test_a_passing_check_is_quoted_by_its_summary(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("When a check passed, read the end of its log for the summary", text)
+        self.assertIn("When it failed, read every failure.", text)
+
+
 if __name__ == "__main__":
     unittest.main()

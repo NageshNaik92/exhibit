@@ -8,13 +8,36 @@
 
 The completion gate for agent work, data first. Your agent can't say "done" until the numbers reconcile and the evidence is on file.
 
-![The demo: without Exhibit the agent says done; with Exhibit its checks find 1,388.00 left out of a new total; the stop gate sends back an unproved done](assets/demo_replay.gif)
+![The demo: without Exhibit the agent says done; with Exhibit its checks find 1,388.00 left out of a new total; before the first edit, Exhibit asks for the criteria](assets/demo_replay.gif)
 
-*A replay of the [demo project](examples/duckdb-orders/DEMO.md), drawn from the text of recorded runs.*
+*A replay of the [demo project](examples/duckdb-orders/DEMO.md), drawn from the text of recorded runs with Claude Opus 5.5 (panels 1 and 2 on 16 December 2026, panel 3 on 1 January 2027).*
 
 **The problem.** Coding agents say "done" when the build is green. For data work, a green build proves little: a model can build, pass its tests and still drop rows, duplicate keys or leave money out of a total. In the demo, the agent's join was right and `dbt build` passed, yet the new total left out 1,388.00, and the agent didn't mention it. Exhibit makes the agent check the numbers, save the proof and give a verdict that follows from it. In Claude Code, it also stops the agent from saying "done" without that proof.
 
 **What it does.** The `exhibit` skill tells the agent to set acceptance criteria first, prove each one, check the data behind any change to tables or models, and keep the project's test, architecture and deployment documents up to date. In Claude Code, Exhibit also records what the agent really ran and changed.
+
+**Why teams use it**
+
+- **It catches what a green build misses.** Row counts, keys, reconciliation with the source and totals are checked against the data, not just the code. In the demo, that's how the 1,388.00 a passing `dbt build` left out was found.
+- **Proof, not promises.** Each criterion gets its saved output and a result, and the verdict follows from the rows. A reviewer opens one folder, or runs the checks again with `exhibit.py recheck --run`.
+- **It's enforced in Claude Code.** The agent writes its criteria before its first edit, and can't say "done" without current evidence. You keep the last word with `/exhibit:accept`.
+- **It uses what you already have.** Your own test runner, dbt and database tools. Python's standard library only, no server, account or telemetry, and Word and Excel files without Office.
+
+**Quick start.** In Claude Code, run the two install lines below, open your project and ask for a change, such as "Add the customer's name to fct_orders." The agent writes its criteria, makes the change, proves it and ends with a verdict:
+
+```
+VERDICT: DONE
+Test round: not run. verify checks the change; verify --full, or the pre-push hook, runs every test case
+Documents updated: Test-Cases.xlsx (REQ-009, TC-035), Architecture.docx (Orders)
+```
+
+**New since the last release,** from running Exhibit on real projects (details in the [changelog](CHANGELOG.md)):
+- Criteria really come first: in Claude Code, the session's first edit waits until a task is open.
+- Checks you can trust: a failed check always runs again, a program that isn't found is a failure even behind a pipe, and checks write no `.pyc` files.
+- Faster verifies: a check can say which files it reads (`[reads: src/**]`, or the team's `reuse` list), and isn't run again after an edit to anything else. A passing check shows its summary, not pages of progress dots.
+- Windows: `shell: bash` or `shell: powershell` runs checks in the shell you use, with a warning for paths cmd.exe can't start.
+- Tidy test cases: a changed command updates its test case, and `exhibit.py docs retire TC-004 "why"` retires one.
+- Lighter setups: `documents: false` keeps the checks and the gate without the documents in `docs/`.
 
 ## Install
 
@@ -148,7 +171,7 @@ These are for Claude Code. In other agents, ask in words, such as "set up Exhibi
 
 The agent runs the rest itself, through `exhibit.py`. Three commands do most of a task: `start` sets it up, `verify` runs every check named in the criteria and writes the evidence, and `results` records what the agent judged. A small code change takes a shorter path, `start --small`.
 
-**Quick by default, full when you want it.** `verify` checks the change: the criteria's checks and the documents, with no test round. `verify --full` also runs every test case, and so does `exhibit.py docs round`, at any time. `/exhibit:init` offers two Git hooks, installed only if you say yes: **pre-commit**, a quick check that the agent's work has evidence, and **pre-push**, which runs every automated test case without changing `docs/`. Add `--no-verify` to the git command to skip them once; `exhibit.py hooks remove` takes them out.
+**Quick by default, full when you want it.** `verify` checks the change: the criteria's checks and the documents, with no test round. A check that passed isn't run again while nothing it reads has changed: every project file, or only the files its `[reads: ...]` or the team's `reuse` list names. `verify --full` also runs every test case, and so does `exhibit.py docs round`, at any time. `/exhibit:init` offers two Git hooks, installed only if you say yes: **pre-commit**, a quick check that the agent's work has evidence, and **pre-push**, which runs every automated test case without changing `docs/`. Add `--no-verify` to the git command to skip them once; `exhibit.py hooks remove` takes them out.
 
 ## Team settings
 
@@ -165,6 +188,9 @@ The agent runs the rest itself, through `exhibit.py`. Three commands do most of 
 | `limits` | Stops the agent when the same command keeps failing with nothing changed (5 times by default), and warns when it changes a file back to an earlier version twice. It tells the agent to stop and report after 400 commands and edits in one request, above the busiest real request measured (294). A token budget only warns. The report and the pull request text list each limit reached |
 | `skills` | A skill of your own, or your agent provider's, to use in place of one of Exhibit's guides. For your own choice only, use `exhibit.local.yml`, which Git ignores |
 | `evidence_dir`, `commit_evidence` | Where the agent's working notes go, and whether the team shares them |
+| `documents` | `false` for the checks and the gate without the project documents: nothing in `docs/` is made, updated or checked |
+| `reuse` | Checks that aren't run again after an edit to a file they don't read, such as the README |
+| `shell` | `bash` or `powershell`: where checks and test cases run. Without it, cmd.exe on Windows and sh elsewhere |
 
 A short example:
 
@@ -217,7 +243,7 @@ flowchart LR
   gate -->|no| work
 ```
 
-The skill tells the agent the method, in any agent. In Claude Code, a hook records every command and edit, and the stop gate checks the evidence against that record before the agent can say "done". [How it works](docs/guide.md#how-it-works) explains each step.
+The skill tells the agent the method, in any agent. In Claude Code, a hook asks for the criteria before the session's first edit, another records every command and edit, and the stop gate checks the evidence against that record before the agent can say "done". [How it works](docs/guide.md#how-it-works) explains each step.
 
 ## The stop gate
 
@@ -227,6 +253,8 @@ In Claude Code, the agent can't finish with "done" or "fixed" if it changed proj
 - the evidence cites a command that the ledger says didn't run after the last edit
 - the evidence itself says `NOT DONE`
 - the project documents are out of date
+
+Earlier still, the session's first edit to a project file waits until a task is open, so the criteria are written before the work rather than fitted to it afterwards.
 
 Exhibit tells the agent what's missing, and the agent carries on working. Questions, requests for access and an honest "not done" are never stopped. After three tries at one request, Exhibit lets the agent go and tells you what isn't proved.
 
@@ -266,10 +294,11 @@ In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $
 
 Everything below is in this repository as readable source. Nothing is downloaded or installed.
 
-**Hooks, in Claude Code.** Each runs `scripts/exhibit.py` with the first Python it finds (`python3`, `python` or `py`), standard library only. A hook that fails is ignored, so it can't break your session.
+**Hooks, in Claude Code.** Each runs `scripts/exhibit.py` with the first Python it finds (`python3`, `python` or `py`; the criteria check, which runs before edits, tries `py -3` first), standard library only. A hook that fails is ignored, so it can't break your session.
 
 | Hook | When | What it reads | What it does | Can it stop the agent? |
 |---|---|---|---|---|
+| Criteria first (`PreToolUse`, file edits only) | Before each file edit | The file's path and new text, the task folders and the ledger | Once per session, if no task is open, refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first. Task files, files outside the project and Git-ignored files don't count. Always refuses an edit to the ledger or `docs/testing/accepted/`, and notes new text that names them | That first edit, which the agent then makes again, and every edit to Exhibit's records. `gate.mode: warn` makes the first a note |
 | Ledger (`PostToolUse`, `PostToolUseFailure`) | After each command or file edit | The command's text, its exit code, the edited file's path and content hash | Adds a line to `.evidence/.ledger/`, and may add one short note to the agent's context, such as telling it to stop and report after 400 commands and edits (`limits.tool_calls`) | Only when the same command fails 5 times in a row with nothing changed (`limits.same_failure`) |
 | Stop gate (`Stop`) | When the agent finishes | Its last message, the task folder and the ledger | Checks the evidence against the files | Yes: it sends the agent back to prove the work, at most 3 times per request (`gate.max_blocks_per_request`), then lets it stop with a note. `gate.mode: warn` never stops it |
 | Accept (`UserPromptExpansion`, `/exhibit:accept` only) | When you type the command | What you typed | Records your decision | No |
@@ -297,12 +326,15 @@ Everything below is in this repository as readable source. Nothing is downloaded
 | What you see | What to do |
 |---|---|
 | The agent is stopped, but you're happy with the work | Type `/exhibit:accept` and why |
-| Nothing is recorded or stopped | Check that `python3`, `python` or `py` runs Python 3.8 or later, then start a new session. `/hooks` lists Exhibit's hooks if they're loaded |
+| Nothing is recorded or stopped | Check that `py -3`, `python3` or `python` runs Python 3.8 or later, then start a new session. `/hooks` lists Exhibit's hooks if they're loaded |
 | "The project documents need attention" | Ask the agent to run `exhibit.py docs check` and fix what it lists |
 | "can't be written" | Close the workbook or Word document, then try again |
 | "Exhibit couldn't use exhibit.yml" | Ask the agent to run `exhibit.py config` and fix the line it names. Until then the defaults apply |
 | You want to see if the checks still give the same results | Ask the agent to run `exhibit.py recheck`, read the list, then `exhibit.py recheck --run`. It runs only checks that read |
+| The agent's first edit was refused | That's Exhibit asking for the criteria first. The agent starts the task, writes `CRITERIA.md` and makes the edit again. It happens once per session |
 | You want warnings instead of stops | Set `gate.mode: warn` in `exhibit.yml` |
+| You don't want the documents in `docs/` | Set `documents: false` in `exhibit.yml`. The checks, the evidence and the gate stay |
+| A test case no longer applies | Ask the agent to retire it: `exhibit.py docs retire TC-004 "why"` |
 | You want to turn it off | `/plugin disable exhibit@nageshnaik92` |
 
 Anything else: [open an issue](https://github.com/nageshnaik92/exhibit/issues) with the message you saw. Leave out anything private.
@@ -330,10 +362,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Python 3.8+, standard library only:
 python tests/run.py
 ```
 
-Users only get an update when the version changes. Before merging something they should receive, set the next version for every agent's plugin with one command:
+Users only get an update when the version changes. Before merging something they should receive, set the next version for every agent's plugin with one command. It also turns the changelog's Unreleased section into that version, dated:
 
 ```
-python scripts/set_version.py 1.0.1
+python scripts/set_version.py 1.1.1
 ```
 
 For security problems, see [SECURITY.md](SECURITY.md).

@@ -184,7 +184,8 @@ class VerifyTest(unittest.TestCase):
 
     def test_builds_run_before_the_queries_that_read_them(self):
         write(self.root / "ignored.txt", "old")  # a query that ran too soon would read this, and pass
-        build = PY + " -c \"import time; time.sleep(1.5); open('ignored.txt','w').write('new')\""  # slow, as builds are
+        write(self.root / "build.py", "import time\ntime.sleep(1.5)\nopen('ignored.txt', 'w').write('new')\n")  # slow, as builds are
+        build = PY + " build.py"  # a script the project runs: code typed into a check that writes a file is refused
         criteria(self.task, "1. a\n   check: %s -c \"print(open('ignored.txt').read())\"\n2. b\n   test: %s\n" % (PY, build))
         self.assertIn("\nnew\n", cli(self.root, "verify").stdout)
 
@@ -199,9 +200,9 @@ class VerifyTest(unittest.TestCase):
                          "each check gets its own number")
         self.assertEqual(text.count("exit code: 0"), 3)
 
-    def test_dbt_progress_is_left_out_only_when_it_worked(self):
-        shown = "10:58:57  Found 5 models\nPreviewing inline node:\n| n |\n| 4 |\nexit code: 0"
-        self.assertEqual(checks._quiet(shown), "| n |\n| 4 |\nexit code: 0")
+    def test_dbt_progress_is_left_out(self):
+        shown = ["10:58:57  Found 5 models", "Previewing inline node:", "| n |", "| 4 |"]
+        self.assertEqual(tasks.quiet(shown), (["| n |", "| 4 |"], 2))
 
     def test_baseline_runs_only_what_is_marked(self):
         criteria(self.task, "1. a\n   check [baseline]: %s\n2. b\n   test: %s\n" % (OK, BAD))
@@ -218,6 +219,45 @@ class VerifyTest(unittest.TestCase):
     def test_keep_without_a_test_is_pointed_out(self):
         criteria(self.task, "1. [keep] a\n   check: %s\n" % OK)
         self.assertIn("#1 is [keep] but has no test: line", cli(self.root, "verify").stdout)
+
+
+class CaseUpkeepTest(unittest.TestCase):
+    OTHER = PY + ' -c "print(7)"'
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "Totals", by="Priya Shah")
+
+    def verify(self, command):
+        criteria(self.task, "1. [keep] The total is right\n   test: %s\n" % command)
+        done = cli(self.root, "verify")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout
+
+    def test_a_new_command_updates_the_case(self):
+        self.verify(OK)
+        said = self.verify(self.OTHER)
+        cases = testdocs.load(self.root).cases
+        self.assertEqual([(c["ID"], c["Steps or command"]) for c in cases], [("TC-001", self.OTHER)], "no duplicate")
+        self.assertIn("Updated TC-001 for #1: it ran %s, now %s" % (OK, self.OTHER), said)
+
+    def test_it_adds_a_case_when_it_cant_tell_which(self):
+        self.verify(OK)
+        docs = testdocs.load(self.root)
+        docs.cases.append(dict(docs.cases[0], ID="TC-002", **{"Steps or command": BAD}))
+        docs.cases.append(dict(docs.cases[0], ID="TC-003", Type="Manual", **{"Test case": "Manual one"}))
+        testdocs.save(docs)
+        self.verify(self.OTHER)
+        self.assertEqual([c["Steps or command"] for c in testdocs.load(self.root).cases], [OK, BAD, OK, self.OTHER])
+
+    def test_a_manual_case_with_the_same_title_is_left_alone(self):
+        self.verify(OK)
+        docs = testdocs.load(self.root)
+        docs.cases[0].update({"Type": "Manual", "Steps or command": "1. Open the page."})
+        testdocs.save(docs)
+        self.verify(self.OTHER)
+        self.assertEqual([(c["Type"], c["Steps or command"]) for c in testdocs.load(self.root).cases],
+                         [("Manual", "1. Open the page."), ("Automated", self.OTHER)])
 
 
 class VerifyGateTest(GateCase):

@@ -54,6 +54,21 @@ class ReadmeTest(unittest.TestCase):
                       "```yaml", "scripts/start.py"):
             self.assertIn(words, self.text)
 
+    def test_the_top_says_why_how_and_whats_new(self):
+        top = self.text.split("\n## Install\n")[0]
+        for words in ("**Why teams use it**", "**Quick start.**", "VERDICT: DONE", "**New since the last release,**",
+                      "CHANGELOG.md", "documents: false", "[reads: src/**]", "docs retire"):
+            self.assertIn(words, top)
+        self.assertNotIn("stars", top.lower(), "no claims the project can't back")
+
+    def test_the_hook_pages_match_the_hook_command(self):
+        import json
+        command = json.loads((ROOT / "hooks" / "claude-code.json").read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]
+        self.assertNotIn("||", command["hooks"][0]["command"], "Windows PowerShell 5.1 refuses it")
+        guide = (ROOT / "docs" / "guide.md").read_text(encoding="utf-8")
+        self.assertIn("Use only `;` and the plugin's own path, and end with `exit 0`", guide)
+        self.assertIn("refuses `||`", guide)
+
     def test_lists_every_data_check(self):
         rows = self.text.split("## Data checks")[1].split("\n## ")[0].count("\n| ") - 1
         self.assertEqual(rows, 8 - 1)  # D2 and D3 share a row
@@ -67,6 +82,14 @@ class PagesTest(unittest.TestCase):
         text = self.read("docs/guide.md").split("## Questions")[1].split("\n## ")[0]
         for topic in ("credentials", "slower", "turn it off", "Windows", "VS Code", "Cursor", "superpowers"):
             self.assertIn(topic, text)
+
+    def test_the_demo_quotes_the_refusal_the_plugin_gives(self):
+        from exhibit_core import ledger
+        said = ledger.FIRST_EDIT % ("models/marts/fct_orders.sql", "So this edit wasn't made. Load the exhibit skill, "
+                                    "start the task and write CRITERIA.md, then make the edit again.")
+        demo = " ".join(self.read("examples/duckdb-orders/DEMO.md").split())
+        self.assertIn(said, demo)
+        self.assertIn("panel 3 on 1 January 2027", self.read("README.md"))
 
     def test_security_says_what_it_promises_and_how_to_report(self):
         text = self.read("SECURITY.md")

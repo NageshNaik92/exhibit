@@ -45,10 +45,10 @@ sequenceDiagram
 
 The skill tells the agent to work through these steps for any task that changes files:
 
-1. **Freeze the criteria.** Before the first edit, it runs `exhibit.py start`, which makes the task folder, finds your name and prints the team's rules and an outline. Then it writes numbered criteria to `CRITERIA.md`, each one checkable by someone else. For a change to a table, it adds the data criteria: row count, a unique and non-null key, and keys that match the source.
+1. **Freeze the criteria.** Before the first edit, it runs `exhibit.py start`, which makes the task folder, finds your name and prints the team's rules and an outline. Then it writes numbered criteria to `CRITERIA.md`, each one checkable by someone else. In Claude Code, if the agent tries to edit a project file before any task is open, Exhibit refuses that edit and tells it to start the task first. For a change to a table, it adds the data criteria: row count, a unique and non-null key, and keys that match the source.
 2. **Record the baseline.** For a data change, it saves the table's row count, key counts and columns before changing anything. "Before" can't be recovered afterwards.
 3. **Do the work.**
-4. **Verify fresh.** After the last edit, it runs `exhibit.py verify`. That runs the check written under each criterion, saves the raw output and exit code, masks secrets, adds the test cases and rebuilds the documents. It checks the change, not the whole project: `verify --full` also runs the test round, and so does the pre-push hook if it's installed. Results from before the last edit don't count. `exhibit.py recheck --run` runs the saved checks again later and says if anything differs. Checks and test cases run 4 at a time (`rounds.parallel`), and one that passed isn't run again while nothing has changed; `--again` runs it anyway.
+4. **Verify fresh.** After the last edit, it runs `exhibit.py verify`. That runs the check written under each criterion, saves the raw output and exit code, masks secrets, adds the test cases and rebuilds the documents. It checks the change, not the whole project: `verify --full` also runs the test round, and so does the pre-push hook if it's installed. Results from before the last edit don't count. `exhibit.py recheck --run` runs the saved checks again later and says if anything differs. Checks and test cases run 4 at a time (`rounds.parallel`), and one that passed isn't run again while nothing it reads has changed; `--again` runs it anyway.
 5. **Write the evidence.** A check that passes or fails by its exit code fills in its own row. The agent reads the output of the others and records each result with `exhibit.py results`. `EVIDENCE.md` has one row per criterion: the check, `PASS`, `FAIL` or `UNVERIFIED` with the reason, and where the proof is. It also has a fingerprint of the project's files at that moment.
 6. **Take the verdict from the rows.** The agent doesn't choose the verdict. Any `FAIL` makes it `NOT DONE`, and any `UNVERIFIED` makes it `DONE WITH N UNVERIFIED`. It's `DONE` only when every row is `PASS`.
 
@@ -102,7 +102,7 @@ Questions and tasks that change no files skip all of this.
 
 ### Is it worth it for a one-line change?
 
-Often not, and Exhibit still asks for criteria and evidence when files change. A small code change takes a shorter path: one to three criteria, and no new documents. For quick changes you're happy to check yourself, set `gate.mode: warn` in `exhibit.yml` and the gate only tells you what isn't proved. Or type `/exhibit:accept` and why, which is recorded with your name.
+Often not, and Exhibit still asks for criteria and evidence when files change. A small code change takes a shorter path: one to three criteria, and no new documents. For quick changes you're happy to check yourself, set `gate.mode: warn` in `exhibit.yml` and the gate only tells you what isn't proved. Or type `/exhibit:accept` and why, which is recorded with your name. If your team doesn't want the Word and Excel documents at all, set `documents: false`: the criteria, the evidence and the gate stay.
 
 ### How do I turn it off?
 
@@ -110,11 +110,12 @@ Often not, and Exhibit still asks for criteria and evidence when files change. A
 |---|---|
 | One piece of work | Type `/exhibit:accept` and your reason when the agent is stopped |
 | A project, softer | Set `gate.mode: warn` in `exhibit.yml` |
+| The project documents only | Set `documents: false` in `exhibit.yml` |
 | Everything | `/plugin disable exhibit@nageshnaik92` in Claude Code |
 
 ### Does it work on Windows?
 
-Yes. Live sessions were tested on Windows 11 with Claude Code. The hooks find Python as `python3`, `python` or `py`, and the scripts use only Python's standard library. CI runs the tests on Windows, macOS and Ubuntu with Python 3.8 and 3.12. Live sessions on macOS and Linux haven't been tested yet: see [compatibility](#compatibility).
+Yes. Live sessions were tested on Windows 11 with Claude Code. The hooks find Python as `py -3`, `python3` or `python`, and the scripts use only Python's standard library. Checks run in cmd.exe on Windows unless `exhibit.yml` sets `shell: bash` or `shell: powershell`. CI runs the tests on Windows, macOS and Ubuntu with Python 3.8 and 3.12. Live sessions on macOS and Linux haven't been tested yet: see [compatibility](#compatibility).
 
 ### Do I need Excel or Word?
 
@@ -148,7 +149,7 @@ It runs things at the same time in its own scripts, which costs no tokens: a rou
 
 ### Does it run a check again when nothing changed?
 
-Not in Claude Code, where the ledger says what ran. A check or test command that passed is given its saved result while every project file is byte-for-byte the same and no edit or file-changing command has happened since. It says so and names the saved file. It runs again after any change, for a command that talks to a database, which can change while no file does, with `--again`, and outside Claude Code. A failure always runs again.
+Not in Claude Code, where the ledger says what ran. A check or test command that passed is given its saved result while every project file is byte-for-byte the same and no edit or file-changing command has happened since. It says so and names the saved file. A check can also say which files it reads, with `[reads: src/**]` after its command or in the team's `reuse` list in `exhibit.yml`: then an edit to any other file, such as the README, doesn't make it run again. It runs again after any other change, for a command that talks to a database, which can change while no file does, with `--again`, and outside Claude Code. A failure always runs again.
 
 ### Can it use my own skill for the checks?
 
@@ -212,7 +213,7 @@ The extension uses the same plugins as Claude Code in a terminal. The live tests
 
 ### Hooks: the ledger, the stop gate and the override
 
-These are for Claude Code. They need Python 3.8 or later as `python3`, `python` or `py`. Without one, nothing is recorded or blocked, and `/exhibit:accept` says that it did nothing. The override relies on Claude Code's `UserPromptExpansion` hook. It was tested with 2.1.346, and older versions may not have it.
+These are for Claude Code. They need Python 3.8 or later as `py -3`, `python3` or `python`. The first hook runs before the session's first edit and asks for the criteria if no task is open. Without one, nothing is recorded or blocked, and `/exhibit:accept` says that it did nothing. The override relies on Claude Code's `UserPromptExpansion` hook. It was tested with 2.1.346, and older versions may not have it.
 
 | Where | Tested |
 |---|---|
@@ -256,9 +257,9 @@ Exhibit doesn't need one to build the test workbook. To open and fill it in:
 
 ### For maintainers
 
-- `python scripts/set_version.py 1.0.1` sets the version for every agent, and the tests fail if any plugin is out of step. Codex and Copilot CLI read `.claude-plugin/plugin.json`, so they have no version of their own.
+- `python scripts/set_version.py 1.1.1` sets the version for every agent and turns the changelog's Unreleased section into that version, dated. The tests fail if any plugin is out of step. Codex and Copilot CLI read `.claude-plugin/plugin.json`, so they have no version of their own.
 - **Don't add `hooks/hooks.json`.** Cursor, Codex and Copilot CLI load that path by default, and Cursor's hook format isn't the same as Claude Code's. Claude Code's hooks are in `hooks/claude-code.json`, which only `.claude-plugin/plugin.json` points to.
-- Every hook runs the same command, which tries `python3`, `python` and `py` in turn. The first one that works reads the input, so the others find nothing to do. Use only `;` and the plugin's own path in it, because it must run in `sh` and in Windows PowerShell 5.1. `exhibit.py hook` works out which hook it is from the input.
+- Every hook runs the same script, which works out which hook it is from the input. Most try `python3`, `python` and `py` in turn, joined by `;`: the first one that works reads the input, so the others find nothing to do. The before-edit hook (`PreToolUse`) runs before every edit, so it tries `py -3` first. Use only `;` and the plugin's own path, and end with `exit 0`: the command must run in `sh` and in Windows PowerShell 5.1, which refuses `||`, and without Git Bash any other exit code from a `PreToolUse` hook blocks the edit.
 
 ## Exhibit with superpowers, or on its own
 

@@ -22,6 +22,8 @@ Use the first one that works:
 
 If the page doesn't open, returns an error such as 404, or doesn't have the element, fix the cause. Don't work around it by taking a picture of something else.
 
+When the page needs a sign-in that your browser tool can't give: if the project has its own screenshot script that signs in with a test account, use it as the check, such as `check: <the project's screenshot script>`, then open the picture as for any screenshot. Otherwise the row is `UNVERIFIED (needs sign-in)`. Never sign in with the user's own account or type sign-in values into a command.
+
 Never add a browser or Playwright without asking.
 
 ## 3. Take one screenshot per criterion

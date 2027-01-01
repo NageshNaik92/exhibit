@@ -20,6 +20,8 @@
 | `ui.tool` | How to take screenshots: Playwright or a browser tool you have. `auto` means the first that works |
 | `ui.viewports` | Take each screenshot at every size listed: `desktop`, `mobile` or both |
 | `code.test_cmd`, `code.build_cmd` | The commands that test and build the project. Run them as part of your checks. `auto` means find them in the project |
+| `reuse` | Checks you may give again instead of running, while nothing they read has changed. Each entry is `check:`, the command as `CRITERIA.md` writes it, and `reads:`, the files it reads. See the rule in [evidence-format.md](evidence-format.md). Don't add entries yourself: it's the team's list |
+| `documents` | `false` turns the project documents off: create and update nothing in `docs/`. The criteria and the evidence are as before |
 | `mask` | Regular expressions for private values, such as customer emails. Replace them with `[masked]` in anything you save, and keep these values out of every file |
 | `limits`, `gate` | Not used by this edition. Leave them as they are |
 

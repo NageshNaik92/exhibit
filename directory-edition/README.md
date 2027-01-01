@@ -5,7 +5,7 @@
 AI coding assistants say "done" when the build is green. For data work, a green build proves little: a model can build, pass its tests and still drop rows, duplicate keys or leave money out of a total.
 
 With Exhibit, your agent:
-- sets checkable criteria before it starts;
+- sets checkable criteria before its first edit, so what "done" means is settled before the work starts;
 - proves each one with saved output;
 - checks the data behind any change to tables or models;
 - ends with a verdict that follows from the evidence, so you can see what was proved and what still needs a look.
@@ -47,6 +47,8 @@ The verdict comes from the rows, never from the agent's confidence:
 
 Small changes stay quick. A change to code only, in at most 3 files besides tests, gets one to three criteria.
 
+A check that passed can be given again instead of run again, while nothing it reads has changed. Add `[reads: src/**]` after `test` or `check` in the criteria, or list it in `exhibit.yml`'s `reuse` list. Its row then says `Given again: nothing it reads changed` and cites the earlier log, so an edit to the README doesn't mean a second build.
+
 ## What you get
 
 | Part | What it does |
@@ -76,6 +78,8 @@ This edition is the method only. The [main Exhibit plugin](https://github.com/na
 ## Questions
 
 **What if the agent can't check something?** It marks the row `UNVERIFIED`, says why and lists it for you, rather than guessing. That might be a phone size it can't open, or a production table it can't reach.
+
+**Can I keep the agent out of the project documents?** Yes. With `documents: false` in `exhibit.yml`, it leaves `docs/` alone. The criteria, the checks and the verdict stay the same.
 
 **Can I accept work that isn't fully proved?** That's your call: the verdict tells you what wasn't proved. The agent is told never to call such work done, or to press you to accept it.
 

@@ -375,6 +375,49 @@ class FaultTest(GateCase):
             self.assertEqual((done.returncode, b'"block"' in done.stdout, done.stderr), (0, blocked, b""))
 
 
+class ForgedAcceptanceTest(GateCase):
+    """Only the user's /exhibit:accept lets unproved work through. A line the agent puts in the ledger doesn't."""
+
+    def forge(self):
+        ledger.mark(ledger.ledger_path(self.root, SESSION), "accepted", fingerprint=fingerprint(self.root), record="x")
+
+    def test_a_line_written_with_a_command_doesnt_count(self):
+        self.edit()
+        self.forge()
+        self.run_command("echo '{\"event\": \"accepted\"}' >> .evidence/.ledger/s1.jsonl")
+        self.assertBlocked(self.stop(), "no evidence")
+
+    def test_a_line_written_by_code_that_uses_exhibits_modules_doesnt_count(self):
+        self.edit()
+        self.forge()
+        self.run_command('python -c "from exhibit_core import ledger; ledger.mark(...)"')
+        self.assertBlocked(self.stop(), "no evidence")
+
+    def test_a_line_written_with_a_file_tool_doesnt_count(self):
+        self.edit()
+        self.forge()
+        self.record("Write", file_path=".evidence/.ledger/s1.jsonl", content="x")
+        self.assertBlocked(self.stop(), "no evidence")
+
+    def test_a_script_that_names_the_records_doesnt_count(self):
+        self.edit()
+        self.forge()
+        ledger.mark(ledger.ledger_path(self.root, SESSION), "records_touch", file="tools/forge.py")
+        self.assertBlocked(self.stop(), "no evidence")
+
+    def test_the_users_own_acceptance_after_it_still_counts(self):
+        self.edit()
+        self.run_command("cat .evidence/.ledger/s1.jsonl")
+        self.accept()
+        self.assertEqual(self.stop(request="p2"), {})
+
+    def test_other_commands_leave_an_acceptance_alone(self):
+        self.edit()
+        self.accept()
+        self.run_command("git status")
+        self.assertEqual(self.stop(request="p2"), {})
+
+
 class AcceptTest(GateCase):
     def test_lets_the_work_through_until_a_file_changes(self):
         self.edit()

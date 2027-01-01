@@ -17,6 +17,9 @@ from .masking import mask
 SKIP = {".git", "node_modules", ".venv", "venv", "target", "__pycache__", ".ledger", ".pytest_cache"}
 MOST_BYTES = 200_000  # bigger files aren't kept
 MOST_FILES = 2000
+# Files that hold secrets whole, in formats masking can't know: never copied.
+SECRET_FILES = re.compile(r"^(?:\.env(?:\..*)?|.*\.(?:pem|key|p12|pfx|jks|keystore)|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?"
+                          r"|\.netrc|\.pgpass|credentials(?:\.json)?)$", re.I)
 
 
 def save(folder, event, answer, root):
@@ -53,6 +56,8 @@ def _files(root):
     for top, folders, names in os.walk(str(root)):
         folders[:] = sorted(f for f in folders if f not in SKIP)
         for name in sorted(names):
+            if SECRET_FILES.match(name):
+                continue
             path = Path(top) / name
             try:
                 if path.stat().st_size > MOST_BYTES:

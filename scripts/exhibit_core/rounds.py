@@ -144,7 +144,10 @@ def run_command(root, command, log, timeout=TIMEOUT):
         return "NOT RUN", "not run, because it %s; checks must only read. Run it by hand if it's safe" % refused
     output, code = execute(root, command, timeout)
     outcome = "stopped after %d seconds" % timeout if code is None else "exit code %d" % code
-    log.write_bytes(("$ %s\n%s\n%s\n" % (command, output, outcome)).encode("utf-8"))
+    from . import masking
+    patterns = masking.team_patterns(root)
+    output = masking.mask(output, patterns)  # the result is shared through Git, and the log can be
+    log.write_bytes(("$ %s\n%s\n%s\n" % (masking.mask(command, patterns), output, outcome)).encode("utf-8"))
     if is_missing(root, command, code):
         return "NOT RUN", "%s isn't installed on this computer" % command.split()[0]
     lines = [line.strip() for line in tidy(root, output).splitlines() if line.strip(" -=*_\t")]

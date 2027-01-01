@@ -97,6 +97,17 @@ class DiagramTest(unittest.TestCase):
 
 
 class DocxTest(unittest.TestCase):
+    def test_a_file_that_unpacks_too_large_isnt_unpacked(self):
+        import io
+        import zipfile
+        from unittest import mock
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("word/document.xml", "x" * 5000)
+        self.assertIn("word/document.xml", docx.read_parts(data.getvalue()))
+        with mock.patch.object(docx, "MAX_UNPACKED", 4000):
+            self.assertIsNone(docx.read_parts(data.getvalue()))
+
     TEXT = ("# Title & more\n\n## One\n\n**b** `c` [l](https://example.com/?a=1&b=2) [s](#two)\n\n1. x\n\n- y\n\n| A |\n|---|\n| a |\n\n"
             "## Two\n\n![What it shows](a.png)\n\n```console\n$ a <b>\n```\n\n### Three\n\n```mermaid\nflowchart LR\n a -->|\"x\"| b[(B & C)]\n```\n")
 

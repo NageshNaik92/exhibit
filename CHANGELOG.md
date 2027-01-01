@@ -4,11 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
+### Security
+- An "accepted" line the agent writes into the ledger no longer lets an unproved "done" past the stop gate: an acceptance counts only if it came after the agent last touched Exhibit's records, the ledger or `docs/testing/accepted/`, or wrote text naming them. The hook before edits refuses an edit to those records in every mode.
+- The pre-commit hook doesn't trust a decision in `docs/testing/accepted/` if a ledger on the computer shows the agent touching Exhibit's records since it was made, unless the user's own acceptance of it came after.
+- Test rounds mask secrets and the team's `mask:` patterns in their logs and in the results shared in `docs/testing/rounds/`, and so does output captured into the architecture and deployment documents.
+- Checks that write to files are refused: output sent into a file with `>` or `>>`, `tee`, `sed -i`, `mv`, `Set-Content`, `Out-File`, `Move-Item` and the like, and code run with `-c` or `-e` that opens a file to write. Output sent to nothing, such as `> /dev/null`, and `>` inside a quoted argument still run. The directory edition says the same, and to mask a sign-in value before output goes into a shared file.
+- A Word file in `docs/` that unpacks to more than 100 MB isn't unpacked. The session recorder, for people working on Exhibit, never copies `.env` files, private keys or key stores.
+- The workflows pin each action to a commit SHA, check out without keeping the token, and Dependabot keeps the pins current.
+- The evals and Playwright workflows install exact versions of their npm packages: Claude Code 2.1.358 and playwright-core 1.66.1. Dependabot doesn't update these: change them by hand.
+
 ### Added
 - `directory-edition/`: Exhibit as Markdown and JSON only, with no scripts, no hooks and no gates. It changes nothing on the user's machine beyond the task's own files. A test holds the edition to the plugin directory's file rules.
 - Git hooks, installed only when you say yes (`exhibit.py hooks install`, offered by `/exhibit:init`): pre-commit checks, with no tests run, that the agent's work has evidence or your decision; pre-push runs every automated test case, or else the newest task's saved checks, without changing `docs/`. A person's own commits are never stopped, a hook that isn't Exhibit's is never overwritten, and `core.hooksPath` is honoured. `exhibit.py hooks remove` takes them out.
+- `documents: false` in `exhibit.yml` turns the project documents off: `start`, `init` and `verify` make and update nothing in `docs/`, no test cases are added, the stop gate doesn't check them and pre-push runs the newest task's checks. The default is unchanged. The directory edition reads the same setting.
+- A check can say which files it reads, as `test [reads: src/**, package.json]:` in `CRITERIA.md`, or the team can in `exhibit.yml`'s `reuse` list, which wins. After it passes, `verify` gives its result again while none of those files, nor PATH, has changed and no command that changes files has run, so an edit to the README doesn't rerun the build. Without it, any change reruns the check, as before. The directory edition gives the same rule.
+- A hook before file edits (`PreToolUse`): once per session, if no task is open, it refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first, so the criteria come before the work instead of a note after it. `gate.mode: warn` makes it a note. It tries `py -3` first, since it runs before every edit. The refusal doesn't say it's given only once, which in a live run the agent read as leave to make the edit again without a task.
+- `exhibit.py docs retire TC-004 "why"` retires a test case or requirement, adding why, who and when to its text, and names any test case left covering only a retired requirement.
 
 ### Fixed
+- A check that failed is run again on the next verify, as documented, instead of its saved result being given again. A saved result is also not given again after PATH changes, since that can change which program a command runs.
+- A check whose program isn't found fails, even when a pipe or `&` makes the shell's exit code 0, such as `'npx' is not recognized` under cmd.exe. A command with its own `||` fallback keeps its exit code.
+- Checks and test rounds run with `PYTHONDONTWRITEBYTECODE=1`, so they write no `.pyc` files. `start` warns when git tracks compiled files, which running the code rewrites.
 - `exhibit.py verify` and `results` no longer take a `Saved:` or `Results:` line that a check printed itself, such as from another task's verify, as the check's log or test counts. The runner hands them over directly, and keeps the line it added to each saved log in `logs/.results.json`, so a check given again or rechecked later isn't read from its own output either.
 - Exhibit refuses `git branch -D`, `-d` and `--delete`. The rule was written with `-D`, but commands are matched in lowercase, so it never matched. A branch name such as `feature-d` isn't refused.
 - Exhibit's git rules see past options that take a value, so `git -C repo push`, `git -C repo branch -D x` and `git -c core.pager=cat reset --hard` are refused like the plain commands.
@@ -16,9 +34,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - A log the agent cites in its result is named once in the Proof cell, not twice.
 - The ledger's speed test measures CPU time, so tests running at the same time can't fail it.
 - The plugin has one icon, `.claude-plugin/icon.png`, used by both editions; the copy in `assets/` is gone.
+- The README's demo replay has a new panel 3, from a live run on 1 January 2027: Exhibit refuses the first edit until the criteria are written, and the agent stops and asks rather than going round it. Panels 1 and 2 are from 16 December 2026.
 - The README's demo replay is redrawn at the README's width, so its text isn't scaled down and blurred, and slower, so each part can be read. Panel 2 no longer ends with a test round line, which `verify` no longer prints.
 
 ### Changed
+- `shell: bash` or `shell: powershell` in `exhibit.yml` runs checks and test cases there, with the program's own exit code. On Windows, bash is the one that comes with Git, never WSL's. Without it, checks run in cmd.exe on Windows and sh elsewhere, as before, and `verify` and `baseline` warn about a check whose program path has a `/`, which cmd.exe can't start. Exhibit refuses PowerShell's `ri`, like `Remove-Item`.
+- The skill says to use `py -3` on Windows, where `python3` is often missing.
+- `scripts/set_version.py 1.1.0` also names and dates the changelog's Unreleased section, and starts a new one.
+- A page that needs a sign-in: both editions' UI guides say to use the project's own screenshot script with a test account as the check, and to open the picture, or else mark the row `UNVERIFIED (needs sign-in)`. `exhibit.py shot` still never uses the user's sign-ins.
+- `exhibit.py hook` loads nothing else before it starts, so every hook starts faster.
+- Both editions' red flags name "I'll make this first edit, then start", and the directory edition stresses doing step 1 before your first edit, since it has no hook to say so.
+- When a [keep] criterion's command changes, `verify` updates its test case instead of adding a second one, and says so. It does this only when there's exactly one active automated case with that title; otherwise it adds a case as before.
+- The skill shows a test for a document's wording: `grep -q`, or `findstr /c:` on Windows. The directory edition says to search the file for the text.
+- A check that passed shows its summary without test progress lines, dbt's progress lines or a list of 6 or more built files, and says how many lines it left out. The saved log keeps them all, and a failure is shown as it is. The lines are left out before the output is cut to its last lines, so a long build list can't hide the summary.
 - `exhibit.py verify` checks the change and no longer runs the full test round, so small changes verify faster. `verify --full`, `exhibit.py docs round` or the pre-push hook run every test case.
 - The criteria outline and both editions' skills ask for the tests that cover the change, not the whole suite, so a criterion doesn't run every test on each verify.
 

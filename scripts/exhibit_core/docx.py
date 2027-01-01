@@ -28,6 +28,7 @@ STAMP = "docProps/custom.xml"
 PAGE_WIDTH, PAGE_HEIGHT = 468, 600  # the space for text, in points
 EMU = 12700  # in a point
 NOT_ALLOWED = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
+MAX_UNPACKED = 100 * 1024 * 1024
 SMALLEST = 0.75  # a diagram shrunk further than this can't be read
 
 
@@ -35,6 +36,8 @@ def read_parts(data):
     """Return {name: content} of a .docx, or None if it isn't one."""
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            if sum(item.file_size for item in archive.infolist()) > MAX_UNPACKED:
+                return None  # too large to be one Exhibit wrote; unpacking it could fill the memory
             return {item.filename: archive.read(item.filename) for item in archive.infolist()}
     except (zipfile.BadZipFile, RuntimeError, OSError, ValueError):
         return None

@@ -21,6 +21,13 @@ from .rounds import TEMPLATES, record_name, user_name
 from .shell import execute, tidy
 
 SHOWN_LINES = 40  # of a check's output; the rest is in the saved file
+# Lines a check that passed prints only to show progress. The saved file keeps them.
+PROGRESS = re.compile(r"\d\d:\d\d:\d\d\s"  # dbt's timed lines
+                      r"|Previewing (inline )?node"
+                      r"|(?:\S+\.py\s+)?[sxX]*\.[.sxX]*\s*(?:\[\s*\d+%\])?$"  # pytest and unittest dots
+                      r"|(?:\S+\.py\s+)?[.sxX]+\s+\[\s*\d+%\]$")
+BUILT_FILE = re.compile(r"\s*(?:asset\s+)?\S+\.[A-Za-z0-9]+\s+[\d.,]+\s*[kKMG]i?B\b")  # vite, rollup, webpack
+LISTING = 6  # a run of this many built files is left out; a shorter one may be what a criterion reads
 
 
 class TaskError(Exception):
@@ -119,6 +126,7 @@ def start(root, title, by=None, now=None, small=False):
     ]
     if made:
         lines.append("Set up: %s" % ", ".join(made))
+    lines += compiled_note(root)
     from .lineage import downstream_note
     below = large_data_files(root) + downstream_note(root, title)
     if small:
@@ -150,9 +158,29 @@ def start(root, title, by=None, now=None, small=False):
     return task, "\n".join(lines)
 
 
+COMPILED = ("*.pyc", "*.pyo", "*.class")
+
+
+def compiled_note(root):
+    """Warn when git tracks compiled files: running the code rewrites them, so no check is ever given again."""
+    from .fingerprint import GitError, _git
+    try:
+        found = _git(root, "ls-files", "-z", "--", *COMPILED)
+    except GitError:
+        return []
+    names = [name for name in found.stdout.decode("utf-8", "replace").split("\0") if name] if found.returncode == 0 else []
+    if not names:
+        return []
+    return ["Note: git tracks %d compiled file%s, such as %s. Running the code can rewrite them, so checks would run "
+            "again each time. Exhibit's checks write no .pyc files. Ask the user before you stop tracking them."
+            % (len(names), "" if len(names) == 1 else "s", names[0])]
+
+
 def _documents(root):
     """Create the project documents that are missing, as the skill asks."""
     from . import projectdocs, testdocs
+    if not config.documents_on(root):
+        return []
     if (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file() and all(
             projectdocs.source(root, name).is_file() for name in projectdocs.DOCUMENTS):
         return []
@@ -201,6 +229,9 @@ def team_rules(root):
     for name, value in sorted((data.get("ui") or {}).items()):
         if value not in (None, "auto"):
             rules.append("- UI %s: %s" % (name, value))
+    if data.get("documents") is False:
+        rules.append("- The project documents are off: add and update nothing in docs/, and end without the Test round "
+                     "and Documents updated lines.")
     from . import skillchoice
     rules += skillchoice.rules(root)
     if data.get("mask"):
@@ -216,7 +247,7 @@ def team_rules(root):
 # --- Run a check -------------------------------------------------------------
 
 def run_check(root, name, command, task=None, timeout=900, report=None, before=False, most=SHOWN_LINES, again=False,
-              details=False):
+              details=False, reads=None):
     """Run a read-only check, save its output with the exit code, and return (text to show, exit code).
 
     With details, return (text, exit code, saved log or None, Results: line or None) instead. Take those from here,
@@ -225,9 +256,11 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
     The test counts come from a result file the tool wrote during the run: `report` (JUnit XML), or dbt's own.
     With before, it's a baseline: saved as 00-, which the gate expects to be older than the edit.
     If the same check already ran in this task and nothing has changed since (see unchanged.py), its saved result is
-    given instead, unless again.
+    given instead, unless again. With reads, the files the check reads, an edit to any other file doesn't count;
+    exhibit.yml's reuse list, where it names this command, says instead.
     """
     root = Path(root)
+    reads = declared_reads(root, command, reads)
     refused = safety.refusal(command, root)
     if refused:
         return (refused, 3, None, None) if details else (refused, 3)
@@ -240,13 +273,13 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
     shown_command = masking.mask(command, masking.team_patterns(root))
     with _LOCK:  # checks can run at the same time: each takes its own number
         if not before and not again and not report:
-            reused = _reuse(root, task, shown_command)
+            reused = _reuse(root, task, shown_command, reads)
             if reused:
                 return reused if details else reused[:2]
         number = 1 + max([int(m.group(1)) for m in (re.match(r"(\d+)-", p.name) for p in logs.iterdir()) if m] or [0])
         log = logs / ("00-%s.log" % slug if before else "%02d-%s.log" % (number, slug))
         log.write_bytes(b"")
-    start = None if before or report else unchanged.state(root)  # baselines are never given again
+    start, files = (None, None) if before or report else unchanged.snapshot(root)  # baselines are never given again
     output, code, found = _execute(root, command, timeout, report)
     outcome = "stopped after %d seconds" % timeout if code is None else "exit code: %d" % code
     tail = [found, outcome] if found else [outcome]
@@ -255,13 +288,38 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
         _remember(logs, log.name, found, RESULTS)  # the command's own output can end with a line like it
         if start and code is not None:  # if the check changed files, the state no longer matches, so it runs again
             _remember(logs, log.name, start)
-    lines = output.rstrip("\n").split("\n")
+            if reads:
+                _remember(logs, start, unchanged.saved_files(files), FILES)
+    lines, left = output.rstrip("\n").split("\n"), 0
+    if code == 0:  # a failure is shown as it is
+        lines, left = quiet(lines)
     if len(lines) > most:
         lines = ["... %d lines before these are in the file" % (len(lines) - most)] + lines[-most:]
+    if left:
+        lines = ["... %d progress and file list lines left out; they're in the file" % left] + lines
     saved = log.relative_to(task).as_posix()
     shown = "\n".join(lines + tail + ["Saved: %s" % saved])
     code = 1 if code is None else code
     return (shown, code, saved, found) if details else (shown, code)
+
+
+def quiet(lines):
+    """Leave out progress lines and long lists of built files. Return (the lines kept, how many were left out)."""
+    kept, run, left = [], [], 0
+    for line in lines + [""]:
+        if BUILT_FILE.match(line):
+            run.append(line)
+            continue
+        if len(run) >= LISTING:
+            left += len(run)
+        else:
+            kept += run
+        run = []
+        if PROGRESS.match(line) and len(line.strip()) > 1:  # a lone . or x may be a value
+            left += 1
+        else:
+            kept.append(line)
+    return kept[:-1], left
 
 
 _LOCK = threading.Lock()
@@ -269,9 +327,21 @@ STATES = ".unchanged.json"  # in logs/: the project's files when each check ran
 RESULTS = ".results.json"  # in logs/: the Results: line Exhibit added to each log, or null
 
 
-def _reuse(root, task, command):
-    """Return (text, exit code, log, Results: line) from the newest saved run of this command if nothing has changed
-    since, else None."""
+FILES = ".files.json"  # in logs/: for checks that say what they read, each file's content at a state
+
+
+def declared_reads(root, command, reads=None):
+    """The files a check reads: from exhibit.yml's reuse list if it names the command, else as given, else None."""
+    words = " ".join(command.split())
+    for entry in config.settings(root)[0]["reuse"]:
+        if " ".join(entry["check"].split()) == words:
+            return tuple(entry["reads"])
+    return tuple(reads) if reads else None
+
+
+def _reuse(root, task, command, reads=None):
+    """Return (text, exit code, log, Results: line) from the newest saved run of this command if it passed and nothing
+    has changed since, or nothing it reads, else None. A failure always runs again."""
     logs = Path(task) / "logs"
     try:
         states = json.loads((logs / STATES).read_text(encoding="utf-8"))
@@ -281,11 +351,28 @@ def _reuse(root, task, command):
     if not same or not isinstance(states, dict):
         return None
     name, _, code, result, _ = same[-1]
-    if code is None or not unchanged.can_skip(root, command, states.get(name), (logs / name).stat().st_mtime):
+    when = (logs / name).stat().st_mtime
+    if code != 0:
         return None
-    lines = ["Not run again: nothing has changed since it ran. To run it anyway, add --again."]
+    if reads:  # it decides alone: it also sees edits to Git-ignored files the check reads
+        if not unchanged.can_skip_reading(root, command, reads, _saved(logs, FILES).get(states.get(name)), when):
+            return None
+        why = "none of the files it reads (%s) has changed since it ran" % ", ".join(reads)
+    elif unchanged.can_skip(root, command, states.get(name), when):
+        why = "nothing has changed since it ran"
+    else:
+        return None
+    lines = ["Not run again: %s. To run it anyway, add --again." % why]
     return ("\n".join(lines + ([result] if result else []) + ["exit code: %d" % code, "Saved: logs/%s" % name]), code,
             "logs/" + name, result)
+
+
+def _saved(logs, file):
+    try:
+        found = json.loads((logs / file).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
 def _remember(logs, name, state, file=STATES):
@@ -295,7 +382,7 @@ def _remember(logs, name, state, file=STATES):
     except (OSError, ValueError):
         states = {}
     states[name] = state
-    path.write_text(json.dumps(states, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(states, indent=None if file == FILES else 1) + "\n", encoding="utf-8")
 
 
 def _execute(root, command, timeout, report=None):

@@ -12,6 +12,7 @@ If you notice one of these thoughts, stop and run the check.
 | "That test was already failing" | Maybe. Prove it, then record it as `FAIL` and say so |
 | "I'll call it UNVERIFIED" (after seeing it fail) | A check that ran and failed is `FAIL` |
 | "The criterion was too strict" | It was right when you wrote it. Changing it needs a reason other than failing it |
+| "I'll make this first edit, then start" | That edit is where the criteria get skipped. Start the task and write `CRITERIA.md` before it. If you've edited already, say so on a `Changed:` line |
 | "I'll write the criteria now, to match what I built" | Then they only describe your work. Say that you wrote them late on a `Changed:` line |
 | "The user is in a hurry" | A wrong "done" costs them more time than the check |
 | "I can't check this, so I'll leave it out" | Keep the row and mark it `UNVERIFIED (<reason>)` |

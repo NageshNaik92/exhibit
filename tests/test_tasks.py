@@ -1,8 +1,11 @@
 import datetime
+import json
 import os
+import re
 import sys
 import time
 import unittest
+import unittest.mock
 
 from tests.helpers import cli, git, temp_repo, write
 
@@ -96,6 +99,162 @@ class RunTest(unittest.TestCase):
         self.assertTrue((self.root / "app.py").exists())
 
 
+class DocumentsOffTest(unittest.TestCase):
+    """documents: false in exhibit.yml: nothing in docs/ is made, updated or checked."""
+    OK = PY + ' -c "print(42)"'
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        write(self.root / "exhibit.yml", "documents: false\n")
+
+    def test_start_init_and_verify_leave_docs_alone(self):
+        from exhibit_core import init
+        task, text = tasks.start(self.root, "Totals", by="Priya Shah")
+        self.assertIn("- The project documents are off: add and update nothing in docs/", text)
+        self.assertIn("documents: false), so none were created.", "\n".join(init.init(self.root)))
+        write(task / "CRITERIA.md", "# Criteria — Totals\nBy: Priya Shah\nRequest: Add the total\n\n"
+              "1. [keep] The total is right\n   test: %s\n\nBaselines: none\n" % self.OK)
+        done = cli(self.root, "verify")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("VERDICT: DONE", done.stdout)
+        for line in ("Added REQ", "Added TC", "Documents updated", "Test round"):
+            self.assertNotIn(line, done.stdout)
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_the_gate_and_prepush_ignore_documents_left_from_before(self):
+        from exhibit_core import githooks
+        write(self.root / "exhibit.yml", "")
+        task, _ = tasks.start(self.root, "Totals", by="Priya Shah")
+        docs = testdocs.load(self.root)
+        docs.cases.append({"ID": "TC-001", "Requirements": "REQ-009", "Area": "x", "Test case": "x", "Type": "Automated",
+                           "Steps or command": PY + ' -c "raise SystemExit(1)"', "Expected result": "exit code 0",
+                           "Status": "Active", "Added by": "P", "Added on": "2027-01-01"})
+        testdocs.save(docs)
+        self.assertTrue(gate._document_problems(self.root), "on: REQ-009 doesn't exist")
+        write(self.root / "exhibit.yml", "documents: false\n")
+        self.assertEqual(gate._document_problems(self.root), [])
+        self.assertEqual(cli(self.root, "run", "--task", str(task), "answer", "--", self.OK).returncode, 0)
+        lines, code = githooks.prepush(self.root, timeout=60)
+        self.assertEqual(code, 0, lines)
+        self.assertIn("newest task's checks", lines[0])
+
+    def test_on_by_default_and_only_true_or_false(self):
+        from exhibit_core import config
+        write(self.root / "exhibit.yml", "")
+        tasks.start(self.root, "Totals", by="Priya Shah")
+        self.assertTrue((self.root / "docs" / "testing" / "test-cases.csv").is_file())
+        write(self.root / "exhibit.yml", "documents: no\n")
+        values, problem = config.settings(self.root)
+        self.assertIn("documents must be true or false", problem)
+        self.assertIs(values["documents"], True, "a bad file leaves the defaults")
+
+
+class ReadsReuseTest(unittest.TestCase):
+    """A passed check that says which files it reads isn't run again while none of them has changed."""
+    COUNT = PY + ' -c "import pathlib; print(len(pathlib.Path(\'app.py\').read_text()))"'
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        write(self.root / "README.md", "# x\n")
+        write(self.root / "src" / "lib.py", "x = 1\n")
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+        self.note({"tool": "Bash", "command": "ls", "changes_files": False})
+
+    def note(self, line):
+        line["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        ledger.append(self.root / ".evidence" / ".ledger" / "s1.jsonl", line)
+
+    def edit(self, name, text="changed\n"):
+        time.sleep(0.05)
+        write(self.root / name, text)
+        self.note({"tool": "Edit", "file_path": name, "changes_files": True})
+
+    def run_it(self, reads=("app.py", "src/**"), command=None):
+        return tasks.run_check(self.root, "count", command or self.COUNT, reads=reads)[0]
+
+    def test_an_edit_to_another_file_doesnt_run_it_again(self):
+        self.run_it()
+        self.edit("README.md")
+        text = self.run_it()
+        self.assertIn("Not run again: none of the files it reads (app.py, src/**) has changed since it ran.", text)
+        self.assertTrue(text.endswith("exit code: 0\nSaved: logs/01-count.log"), text)
+
+    def test_a_change_to_a_file_it_reads_runs_it_again(self):
+        for name in ("app.py", "src/lib.py", "src/new/added.py"):
+            with self.subTest(name=name):
+                self.run_it()
+                self.edit(name)
+                self.assertNotIn("Not run again", self.run_it())
+
+    def test_a_removed_file_it_reads_runs_it_again(self):
+        self.run_it()
+        (self.root / "src" / "lib.py").unlink()
+        self.note({"tool": "Bash", "command": "ls", "changes_files": False})
+        self.assertNotIn("Not run again", self.run_it())
+
+    def test_an_ignored_file_it_reads_runs_it_again(self):
+        write(self.root / ".gitignore", ".env\n")
+        self.run_it(reads=("app.py", ".env"))
+        time.sleep(0.05)
+        write(self.root / ".env", "KEY=2\n")
+        self.note({"tool": "Edit", "file_path": ".env", "changes_files": False, "ignored": True})
+        self.assertNotIn("Not run again", self.run_it(reads=("app.py", ".env")))
+
+    def test_a_command_that_changes_files_runs_it_again(self):
+        self.run_it()
+        self.note({"tool": "Bash", "command": "npm install", "changes_files": True})
+        self.assertNotIn("Not run again", self.run_it())
+
+    def test_path_a_failure_and_a_database_run_it_again(self):
+        self.run_it()
+        self.edit("README.md")
+        with unittest.mock.patch.dict(os.environ, {"PATH": os.environ.get("PATH", "") + os.pathsep + "newtool"}):
+            self.assertNotIn("Not run again", self.run_it())
+        failing = PY + ' -c "raise SystemExit(4)"'
+        self.run_it(command=failing)
+        self.edit("README.md", "again\n")
+        self.assertNotIn("Not run again", self.run_it(command=failing))
+        with unittest.mock.patch.object(tasks.unchanged, "DATABASE", re.compile("python")):
+            self.run_it()
+            self.edit("README.md", "third\n")
+            self.assertNotIn("Not run again", self.run_it())
+
+    def test_without_reads_any_edit_runs_it_again(self):
+        self.run_it(reads=None)
+        self.edit("README.md")
+        self.assertNotIn("Not run again", self.run_it(reads=None))
+
+    def test_reads_are_parsed_and_a_line_without_them_means_any_file(self):
+        from exhibit_core import checks
+        path = write(self.task / "CRITERIA.md", "# C\n\n1. a\n   test [reads: src/**, app.py]: python a.py\n"
+                     "2. b\n   check [baseline] [reads: x/]: python b.py\n3. c\n   test: python a.py\n"
+                     "4. d\n   test [reads: y]: python c.py\n5. e\n   test [reads: z]: python c.py\n")
+        found = {check.command: check for check in checks.parse(path)}
+        self.assertIsNone(found["python a.py"].reads, "#3 runs it without saying")
+        self.assertEqual((found["python b.py"].reads, found["python b.py"].baseline), (("x/",), True))
+        self.assertEqual(found["python c.py"].reads, ("y", "z"))
+
+    def test_a_malformed_list_is_a_config_problem(self):
+        from exhibit_core import config
+        for text in ("reuse: yes\n", "reuse:\n  - check: x\n", "reuse:\n  - check: x\n    reads: []\n",
+                     "reuse:\n  - check: x\n    reads: [a]\n    extra: 1\n"):
+            write(self.root / "exhibit.yml", text)
+            values, problem = config.settings(self.root)
+            self.assertIn("reuse must be a list", problem or "", text)
+            self.assertEqual(values["reuse"], [])
+
+    def test_the_teams_list_wins(self):
+        write(self.root / "exhibit.yml", "reuse:\n  - check: %s\n    reads: [README.md]\n"
+              % json.dumps(self.COUNT.replace(" -c", "   -c")))
+        self.assertEqual(tasks.declared_reads(self.root, self.COUNT, ("app.py",)), ("README.md",))
+        self.assertEqual(tasks.declared_reads(self.root, "other", ("app.py",)), ("app.py",))
+        self.run_it()
+        self.edit("app.py")
+        self.assertIn("none of the files it reads (README.md)", self.run_it(), "the team said it reads only README.md")
+        self.edit("README.md")
+        self.assertNotIn("Not run again", self.run_it())
+
+
 class UnchangedTest(unittest.TestCase):
     """A check that already ran in this task isn't run again while nothing has changed."""
     COUNT = PY + ' -c "import pathlib; print(len(pathlib.Path(\'app.py\').read_text()))"'
@@ -118,11 +277,17 @@ class UnchangedTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.task / "logs").glob("*.log")), ["01-count.log"])
         self.assertIn("Saved: logs/02-count.log", tasks.run_check(self.root, "count", self.COUNT, again=True)[0])
 
-    def test_a_failed_check_keeps_its_exit_code(self):
+    def test_a_failed_check_always_runs_again(self):
         tasks.run_check(self.root, "fail", PY + ' -c "raise SystemExit(4)"')
         text, code = tasks.run_check(self.root, "fail", PY + ' -c "raise SystemExit(4)"')
         self.assertEqual(code, 4)
-        self.assertIn("Not run again", text)
+        self.assertNotIn("Not run again", text)
+        self.assertIn("Saved: logs/02-fail.log", text)
+
+    def test_it_runs_again_when_path_changes(self):
+        tasks.run_check(self.root, "count", self.COUNT)
+        with unittest.mock.patch.dict(os.environ, {"PATH": os.environ.get("PATH", "") + os.pathsep + "newtool"}):
+            self.assertNotIn("Not run again", tasks.run_check(self.root, "count", self.COUNT)[0])
 
     def test_it_runs_again_after_any_change(self):
         tasks.run_check(self.root, "count", self.COUNT)
@@ -246,6 +411,28 @@ class SafetyTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn(why, safety.reason(command) or "")
 
+    def test_commands_that_write_to_files_are_refused(self):
+        for command, why in (
+            ("echo x > out.txt", "into a file"), ("pytest >> log.txt", "into a file"), ("cmd 2>errors.txt", "into a file"),
+            ("cat <<EOF > notes.md\nx\nEOF", "into a file"), ("cat a | tee b", "writes to files"), ("mv a b", "writes to files"),
+            ("move a b", "writes to files"), ("touch x", "writes to files"), ("sed -i s/a/b/ f", "in place"),
+            ("sed -ni s/a/b/p f", "in place"), ("Set-Content a.txt b", "writes to files"), ("Get-Date | Out-File a.txt", "writes"),
+            ("Rename-Item a b", "writes to files"), ("Move-Item a b", "writes to files"),
+            ('python -c "open(\'x\', \'w\').write(\'1\')"', "writes to files"),
+            ('python -c "import pathlib; pathlib.Path(\'x\').write_text(\'1\')"', "writes to files"),
+            ('node -e "require(\'fs\').writeFileSync(\'a\', \'b\')"', "writes to files"),
+        ):
+            with self.subTest(command=command):
+                self.assertIn(why, safety.reason(command) or "")
+
+    def test_output_to_nothing_and_quoted_comparisons_still_run(self):
+        for command in ("pytest > /dev/null 2>&1", "dir > NUL", "Get-Date > $null", 'psql -c "select 1" 2>&1',
+                        'dbt show --inline "select * from t where a > 1"', "grep 'a > b' notes.md", "sed -n 1,5p f",
+                        'python -c "print(open(\'x\').read())"', 'python -c "open(\'x\', \'rb\').read()"', "echo $((1>2))",
+                        "npm test -- --reporter=dot", "grep -rn tee src"):
+            with self.subTest(command=command):
+                self.assertIsNone(safety.reason(command))
+
     def test_git_options_cannot_make_it_slow(self):
         """Each git option can be read only one way: no command takes long to check."""
         import time
@@ -298,3 +485,172 @@ class OldProofTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MissingProgramTest(unittest.TestCase):
+    """A check whose program isn't found fails, even when a pipe makes the shell's exit code 0."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        tasks.start(self.root, "x", by="T", now=NOW)
+
+    def test_another_programs_exit_code_doesnt_hide_a_missing_program(self):
+        then = "&" if os.name == "nt" else ";"  # the shell gives the last program's exit code, 0 here
+        for command in ('no-such-tool-xyz --version %s %s -c "print(1)"' % (then, PY),
+                        'no-such-tool-xyz --version | %s -c "print(1)"' % PY):
+            text, code = tasks.run_check(self.root, "npx", command)
+            self.assertEqual(code, 9009 if os.name == "nt" else 127, text)
+            self.assertIn("Exhibit: no-such-tool-xyz wasn't found, so this counts as exit code %d." % code, text)
+            self.assertNotIn("Not run again", tasks.run_check(self.root, "npx", command)[0])
+
+    def test_each_shells_message(self):
+        from exhibit_core.shell import not_found
+        cmd = "'npx' is not recognized as an internal or external command,\noperable program or batch file.\n"
+        self.assertEqual(not_found("npx vite build | more", cmd), "npx")
+        self.assertEqual(not_found("cd web && npx vite build", "/bin/sh: 1: npx: not found\n"), "npx")
+        self.assertEqual(not_found("npx vite build | cat", "bash: line 1: npx: command not found\n"), "npx")
+
+    def test_no_false_failures(self):
+        from exhibit_core.shell import not_found
+        cmd = "'npx' is not recognized as an internal or external command,\n"
+        self.assertIsNone(not_found("npx vite build || echo skipped", cmd), "|| is the command's own fallback")
+        self.assertIsNone(not_found("pytest -q", cmd), "a test may print it about a program the check doesn't run")
+        self.assertIsNone(not_found("npx vite build", "  'npx' is not recognized as an internal or external command,\n"))
+        text, code = tasks.run_check(self.root, "ok", PY + ' -c "print(1)"')
+        self.assertEqual(code, 0)
+
+
+class CompiledFilesTest(unittest.TestCase):
+    """Checks write no .pyc files, and start warns when git tracks compiled files."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+
+    def test_checks_write_no_bytecode(self):
+        tasks.start(self.root, "x", by="T", now=NOW)
+        text, code = tasks.run_check(self.root, "env", PY + ' -c "import sys; print(sys.dont_write_bytecode)"')
+        self.assertEqual(code, 0)
+        self.assertIn("True", text)
+
+    def test_start_warns_about_tracked_compiled_files(self):
+        self.assertNotIn("compiled file", tasks.start(self.root, "one", by="T", now=NOW)[1])
+        write(self.root / "pkg" / "__pycache__" / "app.cpython-312.pyc", "x")
+        git(self.root, "add", "-f", "pkg")
+        text = tasks.start(self.root, "two", by="T", now=NOW)[1]
+        self.assertIn("Note: git tracks 1 compiled file, such as pkg/__pycache__/app.cpython-312.pyc.", text)
+        self.assertIn("Ask the user before you stop tracking them.", text)
+        self.assertIn("compiled file", tasks.start(self.root, "three", by="T", now=NOW, small=True)[1])
+
+
+class QuietOutputTest(unittest.TestCase):
+    """A check that passed shows its summary, not its progress lines; the saved file keeps everything."""
+    PYTEST = ["tests/test_cart.py ........                [ 40%]", "tests/test_tax.py ....s.....   [100%]",
+              "18 passed, 1 skipped in 0.52s"]
+    UNITTEST = ["..........", "..s.", "-" * 70, "Ran 14 tests in 0.2s", "", "OK"]
+    LISTING = ["dist/assets/chunk-%d.js   %d.42 kB | gzip: 1.10 kB" % (n, n) for n in range(8)]
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+
+    def printing(self, lines, code=0):
+        return PY + ' -c "import sys; print(%r); raise SystemExit(%d)"' % ("\n".join(lines), code)
+
+    def test_test_progress_is_left_out_and_counted(self):
+        self.assertEqual(tasks.quiet(self.PYTEST), (self.PYTEST[2:], 2))
+        self.assertEqual(tasks.quiet(self.UNITTEST), (self.UNITTEST[2:], 2))
+        text, code = tasks.run_check(self.root, "tests", self.printing(self.PYTEST))
+        self.assertEqual(code, 0)
+        self.assertIn("... 2 progress and file list lines left out; they're in the file\n18 passed", text)
+        self.assertIn("[ 40%]", (self.task / "logs" / "01-tests.log").read_text(encoding="utf-8"))
+
+    def test_a_failure_a_lone_value_and_a_short_listing_are_kept(self):
+        text, code = tasks.run_check(self.root, "tests", self.printing(self.PYTEST, 1))
+        self.assertEqual(code, 1)
+        self.assertIn("[ 40%]", text)
+        self.assertNotIn("left out", text)
+        self.assertEqual(tasks.quiet(["F", ".", "E", "x", "42"]), (["F", ".", "E", "x", "42"], 0))
+        self.assertEqual(tasks.quiet(self.LISTING[:5] + ["built in 2.1s"]), (self.LISTING[:5] + ["built in 2.1s"], 0))
+
+    def test_a_long_listing_cant_push_the_summary_off_screen(self):
+        lines = ["vite v5.0.0 building for production..."] + self.LISTING * 10 + ["built in 2.1s"]
+        self.assertEqual(tasks.quiet(lines), ([lines[0], "built in 2.1s"], 80))
+        text, code = tasks.run_check(self.root, "build", self.printing(lines), most=12)
+        self.assertIn("built in 2.1s", text)
+        self.assertIn("80 progress and file list lines left out", text)
+        self.assertNotIn("chunk-", text)
+
+
+class ShellTest(unittest.TestCase):
+    """Checks run in the shell exhibit.yml chooses; without one, verify warns about what cmd.exe can't start."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+
+    def choose(self, name):
+        write(self.root / "exhibit.yml", "shell: %s\n" % name)
+
+    def test_cmd_path_notes_name_only_a_program_path_with_a_slash(self):
+        from exhibit_core import shell
+        from exhibit_core.checks import Check
+        checks = [Check("./node_modules/.bin/vite build", "test", False, [1]), Check("npx vite build", "test", False, [2]),
+                  Check('"node_modules/.bin/vite" build', "test", False, [3]),
+                  Check("curl https://example.com/health", "check", False, [4]),
+                  Check("cd web && bin/check --all", "test", False, [5])]
+        with unittest.mock.patch.object(shell, "WINDOWS", True):
+            notes = shell.cmd_path_notes(self.root, checks)
+            self.assertEqual(len(notes), 2, notes)
+            self.assertTrue(notes[0].startswith("Note: #1 runs ./node_modules/.bin/vite, which cmd.exe can't start"))
+            self.assertIn("#5 runs bin/check", notes[1])
+            self.choose("bash")
+            self.assertEqual(shell.cmd_path_notes(self.root, checks), [])
+        with unittest.mock.patch.object(shell, "WINDOWS", False):
+            (self.root / "exhibit.yml").unlink()
+            self.assertEqual(shell.cmd_path_notes(self.root, checks), [])
+
+    def test_bash_runs_the_check_with_its_exit_code(self):
+        from exhibit_core import shell
+        if not shell._bash():
+            self.skipTest("no bash here")
+        self.choose("bash")
+        here = sys.executable.replace("\\", "/")
+        text, code = tasks.run_check(self.root, "b", 'x=4; echo "in bash $x"; "%s" -c "raise SystemExit(3)"' % here)
+        self.assertEqual(code, 3, text)
+        self.assertIn("in bash 4", text)
+
+    def test_powershell_runs_the_check_with_its_exit_code(self):
+        import shutil
+        if not (shutil.which("pwsh") or shutil.which("powershell")):
+            self.skipTest("no PowerShell here")
+        self.choose("powershell")
+        text, code = tasks.run_check(self.root, "p", '$x = 4; Write-Output "in powershell $x"; & "%s" -c "raise SystemExit(3)"'
+                                     % sys.executable)
+        self.assertEqual(code, 3, text)
+        self.assertIn("in powershell 4", text)
+        self.assertEqual(tasks.run_check(self.root, "ok", 'Write-Output "fine"')[1], 0)
+        self.assertEqual(tasks.run_check(self.root, "cmdlet", "Get-Item no-such-file-xyz")[1], 1)
+
+    def test_a_missing_shell_is_reported(self):
+        from exhibit_core import shell
+        self.choose("bash")
+        with unittest.mock.patch.object(shell, "_bash", lambda: None):
+            text, code = tasks.run_check(self.root, "b", "echo hi")
+        self.assertEqual(code, 9009 if os.name == "nt" else 127)
+        self.assertIn("Exhibit: exhibit.yml says shell: bash, but bash isn't on this computer.", text)
+
+    def test_any_other_shell_is_a_config_error(self):
+        from exhibit_core import config
+        self.choose("zsh")
+        values, problem = config.settings(self.root)
+        self.assertIn("shell must be bash or powershell", problem)
+        self.assertIsNone(values["shell"])
+
+    def test_the_read_only_rules_apply_in_every_shell(self):
+        for command in ("ri build -Recurse", "Remove-Item build", "rm -rf build", "del /q build", "x; ri y"):
+            self.assertIsNotNone(safety.reason(command), command)
+        self.assertIsNone(safety.reason("git rev-parse HEAD"))
+        self.choose("powershell")
+        self.assertEqual(tasks.run_check(self.root, "del", "ri app.py")[1], 3)
+        self.assertTrue((self.root / "app.py").exists())
+

@@ -7,17 +7,17 @@ description: Use on any task that changes code, SQL, dbt models, pipelines or UI
 
 **No "done", "fixed", "works", "passes" or ✅ without an `EVIDENCE.md` that covers every criterion, checked after your last edit.** Skip this only when the task changes no files and no data.
 
-`exhibit.py` below means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"`. If `python3` isn't there, use `python` or `py -3`. In agents other than Claude Code, it's `scripts/exhibit.py` two folders above this skill's folder.
+`exhibit.py` below means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"`. On Windows, use `py -3`, or `python` if that's missing. In agents other than Claude Code, it's `scripts/exhibit.py` two folders above this skill.
 
 ## 1. Start, and freeze the criteria
 
-Before your first edit (reading code first is fine), run `exhibit.py start "<short task title>"`. It creates the task folder, such as `.evidence/20261213-0930-priya-shah-order-totals/`, and prints the team's rules from `exhibit.yml` ([references/config.md](references/config.md)), any large data files and an outline of `CRITERIA.md`. Follow the rules: they're the team's.
+Before your first edit (reading first is fine), run `exhibit.py start "<short task title>"`. It makes the task folder, such as `.evidence/20261213-0930-priya-shah-totals/`, and prints the team's rules from `exhibit.yml` ([references/config.md](references/config.md)), any large data files and an outline of `CRITERIA.md`. Follow the rules.
 
 **Small change?** If it only touches code, in at most 3 files besides tests, with no data or UI, use `start --small`: one to three criteria, and skip steps 2 and 3's documents. If it grows, do the full method.
 
 **Record who did it.** `start` takes the first name it finds: 1. The Git name. 2. The name the user has given you as their own: pass `--by "Sam Lee (from chat)"` or `(from profile)`. 3. Their computer login `(computer login)`. 4. `unknown`. Never work a name out from an email, a path or an account ID.
 
-Write `CRITERIA.md`: numbered, one line each, so that someone else could check it and get a yes or no. Cover what was asked, plus what must not break. Under each, name the command that proves it:
+Write `CRITERIA.md`: numbered, one line each, so someone else could check it and get a yes or no. Cover what was asked, plus what must not break. Under each, name the command that proves it:
 
 ```
 1. [keep] total() returns 0 for an empty cart
@@ -27,7 +27,7 @@ Write `CRITERIA.md`: numbered, one line each, so that someone else could check i
 3. The orders page shows an Export button, top right, at desktop and phone sizes
 ```
 
-- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in its row. Test the files you change, not the whole suite.
+- `test:` is a command that fails when the criterion is false. Prefer it: Exhibit fills in its row. Test the files you change, not the whole suite. For a document's wording: `grep -q "text" file` (Windows: `findstr /c:"text" file`).
 - `check:` shows something you have to read. One query can serve several criteria: repeat the same line.
 - `[baseline]` also runs it before the edit.
 - `[keep]` marks a criterion that should always stay true. With a `test:`, it becomes a test case.
@@ -42,11 +42,11 @@ Before you change anything, run `exhibit.py baseline`. You can't get "before" ba
 
 ## 3. Do the work
 
-Make the change. If `docs/architecture/Architecture.md` or `docs/deployment/Deployment.md` already describes what changed, update that ([references/project-documents.md](references/project-documents.md)). Leave sections that still say `TODO`, unless asked. Step 4 adds the request and its test cases; for manual ones, see [references/test-workbook.md](references/test-workbook.md).
+Make the change. If `docs/architecture/Architecture.md` or `docs/deployment/Deployment.md` already describes what changed, update that ([references/project-documents.md](references/project-documents.md)). Leave sections that still say `TODO`, unless asked. Step 4 adds the request and its test cases; manual ones: [references/test-workbook.md](references/test-workbook.md).
 
 ## 4. Verify fresh
 
-After your **last edit**, run `exhibit.py verify`. It runs every check in `CRITERIA.md`, adds the test cases, rebuilds the documents and writes `EVIDENCE.md`. `--full` also runs every test case: use it if asked or before a release. If anything fails, go back to step 3, then verify again.
+After your **last edit**, run `exhibit.py verify`. It runs every check, adds the test cases, rebuilds the documents and writes `EVIDENCE.md`. `--full` also runs every test case: use it if asked or before a release. If anything fails, go back to step 3, then verify again.
 
 - Checks only read: never change or delete data or files to verify. Exhibit refuses commands that would.
 - A passing build doesn't prove the numbers. A screenshot you haven't opened proves nothing.
@@ -54,7 +54,7 @@ After your **last edit**, run `exhibit.py verify`. It runs every check in `CRITE
 
 ## 5. Judge what's left
 
-If rows are left for you to judge, `verify` lists them. Read their output, then give every result in one command:
+`verify` lists any rows left for you to judge. Read their output, then give every result at once:
 
 `exhibit.py results '2 PASS 281,059.25 in both' '3 PASS Export button top right · shots/3-export.png' '4 UNVERIFIED no phone here'`
 

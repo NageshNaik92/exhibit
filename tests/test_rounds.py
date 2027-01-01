@@ -29,6 +29,28 @@ class RoundCase(unittest.TestCase):
         return case(number, **dict({"Steps or command": text}, **changes))
 
 
+KEY = "AKIA" + "ABCDEFGHIJKLMNOP"  # built here, so the repo holds no key-shaped text
+
+
+class MaskTest(RoundCase):
+    """A round's result is shared through Git, so secrets in the output are masked, in it and in the log."""
+
+    def test_secrets_and_the_teams_patterns_are_masked(self):
+        write(self.root / "exhibit.yml", "mask:\n  - cust-[0-9]+\n")
+        write(self.root / "leaks.py", "print('key %s for cust-123')\n" % KEY)
+        self.use(self.command(1, "python leaks.py"))
+        record = rounds.run_round(self.root)
+        self.assertEqual(record["results"][0]["Actual result"], "exit code 0 · key [masked] for [masked]")
+        logs = list((self.root / ".evidence" / "rounds").rglob("*.log"))
+        self.assertTrue(logs)
+        for log in logs:
+            text = log.read_text(encoding="utf-8")
+            self.assertNotIn(KEY, text)
+            self.assertNotIn("cust-123", text)
+        shared = "".join(p.read_text(encoding="utf-8") for p in (self.root / "docs" / "testing").rglob("*.json"))
+        self.assertNotIn(KEY, shared)
+
+
 class RunTest(RoundCase):
     def test_records_what_really_happened(self):
         self.use(

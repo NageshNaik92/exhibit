@@ -18,6 +18,13 @@ VERSION = 1
 MAX_COMMAND = 2000
 COMMAND_TOOLS = ("Bash", "PowerShell")
 FILE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+# Exhibit's records: the ledger, which the stop gate trusts, and the user's decisions, which the pre-commit hook trusts.
+# Only Exhibit writes them. Text that names them, or Exhibit's own modules, marks a command or a file the agent wrote
+# as touching them, so an acceptance from before it no longer counts.
+ACCEPTED_FOLDER = "docs/testing/accepted/"
+RECORDS = re.compile(r"\.ledger\b|testing[/\\]+accepted\b|exhibit_core", re.I)
+RECORDS_REFUSED = ("Exhibit: only Exhibit writes %s. It's the record that the stop gate or the pre-commit hook trusts, so "
+                   "this edit wasn't made. Only the user can accept unproved work, with /exhibit:accept and a reason.")
 
 # Only commands that are sure to change files. Missing one is better than calling a read-only command a change.
 CHANGES = re.compile(
@@ -98,21 +105,96 @@ def _say_if_stale(path, root, changed, hook):
     return True
 
 
+FIRST_EDIT = ("Exhibit: this is the session's first edit to the project (%s), and no task is open: no task folder has a "
+              "CRITERIA.md for this work. %s")  # never say it's only once: that reads as leave to retry
+
+
+def before_edit(event, root):
+    """The PreToolUse hook, before Edit and Write: at the session's first edit to the project, with no task open, say so
+    once, before the edit lands. With gate mode block, the edit is refused with that reason, so the agent starts the
+    task and makes it again. With warn, it's only a note. Cheap checks first: this runs before every edit.
+    """
+    given = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    name = given.get("file_path") or given.get("notebook_path")
+    if not isinstance(name, str) or not name:
+        return
+    inside = _relative(Path(os.path.realpath(os.path.join(str(root), name))), root)
+    path = ledger_path(root, event.get("session_id"))
+    if _guard_records(event, given, inside, root, path):
+        return
+    if inside is None or inside.startswith(IGNORED) or _relative(Path(root) / inside, evidence_dir(root)) is not None:
+        return  # outside the project, or the task's own files
+    try:
+        if b'"criteria_note"' in path.read_bytes():
+            return  # said already
+    except OSError:
+        pass
+    if _task_open(path, root) or is_git_ignored(root, inside):
+        return
+    mark(path, "criteria_note", file=inside, before=True)
+    from . import config
+    from .hookio import emit_note_to_agent, emit_pre_deny
+    if config.settings(root)[0]["gate"]["mode"] == "warn":
+        emit_note_to_agent("PreToolUse", FIRST_EDIT % (inside, "Before your next edit, load the exhibit skill, start the task "
+                                                                "and write CRITERIA.md, then check this change against it."))
+    else:
+        emit_pre_deny(FIRST_EDIT % (inside, "So this edit wasn't made. Load the exhibit skill, start the task and write "
+                                            "CRITERIA.md, then make the edit again."))
+
+
+def _guard_records(event, given, inside, root, path):
+    """Refuse an edit to Exhibit's records, and note an edit whose text names them. Returns True if it refused."""
+    from .hookio import emit_pre_deny
+    if inside is not None and is_record(inside, root):
+        mark(path, "records_touch", file=inside, refused=True)
+        emit_pre_deny(RECORDS_REFUSED % inside)
+        return True
+    text = " ".join(str(given.get(key) or "") for key in ("content", "new_string", "new_source"))
+    text += " ".join(str(edit.get("new_string") or "") for edit in given.get("edits") or [] if isinstance(edit, dict))
+    if RECORDS.search(text):
+        mark(path, "records_touch", file=inside or str(given.get("file_path") or given.get("notebook_path")))
+    return False
+
+
+def is_record(inside, root):
+    """Return True for a project path in the ledger folder or the user's decisions."""
+    inside = inside.replace("\\", "/")
+    ledger_folder = evidence_dir(root).relative_to(root).as_posix().rstrip("/") + "/.ledger/"
+    return inside.startswith(ledger_folder) or inside + "/" == ledger_folder or inside.startswith(ACCEPTED_FOLDER)
+
+
+def touches_records(line, root):
+    """Return True if a ledger line is the agent touching Exhibit's records, or writing text that names them."""
+    if line.get("event") == "records_touch":
+        return True
+    name = line.get("file_path")
+    if isinstance(name, str) and line.get("tool") in FILE_TOOLS and is_record(name, root):
+        return True
+    command = line.get("command")
+    return isinstance(command, str) and bool(RECORDS.search(command))
+
+
+def _task_open(path, root):
+    """Open means a task folder with CRITERIA.md that was made in this session or has no EVIDENCE.md yet."""
+    from .paths import latest_task, task_dirs
+    evidence = evidence_dir(root)
+    started = _first_time(path)  # nothing recorded yet: only a folder made in this minute is this session's
+    new = latest_task(evidence, since=time.time() if started is None else started)
+    return any((folder / "CRITERIA.md").is_file() and (folder == new or not (folder / "EVIDENCE.md").is_file())
+               for folder in task_dirs(evidence)[:5])
+
+
 def _say_criteria_first(path, root, changed, hook):
     """At the session's first edit to the project, tell the agent once if no task is open, so criteria come before the work.
 
-    Open means a task folder with CRITERIA.md that was made in this session or has no EVIDENCE.md yet. Only a note: the
-    stop gate decides. Agents often edit first and find the method only when the gate sends them back, which costs turns.
+    Only a note: the stop gate decides. Agents often edit first and find the method only when the gate sends them back,
+    which costs turns. Where the hook before edits ran, it has said this already, before the edit.
     """
-    from .paths import latest_task, task_dirs
     lines = read(path)
     if sum(1 for line in lines if line.get("file_path") and line.get("changes_files")
            and not str(line["file_path"]).startswith(IGNORED)) != 1:
         return False  # not the first edit
-    evidence = evidence_dir(root)
-    new = latest_task(evidence, since=_first_time(path))
-    if any((folder / "CRITERIA.md").is_file() and (folder == new or not (folder / "EVIDENCE.md").is_file())
-           for folder in task_dirs(evidence)[:5]):
+    if any(line.get("event") == "criteria_note" for line in lines) or _task_open(path, root):
         return False
     mark(path, "criteria_note", file=changed)
     from .hookio import emit_note_to_agent

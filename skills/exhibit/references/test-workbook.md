@@ -28,7 +28,7 @@ TC-002,REQ-001,Orders page,The total shows on a phone,Manual,1. Open /orders on 
 - Put a value in double quotes if it contains a comma, a quote or a line break. Write a quote inside it as `""`.
 - Add new rows at the end, with the next free number. Never reuse an ID.
 - `Requirements` can list several IDs: `REQ-001, REQ-004`. Every active requirement needs at least one active test case.
-- `Type` is `Automated` or `Manual`. `Status` is `Active` or `Retired`. Retire rows instead of deleting them, so that old rounds still make sense.
+- `Type` is `Automated` or `Manual`. `Status` is `Active` or `Retired`. Retire rows instead of deleting them, so that old rounds still make sense: `exhibit.py docs retire TC-004 "replaced by TC-009"`.
 - `Added by` follows the same rules as the `By:` line. Use `YYYY-MM-DD` for dates.
 - Describe the rule, not today's number: `0 duplicates`, not `1,204 rows`.
 - Git shares these files, so leave out credentials, customer data and personal details other than names.
@@ -49,6 +49,7 @@ TC-002,REQ-001,Orders page,The total shows on a phone,Manual,1. Open /orders on 
 | `exhibit.py docs build` | Reads changes people made in the workbook, then rebuilds it |
 | `exhibit.py docs round` | Runs the automated test cases and records a round. Options: `--only TC-001 TC-002`, `--app-version 1.4.0`, `--note "before release"`, `--by "Priya Shah"`, `--verbose` to list every case |
 | `exhibit.py docs result TC-002 pass --actual "Total visible on an iPhone 15"` | Records a manual result |
+| `exhibit.py docs retire TC-004 "the export moved to the new page"` | Sets a test case or requirement to `Retired`, and adds why, who and when to its text. When a [keep] criterion's command changes, `verify` updates its test case itself |
 | `exhibit.py docs check` | Lists problems, such as a requirement without a test case or a workbook that's out of date |
 
 If Git gives no name, pass `--by` with the name you're using on the `By:` line.

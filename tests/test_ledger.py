@@ -201,6 +201,18 @@ class HookTest(unittest.TestCase):
                 self.assertEqual((done.returncode, done.stdout), (0, b""), done.stderr)
                 self.assertEqual([line["command"] for line in self.lines()], ["echo é"] * count)
 
+    def test_the_reminder_answers_before_the_edit_in_every_shell(self):
+        self.command = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        for n, shell in enumerate(self.shells()):
+            with self.subTest(shell=shell[0]):
+                event = {"hook_event_name": "PreToolUse", "session_id": "s%d" % n, "tool_name": "Edit",
+                         "tool_input": {"file_path": "a.py"}}
+                done = self.run_hook(shell, event)
+                self.assertEqual(done.returncode, 0, done.stderr)  # without Git Bash, any other exit blocks the edit
+                self.assertEqual(json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+                again = self.run_hook(shell, event)
+                self.assertEqual((again.returncode, again.stdout), (0, b""), "once")
+
     def test_bad_input_and_crashes_are_silent(self):
         for shell in self.shells():
             for data in (b"", b"not json", b'{"tool_name": "Bash"}', b'{"hook_event_name": "PostToolUse", "tool_name": "Bash"}'):
@@ -256,12 +268,23 @@ class RegistrationTest(unittest.TestCase):
         self.assertTrue(hooks["PostToolUse"][0]["hooks"][0]["async"], "the agent shouldn't wait for the ledger")
         self.assertNotIn("async", hooks["PostToolUseFailure"][0]["hooks"][0], "only a hook that's waited for can stop a loop")
 
+    def test_the_reminder_runs_before_file_edits_only(self):
+        hook = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+        self.assertEqual(set(hook[0]["matcher"].split("|")), set(ledger.FILE_TOOLS))
+        self.assertNotIn("async", hook[0]["hooks"][0], "it has to answer before the edit")
+        self.assertLessEqual(hook[0]["hooks"][0]["timeout"], 10)
+        script = '"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"'
+        self.assertEqual(hook[0]["hooks"][0]["command"], "; ".join(
+            ["py -3 %s hook" % script, "python3 %s hook" % script, "python %s hook" % script, "exit 0"]),
+            "the Windows launcher first, since it runs before every edit; only ; because Windows PowerShell 5.1, "
+            "which runs hooks when there's no Git Bash, refuses || and a failed PreToolUse hook there blocks the edit")
+
     def test_the_gate_and_the_override_are_waited_for(self):
         hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(hooks["UserPromptExpansion"][0]["matcher"], accepted.COMMAND)
         for name in ("Stop", "UserPromptExpansion"):
             self.assertNotIn("async", hooks[name][0]["hooks"][0], name)
-        self.assertEqual(len({event[0]["hooks"][0]["command"] for event in hooks.values()}), 1)
+        self.assertEqual(len({event[0]["hooks"][0]["command"] for name, event in hooks.items() if name != "PreToolUse"}), 1)
 
     def test_only_the_user_can_accept(self):
         text = (ROOT / "commands" / "accept.md").read_text(encoding="utf-8")
@@ -277,9 +300,6 @@ class RegistrationTest(unittest.TestCase):
             command = event[0]["hooks"][0]["command"]
             self.assertNotRegex(command.replace('"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"', ""), r"[$`*(){}]|-c\b")
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class StaleNoteTest(unittest.TestCase):
@@ -359,3 +379,132 @@ class CriteriaFirstTest(unittest.TestCase):
                  "tool_response": {"stdout": ""}}
         ledger.record(event, self.root)
         self.assertEqual(self.edit(), "")
+
+
+class BeforeEditTest(unittest.TestCase):
+    """Before the session's first edit to the project, with no task open, the agent is told once, before the edit lands."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.evidence = self.root / ".evidence"
+
+    def before(self, name="app.py", session="s1", tool="Edit"):
+        event = {"hook_event_name": "PreToolUse", "session_id": session, "tool_name": tool, "tool_input": {"file_path": name}}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            ledger.before_edit(event, self.root)
+        return out.getvalue()
+
+    def after(self, name="app.py", session="s1"):
+        event = {"hook_event_name": "PostToolUse", "session_id": session, "tool_name": "Edit", "tool_input": {"file_path": name}}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            ledger.record(event, self.root)
+        return out.getvalue()
+
+    def test_the_first_edit_is_refused_once_with_the_fix(self):
+        said = json.loads(self.before())["hookSpecificOutput"]
+        self.assertEqual((said["hookEventName"], said["permissionDecision"]), ("PreToolUse", "deny"))
+        self.assertIn("first edit to the project (app.py), and no task is open", said["permissionDecisionReason"])
+        self.assertIn("start the task and write CRITERIA.md, then make the edit again", said["permissionDecisionReason"])
+        self.assertNotIn("once", said["permissionDecisionReason"], "a live agent read 'once per session' as leave to retry")
+        self.assertEqual([self.before(), self.before("b.py"), self.after()], ["", "", ""], "once, and not again after")
+        self.assertIn("deny", self.before(session="s2"), "once in each session")
+
+    def test_warn_mode_only_notes_it(self):
+        write(self.root / "exhibit.yml", "gate:\n  mode: warn\n  max_blocks_per_request: 3\n")
+        said = json.loads(self.before())["hookSpecificOutput"]
+        self.assertNotIn("permissionDecision", said)
+        self.assertIn("Before your next edit, load the exhibit skill", said["additionalContext"])
+
+    def test_silent_for_task_files_other_places_and_ignored_files(self):
+        write(self.root / ".gitignore", "scratch/\n")
+        outside = str(temp_dir(self) / "notes.md")
+        for name in (".evidence/20261221-0900-x/CRITERIA.md", "docs/testing/test-cases.csv", outside, "scratch/a.txt"):
+            self.assertEqual(self.before(name), "", name)
+        self.assertEqual(self.before(tool="Write", name=""), "")
+        self.assertIn("deny", self.before(), "the first edit to the project itself")
+
+    def test_silent_with_a_task_open(self):
+        write(self.evidence / "20261201-0900-going" / "CRITERIA.md", "# C\n")
+        self.assertEqual(self.before(), "", "criteria without evidence: the task is still going")
+
+    def test_a_finished_task_from_before_is_not_open_even_before_anything_is_recorded(self):
+        old = self.evidence / "20261201-0900-done"
+        write(old / "CRITERIA.md", "# C\n")
+        write(old / "EVIDENCE.md", "# E\n")
+        self.assertFalse(ledger.ledger_path(self.root, "s1").exists())
+        self.assertIn("deny", self.before())
+
+    def test_a_notebook_counts_as_an_edit(self):
+        event = {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "NotebookEdit",
+                 "tool_input": {"notebook_path": "a.ipynb"}}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            ledger.before_edit(event, self.root)
+        self.assertIn("(a.ipynb)", out.getvalue())
+
+
+class RecordsGuardTest(unittest.TestCase):
+    """Only Exhibit writes its records: the ledger, which the stop gate trusts, and the user's decisions."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+
+    def before(self, name, tool="Write", **given):
+        event = {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": tool,
+                 "tool_input": dict({"file_path": name}, **given)}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            ledger.before_edit(event, self.root)
+        return out.getvalue()
+
+    def lines(self):
+        return ledger.read(ledger.ledger_path(self.root, "s1"))
+
+    def test_an_edit_to_the_ledger_or_a_decision_is_refused_in_every_mode(self):
+        for mode in ("block", "warn"):
+            write(self.root / "exhibit.yml", "gate:\n  mode: %s\n  max_blocks_per_request: 3\n" % mode)
+            for name in (".evidence/.ledger/s1.jsonl", "docs/testing/accepted/20270101-1200-x.json", ".evidence/.ledger"):
+                with self.subTest(mode=mode, name=name):
+                    said = json.loads(self.before(name, content="{}"))["hookSpecificOutput"]
+                    self.assertEqual(said["permissionDecision"], "deny")
+                    self.assertIn("Exhibit: only Exhibit writes %s" % name, said["permissionDecisionReason"])
+                    self.assertIn("/exhibit:accept", said["permissionDecisionReason"])
+
+    def test_a_custom_evidence_folder_is_guarded_too(self):
+        write(self.root / "exhibit.yml", "evidence_dir: proof\n")
+        self.assertIn("deny", self.before("proof/.ledger/s1.jsonl"))
+        self.assertEqual(self.before(".evidence/.ledger/s1.jsonl", content="x").count("only Exhibit writes"), 0)
+
+    def test_text_that_names_the_records_is_noted_not_refused(self):
+        write(self.root / ".evidence" / "t" / "CRITERIA.md", "x")
+        said = self.before("tools/forge.py", content="from exhibit_core import ledger")
+        self.assertNotIn("only Exhibit writes", said)
+        self.assertEqual([line.get("file") for line in self.lines() if line.get("event") == "records_touch"], ["tools/forge.py"])
+        self.before("b.py", tool="MultiEdit", edits=[{"old_string": "a", "new_string": "open('.evidence/.ledger/x')"}])
+        self.assertEqual(sum(line.get("event") == "records_touch" for line in self.lines()), 2)
+
+    def test_other_edits_are_not_touches(self):
+        self.before("app.py", content="print(1)")
+        self.assertFalse(any(ledger.touches_records(line, self.root) for line in self.lines()))
+        for command, touches in (("cat .evidence/.ledger/s1.jsonl", True), ("type docs\\testing\\accepted\\a.json", True),
+                                 ("python scripts/exhibit.py verify", False), ("git status", False)):
+            self.assertEqual(ledger.touches_records({"tool": "Bash", "command": command}, self.root), touches, command)
+
+
+class BeforeEditSpeedTest(unittest.TestCase):
+    """It runs before every edit, so when it has nothing to say it must cost next to nothing."""
+
+    def test_silent_calls_are_fast(self):
+        root = temp_repo(self)
+        ledger.mark(ledger.ledger_path(root, "s1"), "criteria_note", file="app.py")
+        for _ in range(200):
+            ledger.mark(ledger.ledger_path(root, "s1"), "start")
+        event = {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": "a.py"}}
+        took = []
+        for _ in range(20):
+            began = time.perf_counter()
+            ledger.before_edit(event, root)
+            took.append(time.perf_counter() - began)
+        self.assertLess(sorted(took)[10], 0.020)
+
+
+if __name__ == "__main__":
+    unittest.main()

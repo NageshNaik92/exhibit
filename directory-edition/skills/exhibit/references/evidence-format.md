@@ -19,7 +19,8 @@ Changed: #2 added; the request implies no orders are lost
 
 - `By:` is the user's name. Take it from Git first, then from what the user has told you, then from the computer login, then `unknown`. If it isn't from Git, add the source as `(from chat)`, `(from profile)` or `(computer login)`, for example `pshah (computer login)`. No other label is allowed. Never work a name out from an email address, file path or account ID. `CRITERIA.md` and `EVIDENCE.md` both have this line.
 - Criteria are single lines in the form `1. <text>`, between the `Request:` line and the `Baselines:` line. Leave a blank line before and after the list.
-- Under a criterion, an indented `test: <command>` proves it by its exit code, and `check: <command>` shows something to read. `[baseline]` after either word runs it before the first edit too. They can change without a `Changed:` line.
+- Under a criterion, an indented `test: <command>` proves it by its exit code, and `check: <command>` shows something to read. `[baseline]` after either word runs it before the first edit too. `[reads: src/**, package.json]` says which files it reads, so that it need not run again while none of them changes: `*` within a folder, `**` across folders. Name every file it reads, tests and config included, or leave it out. They can change without a `Changed:` line.
+- A criterion about a document's wording can have a `test:` too: a search of that file for the exact text, which fails when the text is missing.
 - `Size: small`, after `By:`, marks a small change to code only.
 - `[keep]` is optional. It goes straight after the number, in lowercase, and marks a criterion that should stay true after this task. Adding or removing it doesn't need a `Changed:` line.
 - The tag belongs only in `CRITERIA.md`. Leave it out of the evidence table.
@@ -54,6 +55,13 @@ The header lines, then exactly one table, then the verdict.
 ## Saving output with its exit code
 
 Save each check's output to `logs/NN-<name>.log` in the latest task folder: the command on the first line, then everything it printed, then a last line `exit code: <n>`. Take the exit code of the check itself, never of a command after it in a pipe. Open the log afterwards and read it.
+
+- Write each check in the form your command tool accepts, and try it once before the edit. On Windows, a program path written with `/` may not start.
+- If the output says a program the check runs wasn't found, the row is `FAIL`, or `UNVERIFIED` if that tool isn't available here, whatever the exit code.
+- A failed check runs again after the fix. Never give its old result.
+- A check that passed may be given again instead of run only when it says which files it reads, in `exhibit.yml`'s `reuse` list or as `[reads: src/**]` after `test` or `check`, and since it ran you changed none of those files and ran nothing that changes files. Say so in the row, `Given again: nothing it reads changed`, and cite its earlier log. Otherwise run it again.
+- When a check passed, read the end of its log for the summary, such as the test counts, and quote that, not the progress dots or lists of built files. When it failed, read every failure.
+- If git tracks compiled files, such as `.pyc` or `.class` files, tell the user once: running the code rewrites them, so they show as changed.
 
 ## Example 1: data
 

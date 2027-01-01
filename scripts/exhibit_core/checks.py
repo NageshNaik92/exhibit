@@ -11,13 +11,15 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from . import config, tasks, unchanged
+from .shell import cmd_path_notes
 from .evidence import _proof_paths, counts_as_proof, parse_criteria, validate_task
 from .fingerprint import fingerprint
 
-LINE = re.compile(r"\s+(?:[-*]\s+)?`?(test|check)\s*(\[baseline\])?\s*:\s*(.+?)\s*$", re.I)
+LINE = re.compile(r"\s+(?:[-*]\s+)?`?(test|check)\s*((?:\[(?:baseline|reads:[^\]]*)\]\s*)*)\s*:\s*(.+?)\s*$", re.I)
+READS = re.compile(r"\[reads:([^\]]*)\]", re.I)
 STATE = "verify.json"
 SHOWN = 12  # lines of each check's output
 RESULT = re.compile(r"\s*#?(\d+)\s*[:.]?\s+(PASS|FAIL|UNVERIFIED)\b[\s:—-]*(.*)$", re.I | re.S)
@@ -29,6 +31,9 @@ class Check:
     kind: str  # test or check
     baseline: bool
     numbers: List[int] = field(default_factory=list)
+    reads: Optional[tuple] = None  # the files it reads, if every criterion that runs it says; None: any file
+    said: int = 0  # how many of its lines named them
+    lines: int = 0  # how many lines run it
 
     @property
     def name(self):
@@ -50,9 +55,17 @@ def parse(criteria_path):
         if len(command) > 1 and command[0] == command[-1] == "`":
             command = command[1:-1]
         check = found.setdefault((kind, command), Check(command, kind, False))
-        check.baseline = check.baseline or bool(match.group(2))
+        check.baseline = check.baseline or "[baseline]" in match.group(2).lower()
+        reads = READS.search(match.group(2))
+        if reads:
+            check.said += 1
+            check.reads = tuple(sorted(set(check.reads or ()) | {r.strip() for r in reads.group(1).split(",") if r.strip()}))
+        check.lines += 1
         if number not in check.numbers:
             check.numbers.append(number)
+    for check in found.values():  # one line that doesn't say means it may read anything
+        if check.said != check.lines or not check.reads:
+            check.reads = None
     return list(found.values())
 
 
@@ -63,7 +76,7 @@ def baseline(root, task=None, timeout=900):
     if not wanted:
         return "No check in CRITERIA.md is marked [baseline].", False
     lines, _, refused = _run(root, task, wanted, timeout, before=True)
-    return "\n".join(lines + ["Baselines saved in %s/logs/. Now make the change." % task.name]), not refused
+    return "\n".join(cmd_path_notes(root, wanted) + lines + ["Baselines saved in %s/logs/. Now make the change." % task.name]), not refused
 
 
 def verify(root, task=None, timeout=900, documents=None, again=False):
@@ -91,7 +104,7 @@ def verify(root, task=None, timeout=900, documents=None, again=False):
     state = {"fingerprint": fingerprint(root), "rows": rows,
              "documents": [line for line in document_lines if line.startswith(("Round ", "Test round:", "Documents updated:"))]}
     (task / STATE).write_text(json.dumps(state, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    text = lines + added + document_lines
+    text = cmd_path_notes(root, wanted) + lines + added + document_lines
     open_rows = [n for n in criteria.numbers if rows[str(n)]["result"] is None]
     if open_rows:
         text += ["", "Still for you to judge: %s. Read the output above, then say what each one shows, all in one command:"
@@ -151,7 +164,7 @@ def _run(root, task, wanted, timeout, before=False, again=False):
     others run is run again alone, and that result counts."""
     def one(check, alone=False):
         return tasks.run_check(root, check.name, check.command, task, timeout, before=before, most=SHOWN,
-                               again=again or alone, details=True)
+                               again=again or alone, details=True, reads=check.reads)
     workers = config.settings(root)[0]["rounds"]["parallel"]
     outcomes = {}
     for stage in ("test", "check"):
@@ -172,16 +185,10 @@ def _run(root, task, wanted, timeout, before=False, again=False):
         result = re.fullmatch(r"Results: (?!none)(.+?)(?: \(from .+\))?", found or "")
         refused = refused or not saved
         command = check.command if len(check.command) <= 90 else check.command[:87] + "..."  # the agent wrote it
-        lines.append("%s  %s\n%s" % (", ".join("#%d" % n for n in check.numbers), command, shown if code else _quiet(shown)))
+        lines.append("%s  %s\n%s" % (", ".join("#%d" % n for n in check.numbers), command, shown))
         ran.append({"numbers": check.numbers, "kind": check.kind, "command": check.command, "code": code,
                     "log": saved, "results": result.group(1) if result else None})
     return lines, ran, refused
-
-
-def _quiet(shown):
-    """Leave out dbt's progress lines when it worked. The saved file has them all."""
-    return "\n".join(line for line in shown.split("\n") if not re.match(
-        r"(\x1b\[0m)?\d\d:\d\d:\d\d\s|Previewing (inline )?node|\.\.\. \d+ lines before", line))
 
 
 def _outcome(item):
@@ -195,7 +202,8 @@ def _outcome(item):
 def _register(root, task, criteria, wanted):
     """Add the request to requirements.csv, and a test case for each [keep] criterion proved by an exit code."""
     from . import testdocs
-    if not criteria.keep or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
+    if (not criteria.keep or not config.documents_on(root)
+            or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file()):
         return []
     tests = {number: check for check in wanted if check.kind == "test" for number in check.numbers}
     lines = ["Note: #%d is [keep] but has no test: line, so it isn't a test case. Give it a command that fails when the "
@@ -219,8 +227,12 @@ def _register(root, task, criteria, wanted):
         lines.append("Added %s: %s" % (need["ID"], request))
     for n in keep:
         command = re.sub(r"^(?:python3(?:\.\d+)?|py(?:\s+-3(?:\.\d+)?)?)(?=\s)", "python", tests[n].command)
-        case = next((row for row in docs.cases if row["Steps or command"] == command and row["Test case"] == criteria.items[n]
-                     and row["Status"] == "Active"), None)
+        same = [row for row in docs.cases if row["Test case"] == criteria.items[n] and row["Status"] == "Active"]
+        case = next((row for row in same if row["Steps or command"] == command), None)
+        if case is None and len(same) == 1 and same[0]["Type"] == "Automated":
+            case = same[0]  # the criterion's command changed: one case, not a duplicate
+            lines.append("Updated %s for #%d: it ran %s, now %s" % (case["ID"], n, case["Steps or command"], command))
+            case["Steps or command"] = command
         if case is None:
             case = {"ID": testdocs.next_id(docs.cases, testdocs.CASES), "Requirements": need["ID"],
                     "Area": title.group(1).strip() if title else task.name, "Test case": criteria.items[n],

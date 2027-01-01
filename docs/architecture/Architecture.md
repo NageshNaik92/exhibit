@@ -162,7 +162,7 @@ options:
   --version      show program's version number and exit
 ```
 
-```console captured a5588c07b2ec
+```console captured 94e22c701887
 $ python scripts/exhibit.py docs --help
 usage: exhibit docs [-h] <action> ...
 
@@ -178,6 +178,8 @@ positional arguments:
     sync      after a change: capture, build, run a round and check, in one
               step
     result    record a manual result without opening the workbook
+    retire    retire a test case or requirement that no longer applies, and
+              say why
 
 options:
   -h, --help  show this help message and exit
@@ -238,9 +240,10 @@ Rules that must always hold:
 | Built Word and Excel files stay out of Git | Binary files can't be merged, so every branch that touched the documents clashed. Git keeps the text; `docs build` makes the rest, and each release has them attached | Committing them and resolving clashes by rebuilding |
 | Each person's test rounds in their own folder, newest 5 kept | Two people never write the same file, and the folder doesn't grow forever. An older round stays while it holds a case's latest result, such as a check done by hand. `rounds.keep` changes the number; 0 keeps all | One flat folder with every round |
 | The cap on one request is 400 commands and edits | Measured on local sessions: the busiest real request used 294, the busiest benchmark run 43. A runaway agent still stops | 200, which would have stopped real work; no cap, which never stops an agent that keeps trying new things |
-| Criteria first is a note at the first edit, not a block | Agents often edit before they load the skill, and only the gate's send-back brings them to the method. A note costs one line once a session | Blocking the edit, which would stop small fixes that need no criteria |
+| Criteria first refuses the session's first project edit once, before it lands | Agents often edit before they load the skill. A note from a hook can only arrive after the edit, with its result, and the ledger's note only on the next turn. Every change needs criteria, a small one too (`start --small`), so refusing once costs one retry and gets the criteria written first. `gate.mode: warn` keeps it a note. The hook tries `py -3` first and stops at the first Python that works, because it runs before every edit | A note after the first edit (the earlier choice), which came too late: the work was already under way. Refusing every edit until there's a task, which would turn one reminder into a loop |
 | Test commands run 4 at a time, and a failure runs again alone | The round took as long as every command one after another. Tests that share something can fail side by side, so a failure is run on its own and that result counts: never a false failure. Database commands run one at a time | Starting subagents, which cost tokens and time to read the work again |
-| A check that passed isn't run again while nothing changed | Only exact facts: every file byte-for-byte the same, and the ledger shows no edit or file-changing command since. A database can change with no file changing, so its commands always run | Skipping on file times, which miss a change made and undone, or running everything every time |
+| A check that passed isn't run again while nothing changed | Only exact facts: every file byte-for-byte the same, the same PATH, and the ledger shows no edit or file-changing command since. A failure always runs again. A database can change with no file changing, so its commands always run | Skipping on file times, which miss a change made and undone, or running everything every time |
+| A check that says what it reads is given again while none of those files changed | A README edit reran the whole suite and the build. Someone has to say what a check reads: the team in `exhibit.yml`'s `reuse`, which wins, or the criterion's `[reads: ...]`. Then only those files' contents count, with PATH, edits to Git-ignored files among them, and any command that changed files | Guessing from the kind of file changed, such as "only Markdown": tests read Markdown without naming it, so a changed skill file would reuse its old pass |
 | The cap reads a running count, not the ledger | The ledger grows with every call, so reading it after each one got slower as a request went on. A small locked file beside it is enough | Reading the whole ledger after every command and edit |
 | A Markdown-only edition whose agent builds the gates from specs | Some catalogs take no scripts or hooks from most publishers. Specs with exact patterns, messages and cases make every build behave the same, and the user approves the code and the settings change | Shipping the scripts inside Markdown, which hides code; or instructions alone, which an agent can skip |
 | `verify` checks the change; every test case runs with `--full`, a round, or the pre-push hook | A full round on each small change took minutes. Pushing is when the whole suite matters, and a hook runs it whoever pushes | Working out which test cases a change affects, which can't be exact; or a full round before every commit, which is too slow to keep |
