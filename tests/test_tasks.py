@@ -361,3 +361,42 @@ class CompiledFilesTest(unittest.TestCase):
         self.assertIn("Ask the user before you stop tracking them.", text)
         self.assertIn("compiled file", tasks.start(self.root, "three", by="T", now=NOW, small=True)[1])
 
+
+class QuietOutputTest(unittest.TestCase):
+    """A check that passed shows its summary, not its progress lines; the saved file keeps everything."""
+    PYTEST = ["tests/test_cart.py ........                [ 40%]", "tests/test_tax.py ....s.....   [100%]",
+              "18 passed, 1 skipped in 0.52s"]
+    UNITTEST = ["..........", "..s.", "-" * 70, "Ran 14 tests in 0.2s", "", "OK"]
+    LISTING = ["dist/assets/chunk-%d.js   %d.42 kB | gzip: 1.10 kB" % (n, n) for n in range(8)]
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+
+    def printing(self, lines, code=0):
+        return PY + ' -c "import sys; print(%r); raise SystemExit(%d)"' % ("\n".join(lines), code)
+
+    def test_test_progress_is_left_out_and_counted(self):
+        self.assertEqual(tasks.quiet(self.PYTEST), (self.PYTEST[2:], 2))
+        self.assertEqual(tasks.quiet(self.UNITTEST), (self.UNITTEST[2:], 2))
+        text, code = tasks.run_check(self.root, "tests", self.printing(self.PYTEST))
+        self.assertEqual(code, 0)
+        self.assertIn("... 2 progress and file list lines left out; they're in the file\n18 passed", text)
+        self.assertIn("[ 40%]", (self.task / "logs" / "01-tests.log").read_text(encoding="utf-8"))
+
+    def test_a_failure_a_lone_value_and_a_short_listing_are_kept(self):
+        text, code = tasks.run_check(self.root, "tests", self.printing(self.PYTEST, 1))
+        self.assertEqual(code, 1)
+        self.assertIn("[ 40%]", text)
+        self.assertNotIn("left out", text)
+        self.assertEqual(tasks.quiet(["F", ".", "E", "x", "42"]), (["F", ".", "E", "x", "42"], 0))
+        self.assertEqual(tasks.quiet(self.LISTING[:5] + ["built in 2.1s"]), (self.LISTING[:5] + ["built in 2.1s"], 0))
+
+    def test_a_long_listing_cant_push_the_summary_off_screen(self):
+        lines = ["vite v5.0.0 building for production..."] + self.LISTING * 10 + ["built in 2.1s"]
+        self.assertEqual(tasks.quiet(lines), ([lines[0], "built in 2.1s"], 80))
+        text, code = tasks.run_check(self.root, "build", self.printing(lines), most=12)
+        self.assertIn("built in 2.1s", text)
+        self.assertIn("80 progress and file list lines left out", text)
+        self.assertNotIn("chunk-", text)
+

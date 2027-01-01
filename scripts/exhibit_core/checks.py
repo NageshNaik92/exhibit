@@ -172,16 +172,10 @@ def _run(root, task, wanted, timeout, before=False, again=False):
         result = re.fullmatch(r"Results: (?!none)(.+?)(?: \(from .+\))?", found or "")
         refused = refused or not saved
         command = check.command if len(check.command) <= 90 else check.command[:87] + "..."  # the agent wrote it
-        lines.append("%s  %s\n%s" % (", ".join("#%d" % n for n in check.numbers), command, shown if code else _quiet(shown)))
+        lines.append("%s  %s\n%s" % (", ".join("#%d" % n for n in check.numbers), command, shown))
         ran.append({"numbers": check.numbers, "kind": check.kind, "command": check.command, "code": code,
                     "log": saved, "results": result.group(1) if result else None})
     return lines, ran, refused
-
-
-def _quiet(shown):
-    """Leave out dbt's progress lines when it worked. The saved file has them all."""
-    return "\n".join(line for line in shown.split("\n") if not re.match(
-        r"(\x1b\[0m)?\d\d:\d\d:\d\d\s|Previewing (inline )?node|\.\.\. \d+ lines before", line))
 
 
 def _outcome(item):

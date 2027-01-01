@@ -21,6 +21,13 @@ from .rounds import TEMPLATES, record_name, user_name
 from .shell import execute, tidy
 
 SHOWN_LINES = 40  # of a check's output; the rest is in the saved file
+# Lines a check that passed prints only to show progress. The saved file keeps them.
+PROGRESS = re.compile(r"\d\d:\d\d:\d\d\s"  # dbt's timed lines
+                      r"|Previewing (inline )?node"
+                      r"|(?:\S+\.py\s+)?[sxX]*\.[.sxX]*\s*(?:\[\s*\d+%\])?$"  # pytest and unittest dots
+                      r"|(?:\S+\.py\s+)?[.sxX]+\s+\[\s*\d+%\]$")
+BUILT_FILE = re.compile(r"\s*(?:asset\s+)?\S+\.[A-Za-z0-9]+\s+[\d.,]+\s*[kKMG]i?B\b")  # vite, rollup, webpack
+LISTING = 6  # a run of this many built files is left out; a shorter one may be what a criterion reads
 
 
 class TaskError(Exception):
@@ -274,13 +281,36 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
         _remember(logs, log.name, found, RESULTS)  # the command's own output can end with a line like it
         if start and code is not None:  # if the check changed files, the state no longer matches, so it runs again
             _remember(logs, log.name, start)
-    lines = output.rstrip("\n").split("\n")
+    lines, left = output.rstrip("\n").split("\n"), 0
+    if code == 0:  # a failure is shown as it is
+        lines, left = quiet(lines)
     if len(lines) > most:
         lines = ["... %d lines before these are in the file" % (len(lines) - most)] + lines[-most:]
+    if left:
+        lines = ["... %d progress and file list lines left out; they're in the file" % left] + lines
     saved = log.relative_to(task).as_posix()
     shown = "\n".join(lines + tail + ["Saved: %s" % saved])
     code = 1 if code is None else code
     return (shown, code, saved, found) if details else (shown, code)
+
+
+def quiet(lines):
+    """Leave out progress lines and long lists of built files. Return (the lines kept, how many were left out)."""
+    kept, run, left = [], [], 0
+    for line in lines + [""]:
+        if BUILT_FILE.match(line):
+            run.append(line)
+            continue
+        if len(run) >= LISTING:
+            left += len(run)
+        else:
+            kept += run
+        run = []
+        if PROGRESS.match(line) and len(line.strip()) > 1:  # a lone . or x may be a value
+            left += 1
+        else:
+            kept.append(line)
+    return kept[:-1], left
 
 
 _LOCK = threading.Lock()

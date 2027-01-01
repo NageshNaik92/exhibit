@@ -158,6 +158,11 @@ class SameMethodTest(unittest.TestCase):
         self.assertIn("A failed check runs again after the fix. Never give its old result.", text)
         self.assertIn("If git tracks compiled files", text)
 
+    def test_a_passing_check_is_quoted_by_its_summary(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("When a check passed, read the end of its log for the summary", text)
+        self.assertIn("When it failed, read every failure.", text)
+
 
 if __name__ == "__main__":
     unittest.main()

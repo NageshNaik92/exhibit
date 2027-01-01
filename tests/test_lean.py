@@ -199,9 +199,9 @@ class VerifyTest(unittest.TestCase):
                          "each check gets its own number")
         self.assertEqual(text.count("exit code: 0"), 3)
 
-    def test_dbt_progress_is_left_out_only_when_it_worked(self):
-        shown = "10:58:57  Found 5 models\nPreviewing inline node:\n| n |\n| 4 |\nexit code: 0"
-        self.assertEqual(checks._quiet(shown), "| n |\n| 4 |\nexit code: 0")
+    def test_dbt_progress_is_left_out(self):
+        shown = ["10:58:57  Found 5 models", "Previewing inline node:", "| n |", "| 4 |"]
+        self.assertEqual(tasks.quiet(shown), (["| n |", "| 4 |"], 2))
 
     def test_baseline_runs_only_what_is_marked(self):
         criteria(self.task, "1. a\n   check [baseline]: %s\n2. b\n   test: %s\n" % (OK, BAD))

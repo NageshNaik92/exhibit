@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - The README's demo replay is redrawn at the README's width, so its text isn't scaled down and blurred, and slower, so each part can be read. Panel 2 no longer ends with a test round line, which `verify` no longer prints.
 
 ### Changed
+- A check that passed shows its summary without test progress lines, dbt's progress lines or a list of 6 or more built files, and says how many lines it left out. The saved log keeps them all, and a failure is shown as it is. The lines are left out before the output is cut to its last lines, so a long build list can't hide the summary.
 - `exhibit.py verify` checks the change and no longer runs the full test round, so small changes verify faster. `verify --full`, `exhibit.py docs round` or the pre-push hook run every test case.
 - The criteria outline and both editions' skills ask for the tests that cover the change, not the whole suite, so a criterion doesn't run every test on each verify.
 
