@@ -201,15 +201,17 @@ class HookTest(unittest.TestCase):
                 self.assertEqual((done.returncode, done.stdout), (0, b""), done.stderr)
                 self.assertEqual([line["command"] for line in self.lines()], ["echo é"] * count)
 
-    def test_the_reminder_answers_before_the_edit(self):
-        if not shutil.which("sh"):
-            self.skipTest("no sh")
+    def test_the_reminder_answers_before_the_edit_in_every_shell(self):
         self.command = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        event = {"hook_event_name": "PreToolUse", "session_id": "abc123", "tool_name": "Edit", "tool_input": {"file_path": "a.py"}}
-        done = self.run_hook([shutil.which("sh"), "-c"], event)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertEqual(self.run_hook([shutil.which("sh"), "-c"], event).stdout, b"", "once")
+        for n, shell in enumerate(self.shells()):
+            with self.subTest(shell=shell[0]):
+                event = {"hook_event_name": "PreToolUse", "session_id": "s%d" % n, "tool_name": "Edit",
+                         "tool_input": {"file_path": "a.py"}}
+                done = self.run_hook(shell, event)
+                self.assertEqual(done.returncode, 0, done.stderr)  # without Git Bash, any other exit blocks the edit
+                self.assertEqual(json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+                again = self.run_hook(shell, event)
+                self.assertEqual((again.returncode, again.stdout), (0, b""), "once")
 
     def test_bad_input_and_crashes_are_silent(self):
         for shell in self.shells():
@@ -272,9 +274,10 @@ class RegistrationTest(unittest.TestCase):
         self.assertNotIn("async", hook[0]["hooks"][0], "it has to answer before the edit")
         self.assertLessEqual(hook[0]["hooks"][0]["timeout"], 10)
         script = '"${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"'
-        self.assertEqual(hook[0]["hooks"][0]["command"], " || ".join(
+        self.assertEqual(hook[0]["hooks"][0]["command"], "; ".join(
             ["py -3 %s hook" % script, "python3 %s hook" % script, "python %s hook" % script, "exit 0"]),
-            "it runs before every edit, so it stops at the first Python that works, trying the Windows launcher first")
+            "the Windows launcher first, since it runs before every edit; only ; because Windows PowerShell 5.1, "
+            "which runs hooks when there's no Git Bash, refuses || and a failed PreToolUse hook there blocks the edit")
 
     def test_the_gate_and_the_override_are_waited_for(self):
         hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
@@ -402,6 +405,7 @@ class BeforeEditTest(unittest.TestCase):
         self.assertEqual((said["hookEventName"], said["permissionDecision"]), ("PreToolUse", "deny"))
         self.assertIn("first edit to the project (app.py), and no task is open", said["permissionDecisionReason"])
         self.assertIn("start the task and write CRITERIA.md, then make the edit again", said["permissionDecisionReason"])
+        self.assertNotIn("once", said["permissionDecisionReason"], "a live agent read 'once per session' as leave to retry")
         self.assertEqual([self.before(), self.before("b.py"), self.after()], ["", "", ""], "once, and not again after")
         self.assertIn("deny", self.before(session="s2"), "once in each session")
 

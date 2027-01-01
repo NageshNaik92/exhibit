@@ -190,6 +190,15 @@ class SameMethodTest(unittest.TestCase):
         self.assertIn("A criterion about a document's wording can have a `test:` too: a search of that file for the exact "
                       "text, which fails when the text is missing.", text)
 
+    def test_its_readme_tells_people_what_changed(self):
+        """The edition's README says what its skill now does: criteria first, checks given again, documents off."""
+        text = (EDITION / "README.md").read_text(encoding="utf-8")
+        self.assertIn("sets checkable criteria before its first edit", text)
+        self.assertIn("Its row then says `Given again: nothing it reads changed`", text)
+        self.assertIn("With `documents: false` in `exhibit.yml`, it leaves `docs/` alone.", text)
+        evidence = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("`Given again: nothing it reads changed`", evidence, "the README quotes the skill's own words")
+
     def test_a_passing_check_is_quoted_by_its_summary(self):
         text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
         self.assertIn("When a check passed, read the end of its log for the summary", text)

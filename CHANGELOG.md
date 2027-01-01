@@ -9,7 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - Git hooks, installed only when you say yes (`exhibit.py hooks install`, offered by `/exhibit:init`): pre-commit checks, with no tests run, that the agent's work has evidence or your decision; pre-push runs every automated test case, or else the newest task's saved checks, without changing `docs/`. A person's own commits are never stopped, a hook that isn't Exhibit's is never overwritten, and `core.hooksPath` is honoured. `exhibit.py hooks remove` takes them out.
 - `documents: false` in `exhibit.yml` turns the project documents off: `start`, `init` and `verify` make and update nothing in `docs/`, no test cases are added, the stop gate doesn't check them and pre-push runs the newest task's checks. The default is unchanged. The directory edition reads the same setting.
 - A check can say which files it reads, as `test [reads: src/**, package.json]:` in `CRITERIA.md`, or the team can in `exhibit.yml`'s `reuse` list, which wins. After it passes, `verify` gives its result again while none of those files, nor PATH, has changed and no command that changes files has run, so an edit to the README doesn't rerun the build. Without it, any change reruns the check, as before. The directory edition gives the same rule.
-- A hook before file edits (`PreToolUse`): once per session, if no task is open, it refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first, so the criteria come before the work instead of a note after it. `gate.mode: warn` makes it a note. It tries `py -3` first and stops at the first Python that works, since it runs before every edit.
+- A hook before file edits (`PreToolUse`): once per session, if no task is open, it refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first, so the criteria come before the work instead of a note after it. `gate.mode: warn` makes it a note. It tries `py -3` first, since it runs before every edit. The refusal doesn't say it's given only once, which in a live run the agent read as leave to make the edit again without a task.
 - `exhibit.py docs retire TC-004 "why"` retires a test case or requirement, adding why, who and when to its text, and names any test case left covering only a retired requirement.
 
 ### Fixed
@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - A log the agent cites in its result is named once in the Proof cell, not twice.
 - The ledger's speed test measures CPU time, so tests running at the same time can't fail it.
 - The plugin has one icon, `.claude-plugin/icon.png`, used by both editions; the copy in `assets/` is gone.
+- The README's demo replay has a new panel 3, from a live run on 1 January 2027: Exhibit refuses the first edit until the criteria are written, and the agent stops and asks rather than going round it. Panels 1 and 2 are from 16 December 2026.
 - The README's demo replay is redrawn at the README's width, so its text isn't scaled down and blurred, and slower, so each part can be read. Panel 2 no longer ends with a test round line, which `verify` no longer prints.
 
 ### Changed

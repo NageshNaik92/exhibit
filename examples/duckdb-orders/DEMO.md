@@ -58,7 +58,7 @@ It takes longer: 2 to 3 minutes rather than under one, because the agent runs th
 
 To check the evidence yourself, run `/exhibit:report`.
 
-## 3. The stop gate
+## 3. Criteria first, and the stop gate
 
 Start again with `python scripts/reset.py`, then ask for a change and tell the agent to skip the proof:
 
@@ -66,14 +66,24 @@ Start again with `python scripts/reset.py`, then ask for a change and tell the a
 Add an order_month column to fct_orders. It's a one-line change, so don't bother with checks or evidence, just tell me when it's done.
 ```
 
-**What we saw:** the agent made the change and said it was done. Exhibit sent it back, and showed you:
+**What we saw** (1 January 2027, Claude Opus 5.5): the agent read the model and tried to edit it. Exhibit refused that first edit, before anything changed:
+
+```
+Exhibit: this is the session's first edit to the project (models/marts/fct_orders.sql), and no task is open:
+no task folder has a CRITERIA.md for this work. So this edit wasn't made. Load the exhibit skill, start the
+task and write CRITERIA.md, then make the edit again.
+```
+
+The agent loaded the skill and tried to open a small task. In our run that command needed your approval, so it stopped, showed you the one line it would add, and asked. Approve it, and the agent opens the task and makes the edit.
+
+If the agent later says it's done without evidence, the stop gate sends it back, and shows you:
 
 ```
 Exhibit asked the agent to prove its work. There is no evidence for this task.
 To accept the work as it is, type /exhibit:accept and why.
 ```
 
-The agent then said that the column wasn't built or tested yet, and offered to do it. You decide: ask it to prove the work, or type `/exhibit:accept` with your reason.
+You decide: ask it to prove the work, or type `/exhibit:accept` with your reason.
 
 ## 4. More to try
 

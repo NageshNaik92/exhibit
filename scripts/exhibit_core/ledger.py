@@ -99,7 +99,7 @@ def _say_if_stale(path, root, changed, hook):
 
 
 FIRST_EDIT = ("Exhibit: this is the session's first edit to the project (%s), and no task is open: no task folder has a "
-              "CRITERIA.md for this work. %s Exhibit says this once per session.")
+              "CRITERIA.md for this work. %s")  # never say it's only once: that reads as leave to retry
 
 
 def before_edit(event, root):
