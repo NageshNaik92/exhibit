@@ -76,6 +76,9 @@ rounds:
   # counts. Commands that talk to a database always run one at a time. 1 runs everything one after another
   parallel: 4
 
+# Where checks and test cases run: bash or powershell. Without it, cmd.exe on Windows and sh elsewhere
+# shell: bash
+
 gate:
   # block: the agent can't say done without proof. warn: it can, and you're told what isn't proved
   mode: block

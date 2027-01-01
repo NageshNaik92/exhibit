@@ -400,3 +400,77 @@ class QuietOutputTest(unittest.TestCase):
         self.assertIn("80 progress and file list lines left out", text)
         self.assertNotIn("chunk-", text)
 
+
+class ShellTest(unittest.TestCase):
+    """Checks run in the shell exhibit.yml chooses; without one, verify warns about what cmd.exe can't start."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+
+    def choose(self, name):
+        write(self.root / "exhibit.yml", "shell: %s\n" % name)
+
+    def test_cmd_path_notes_name_only_a_program_path_with_a_slash(self):
+        from exhibit_core import shell
+        from exhibit_core.checks import Check
+        checks = [Check("./node_modules/.bin/vite build", "test", False, [1]), Check("npx vite build", "test", False, [2]),
+                  Check('"node_modules/.bin/vite" build', "test", False, [3]),
+                  Check("curl https://example.com/health", "check", False, [4]),
+                  Check("cd web && bin/check --all", "test", False, [5])]
+        with unittest.mock.patch.object(shell, "WINDOWS", True):
+            notes = shell.cmd_path_notes(self.root, checks)
+            self.assertEqual(len(notes), 2, notes)
+            self.assertTrue(notes[0].startswith("Note: #1 runs ./node_modules/.bin/vite, which cmd.exe can't start"))
+            self.assertIn("#5 runs bin/check", notes[1])
+            self.choose("bash")
+            self.assertEqual(shell.cmd_path_notes(self.root, checks), [])
+        with unittest.mock.patch.object(shell, "WINDOWS", False):
+            (self.root / "exhibit.yml").unlink()
+            self.assertEqual(shell.cmd_path_notes(self.root, checks), [])
+
+    def test_bash_runs_the_check_with_its_exit_code(self):
+        from exhibit_core import shell
+        if not shell._bash():
+            self.skipTest("no bash here")
+        self.choose("bash")
+        here = sys.executable.replace("\\", "/")
+        text, code = tasks.run_check(self.root, "b", 'x=4; echo "in bash $x"; "%s" -c "raise SystemExit(3)"' % here)
+        self.assertEqual(code, 3, text)
+        self.assertIn("in bash 4", text)
+
+    def test_powershell_runs_the_check_with_its_exit_code(self):
+        import shutil
+        if not (shutil.which("pwsh") or shutil.which("powershell")):
+            self.skipTest("no PowerShell here")
+        self.choose("powershell")
+        text, code = tasks.run_check(self.root, "p", '$x = 4; Write-Output "in powershell $x"; & "%s" -c "raise SystemExit(3)"'
+                                     % sys.executable)
+        self.assertEqual(code, 3, text)
+        self.assertIn("in powershell 4", text)
+        self.assertEqual(tasks.run_check(self.root, "ok", 'Write-Output "fine"')[1], 0)
+        self.assertEqual(tasks.run_check(self.root, "cmdlet", "Get-Item no-such-file-xyz")[1], 1)
+
+    def test_a_missing_shell_is_reported(self):
+        from exhibit_core import shell
+        self.choose("bash")
+        with unittest.mock.patch.object(shell, "_bash", lambda: None):
+            text, code = tasks.run_check(self.root, "b", "echo hi")
+        self.assertEqual(code, 9009 if os.name == "nt" else 127)
+        self.assertIn("Exhibit: exhibit.yml says shell: bash, but bash isn't on this computer.", text)
+
+    def test_any_other_shell_is_a_config_error(self):
+        from exhibit_core import config
+        self.choose("zsh")
+        values, problem = config.settings(self.root)
+        self.assertIn("shell must be bash or powershell", problem)
+        self.assertIsNone(values["shell"])
+
+    def test_the_read_only_rules_apply_in_every_shell(self):
+        for command in ("ri build -Recurse", "Remove-Item build", "rm -rf build", "del /q build", "x; ri y"):
+            self.assertIsNotNone(safety.reason(command), command)
+        self.assertIsNone(safety.reason("git rev-parse HEAD"))
+        self.choose("powershell")
+        self.assertEqual(tasks.run_check(self.root, "del", "ri app.py")[1], 3)
+        self.assertTrue((self.root / "app.py").exists())
+

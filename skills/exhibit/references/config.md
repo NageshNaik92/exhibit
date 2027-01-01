@@ -20,6 +20,7 @@
 | `ui.tool` | How to take screenshots: `exhibit`, `playwright` or `browser-mcp`. `auto` means the first that works |
 | `ui.viewports` | Take each screenshot at every size listed: `desktop`, `mobile` or both |
 | `code.test_cmd`, `code.build_cmd` | The commands that test and build the project. Run them as part of your checks. `auto` means find them in the project |
+| `shell` | `bash` or `powershell`: where `exhibit.py` runs checks and test cases. Without it, they run in cmd.exe on Windows and sh elsewhere, and verify warns about a program path with `/`, which cmd.exe can't start. Write checks for that shell |
 | `mask` | Regular expressions for private values, such as customer emails. `exhibit.py run` replaces them with `[masked]` in what it saves and shows. Keep these values out of every other file too |
 | `skills.verify`, `skills.ui`, `skills.data` | The skill to use for running the app or tests, for screenshots, or for data checks, if it's in your session. `exhibit`: always Exhibit's own guide. Left out: Exhibit's own guide, unless `exhibit.py start` names a tested one. Exhibit's rules for proof don't change. One person can choose differently in `exhibit.local.yml`, which holds only `skills:` and stays out of Git |
 | `limits.same_failure` | The same command failing this many times in a row, with no file changed in between, stops the turn (Claude Code). It also warns when a file goes back to an earlier version twice in one request. Default 5; 0 turns both off |

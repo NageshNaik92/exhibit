@@ -25,9 +25,13 @@ class ParseTest(unittest.TestCase):
         self.assertIs(data["commit_evidence"], False)
 
     def test_the_example_matches_the_defaults(self):
-        data = parse(EXAMPLE.read_text(encoding="utf-8"))
+        text = EXAMPLE.read_text(encoding="utf-8")
+        data = parse(text)
         for key, value in config.DEFAULTS.items():
-            self.assertEqual(data[key], value, key)
+            if value is None:  # off unless set: shown as a comment
+                self.assertIn("\n# %s: " % key, text, key)
+            else:
+                self.assertEqual(data[key], value, key)
 
     def test_values(self):
         data = parse("""
@@ -101,7 +105,7 @@ class LoadTest(unittest.TestCase):
         self.assertIsNone(problem)
         self.assertEqual(values, {"evidence_dir": "proof", "commit_evidence": True,
                                   "gate": {"mode": "warn", "max_blocks_per_request": 3}, "limits": config.DEFAULTS["limits"],
-                                  "rounds": {"keep": 5, "parallel": 4}})
+                                  "rounds": {"keep": 5, "parallel": 4}, "shell": None})
         write(self.root / "exhibit.yml", "rounds:\n  keep: 0\n")
         self.assertEqual(config.settings(self.root)[0]["rounds"], {"keep": 0, "parallel": 4})
 

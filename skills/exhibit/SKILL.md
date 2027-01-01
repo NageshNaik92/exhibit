@@ -7,7 +7,7 @@ description: Use on any task that changes code, SQL, dbt models, pipelines or UI
 
 **No "done", "fixed", "works", "passes" or ✅ without an `EVIDENCE.md` that covers every criterion, checked after your last edit.** Skip this only when the task changes no files and no data.
 
-`exhibit.py` below means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"`. If `python3` isn't there, use `python` or `py -3`. In agents other than Claude Code, it's `scripts/exhibit.py` two folders above this skill's folder.
+`exhibit.py` below means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/exhibit.py"`. On Windows, use `py -3`, or `python` if that's missing. In agents other than Claude Code, it's `scripts/exhibit.py` two folders above this skill's folder.
 
 ## 1. Start, and freeze the criteria
 

@@ -55,6 +55,7 @@ The header lines, then exactly one table, then the verdict.
 
 Save each check's output to `logs/NN-<name>.log` in the latest task folder: the command on the first line, then everything it printed, then a last line `exit code: <n>`. Take the exit code of the check itself, never of a command after it in a pipe. Open the log afterwards and read it.
 
+- Write each check in the form your command tool accepts, and try it once before the edit. On Windows, a program path written with `/` may not start.
 - If the output says a program the check runs wasn't found, the row is `FAIL`, or `UNVERIFIED` if that tool isn't available here, whatever the exit code.
 - A failed check runs again after the fix. Never give its old result.
 - When a check passed, read the end of its log for the summary, such as the test counts, and quote that, not the progress dots or lists of built files. When it failed, read every failure.

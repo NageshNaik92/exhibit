@@ -35,7 +35,7 @@ GIT = r"\bgit\s+(?:(?:-c|--git-dir|--work-tree|--namespace|--config-env)\s+(?:\"
 # `bash -c "rm -rf x"` is caught too.
 COMMANDS = [
     (r"(?<![\w.-])(rm|rmdir|shred|unlink|rimraf|srm)(?=\s)", "deletes files"),
-    (START + r"(del|erase|rd)(?=\s)", "deletes files"),
+    (START + r"(del|erase|rd|ri)(?=\s)", "deletes files"),  # ri: PowerShell's Remove-Item
     (r"\b(remove-item|clear-content|clear-item)\b", "deletes files"),
     (START + r"(mkfs(\.\w+)?|format|diskpart|fdisk)(?=\s)", "erases a disk"),
     (r"(?<![\w.-])dd\s+[^\n]*\bof=", "overwrites a disk or file"),

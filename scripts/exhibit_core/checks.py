@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import List
 
 from . import config, tasks, unchanged
+from .shell import cmd_path_notes
 from .evidence import _proof_paths, counts_as_proof, parse_criteria, validate_task
 from .fingerprint import fingerprint
 
@@ -63,7 +64,7 @@ def baseline(root, task=None, timeout=900):
     if not wanted:
         return "No check in CRITERIA.md is marked [baseline].", False
     lines, _, refused = _run(root, task, wanted, timeout, before=True)
-    return "\n".join(lines + ["Baselines saved in %s/logs/. Now make the change." % task.name]), not refused
+    return "\n".join(cmd_path_notes(root, wanted) + lines + ["Baselines saved in %s/logs/. Now make the change." % task.name]), not refused
 
 
 def verify(root, task=None, timeout=900, documents=None, again=False):
@@ -91,7 +92,7 @@ def verify(root, task=None, timeout=900, documents=None, again=False):
     state = {"fingerprint": fingerprint(root), "rows": rows,
              "documents": [line for line in document_lines if line.startswith(("Round ", "Test round:", "Documents updated:"))]}
     (task / STATE).write_text(json.dumps(state, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    text = lines + added + document_lines
+    text = cmd_path_notes(root, wanted) + lines + added + document_lines
     open_rows = [n for n in criteria.numbers if rows[str(n)]["result"] is None]
     if open_rows:
         text += ["", "Still for you to judge: %s. Read the output above, then say what each one shows, all in one command:"
