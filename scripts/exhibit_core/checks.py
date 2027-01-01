@@ -202,7 +202,8 @@ def _outcome(item):
 def _register(root, task, criteria, wanted):
     """Add the request to requirements.csv, and a test case for each [keep] criterion proved by an exit code."""
     from . import testdocs
-    if not criteria.keep or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
+    if (not criteria.keep or not config.documents_on(root)
+            or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file()):
         return []
     tests = {number: check for check in wanted if check.kind == "test" for number in check.numbers}
     lines = ["Note: #%d is [keep] but has no test: line, so it isn't a test case. Give it a command that fails when the "

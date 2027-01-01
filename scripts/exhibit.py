@@ -63,7 +63,7 @@ def cmd_baseline(args, root):
 
 def cmd_verify(args, root):
     def documents():
-        if not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
+        if not config.documents_on(root) or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
             return [], True
         shown = io.StringIO()
         with contextlib.redirect_stdout(shown):

@@ -99,6 +99,56 @@ class RunTest(unittest.TestCase):
         self.assertTrue((self.root / "app.py").exists())
 
 
+class DocumentsOffTest(unittest.TestCase):
+    """documents: false in exhibit.yml: nothing in docs/ is made, updated or checked."""
+    OK = PY + ' -c "print(42)"'
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        write(self.root / "exhibit.yml", "documents: false\n")
+
+    def test_start_init_and_verify_leave_docs_alone(self):
+        from exhibit_core import init
+        task, text = tasks.start(self.root, "Totals", by="Priya Shah")
+        self.assertIn("- The project documents are off: add and update nothing in docs/", text)
+        self.assertIn("documents: false), so none were created.", "\n".join(init.init(self.root)))
+        write(task / "CRITERIA.md", "# Criteria — Totals\nBy: Priya Shah\nRequest: Add the total\n\n"
+              "1. [keep] The total is right\n   test: %s\n\nBaselines: none\n" % self.OK)
+        done = cli(self.root, "verify")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("VERDICT: DONE", done.stdout)
+        for line in ("Added REQ", "Added TC", "Documents updated", "Test round"):
+            self.assertNotIn(line, done.stdout)
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_the_gate_and_prepush_ignore_documents_left_from_before(self):
+        from exhibit_core import githooks
+        write(self.root / "exhibit.yml", "")
+        task, _ = tasks.start(self.root, "Totals", by="Priya Shah")
+        docs = testdocs.load(self.root)
+        docs.cases.append({"ID": "TC-001", "Requirements": "REQ-009", "Area": "x", "Test case": "x", "Type": "Automated",
+                           "Steps or command": PY + ' -c "raise SystemExit(1)"', "Expected result": "exit code 0",
+                           "Status": "Active", "Added by": "P", "Added on": "2027-01-01"})
+        testdocs.save(docs)
+        self.assertTrue(gate._document_problems(self.root), "on: REQ-009 doesn't exist")
+        write(self.root / "exhibit.yml", "documents: false\n")
+        self.assertEqual(gate._document_problems(self.root), [])
+        self.assertEqual(cli(self.root, "run", "--task", str(task), "answer", "--", self.OK).returncode, 0)
+        lines, code = githooks.prepush(self.root, timeout=60)
+        self.assertEqual(code, 0, lines)
+        self.assertIn("newest task's checks", lines[0])
+
+    def test_on_by_default_and_only_true_or_false(self):
+        from exhibit_core import config
+        write(self.root / "exhibit.yml", "")
+        tasks.start(self.root, "Totals", by="Priya Shah")
+        self.assertTrue((self.root / "docs" / "testing" / "test-cases.csv").is_file())
+        write(self.root / "exhibit.yml", "documents: no\n")
+        values, problem = config.settings(self.root)
+        self.assertIn("documents must be true or false", problem)
+        self.assertIs(values["documents"], True, "a bad file leaves the defaults")
+
+
 class ReadsReuseTest(unittest.TestCase):
     """A passed check that says which files it reads isn't run again while none of them has changed."""
     COUNT = PY + ' -c "import pathlib; print(len(pathlib.Path(\'app.py\').read_text()))"'

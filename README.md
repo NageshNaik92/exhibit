@@ -165,6 +165,8 @@ The agent runs the rest itself, through `exhibit.py`. Three commands do most of 
 | `limits` | Stops the agent when the same command keeps failing with nothing changed (5 times by default), and warns when it changes a file back to an earlier version twice. It tells the agent to stop and report after 400 commands and edits in one request, above the busiest real request measured (294). A token budget only warns. The report and the pull request text list each limit reached |
 | `skills` | A skill of your own, or your agent provider's, to use in place of one of Exhibit's guides. For your own choice only, use `exhibit.local.yml`, which Git ignores |
 | `evidence_dir`, `commit_evidence` | Where the agent's working notes go, and whether the team shares them |
+| `documents` | `false` for the checks and the gate without the project documents: nothing in `docs/` is made, updated or checked |
+| `reuse`, `shell` | Checks given again while nothing they read has changed, and the shell checks run in |
 
 A short example:
 

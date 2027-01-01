@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from . import gate, ledger
-from .config import settings
+from .config import documents_on, settings
 from .evidence import parse_evidence, validate_task
 from .fingerprint import UNAVAILABLE, fingerprint, matches
 from .paths import evidence_dir, task_dirs
@@ -95,7 +95,8 @@ def prepush(root, timeout=900):
     root = Path(root)
     warn = settings(root)[0]["gate"]["mode"] == "warn"
     try:
-        cases = testdocs.load(root).cases if (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file() else []
+        cases = testdocs.load(root).cases if (documents_on(root) and (
+            testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file()) else []
     except testdocs.DocsError as error:
         return _stop(["Exhibit: the test documents can't be read, so nothing ran: %s" % error], warn)
     if any(case["Type"] == "Automated" and case["Status"] == "Active" for case in cases):

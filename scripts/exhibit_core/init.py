@@ -26,7 +26,9 @@ def init(root, share_evidence=False, docs=True):
         done.append("Problem: %s. The evidence folder's .gitignore uses the defaults until it's fixed." % problem)
     done.append(_evidence_gitignore(root, settings))
     done.append(_root_gitignore(root, settings))
-    if docs:
+    if docs and not config.documents_on(root):
+        done.append("The project documents are off in exhibit.yml (documents: false), so none were created.")
+    elif docs:
         created = testdocs.init(root) + projectdocs.init(root)
         testdocs.build(root)
         projectdocs.build(root)

@@ -179,6 +179,8 @@ def compiled_note(root):
 def _documents(root):
     """Create the project documents that are missing, as the skill asks."""
     from . import projectdocs, testdocs
+    if not config.documents_on(root):
+        return []
     if (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file() and all(
             projectdocs.source(root, name).is_file() for name in projectdocs.DOCUMENTS):
         return []
@@ -227,6 +229,9 @@ def team_rules(root):
     for name, value in sorted((data.get("ui") or {}).items()):
         if value not in (None, "auto"):
             rules.append("- UI %s: %s" % (name, value))
+    if data.get("documents") is False:
+        rules.append("- The project documents are off: add and update nothing in docs/, and end without the Test round "
+                     "and Documents updated lines.")
     from . import skillchoice
     rules += skillchoice.rules(root)
     if data.get("mask"):

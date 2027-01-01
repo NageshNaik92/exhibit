@@ -179,6 +179,12 @@ class SameMethodTest(unittest.TestCase):
         guide = (EDITION / "skills" / "exhibit" / "references" / "config.md").read_text(encoding="utf-8")
         self.assertIn("| `reuse` |", guide)
 
+    def test_the_team_can_turn_the_documents_off(self):
+        skill = (EDITION / "skills" / "exhibit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("update it, unless `exhibit.yml` has `documents: false`.", skill)
+        guide = (EDITION / "skills" / "exhibit" / "references" / "config.md").read_text(encoding="utf-8")
+        self.assertIn("| `documents` | `false` turns the project documents off: create and update nothing in `docs/`.", guide)
+
     def test_a_documents_wording_has_a_test(self):
         text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
         self.assertIn("A criterion about a document's wording can have a `test:` too: a search of that file for the exact "

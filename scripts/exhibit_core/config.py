@@ -5,7 +5,7 @@ maps nested by two spaces, lists of `- item` or `- key: value`, lists written as
 [a, b], comments, quoted strings, numbers, true and false. Anything else is an error
 that names the line.
 
-The scripts use only evidence_dir, commit_evidence, shell, reuse and the gate's settings. The
+The scripts use only evidence_dir, commit_evidence, shell, reuse, documents and the gate's settings. The
 agent reads the rest of the file itself, as the skill tells it to.
 """
 import json
@@ -16,7 +16,7 @@ NAMES = ("exhibit.yml", "exhibit.yaml", "exhibit.json")
 LOCAL = "exhibit.local.yml"  # one person's choice of skills, kept out of Git
 DEFAULTS = {"evidence_dir": ".evidence", "commit_evidence": False, "gate": {"mode": "block", "max_blocks_per_request": 3},
             "limits": {"same_failure": 5, "tool_calls": 400, "tokens": 0}, "rounds": {"keep": 5, "parallel": 4},
-            "shell": None, "reuse": []}
+            "shell": None, "reuse": [], "documents": True}
 SKILL_NAME = r"[A-Za-z0-9][\w.-]{0,63}(?::[A-Za-z0-9][\w.-]{0,63})?\Z"
 SKILLS = ("verify", "ui", "data")
 MODES = ("block", "warn")
@@ -80,7 +80,7 @@ def settings(root):
             "commit_evidence": data.get("commit_evidence", DEFAULTS["commit_evidence"]),
             "gate": gate, "limits": dict(DEFAULTS["limits"], **(data.get("limits") or {})),
             "rounds": dict(DEFAULTS["rounds"], **(data.get("rounds") or {})), "shell": data.get("shell"),
-            "reuse": data.get("reuse") or []}, None
+            "reuse": data.get("reuse") or [], "documents": data.get("documents", True)}, None
 
 
 def local_skills(root):
@@ -108,6 +108,11 @@ def _check_skills(skills, name):
             raise ConfigError(0, "skills.%s must be exhibit, or a skill's name such as my-plugin:browser-check" % activity, name)
 
 
+def documents_on(root):
+    """False when the team turned the project documents off: nothing in docs/ is made, updated or checked."""
+    return settings(root)[0]["documents"] is not False
+
+
 def evidence_dir_name(root):
     """The evidence folder, relative to the root, with forward slashes. Never raises."""
     return settings(root)[0]["evidence_dir"]
@@ -133,6 +138,8 @@ def _check(data, name):
         data["evidence_dir"] = "/".join(p for p in parts if p != ".")
     if "commit_evidence" in data and not isinstance(data["commit_evidence"], bool):
         fail("commit_evidence must be true or false")
+    if "documents" in data and not isinstance(data["documents"], bool):
+        fail("documents must be true or false. false: Exhibit makes, updates and checks nothing in docs/")
     reuse = data.get("reuse")
     if reuse is not None and not (isinstance(reuse, list) and all(
             isinstance(entry, dict) and set(entry) == {"check", "reads"} and isinstance(entry["check"], str)

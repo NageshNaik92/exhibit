@@ -326,8 +326,8 @@ def _round_commands(root):
 
 
 def _document_problems(root):
-    from . import projectdocs, testdocs
-    if not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
+    from . import config, projectdocs, testdocs
+    if not config.documents_on(root) or not (testdocs.folder_of(root) / testdocs.FILES[testdocs.REQUIREMENTS]).is_file():
         return []  # this project doesn't use them
     try:
         found = testdocs.check(root)[0] + projectdocs.check(root)[0]

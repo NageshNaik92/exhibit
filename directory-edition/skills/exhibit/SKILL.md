@@ -40,7 +40,7 @@ Before you change anything, run each `[baseline]` check and save its output as `
 
 ## 3. Do the work
 
-Make the change. If `docs/architecture/Architecture.md` or `docs/deployment/Deployment.md` already describes what changed, update it. Leave sections that still say `TODO`, unless asked.
+Make the change. If `docs/architecture/Architecture.md` or `docs/deployment/Deployment.md` already describes what changed, update it, unless `exhibit.yml` has `documents: false`. Leave sections that still say `TODO`, unless asked.
 
 ## 4. Verify fresh
 
