@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - Git hooks, installed only when you say yes (`exhibit.py hooks install`, offered by `/exhibit:init`): pre-commit checks, with no tests run, that the agent's work has evidence or your decision; pre-push runs every automated test case, or else the newest task's saved checks, without changing `docs/`. A person's own commits are never stopped, a hook that isn't Exhibit's is never overwritten, and `core.hooksPath` is honoured. `exhibit.py hooks remove` takes them out.
 
 ### Fixed
+- A check that failed is run again on the next verify, as documented, instead of its saved result being given again. A saved result is also not given again after PATH changes, since that can change which program a command runs.
+- A check whose program isn't found fails, even when a pipe or `&` makes the shell's exit code 0, such as `'npx' is not recognized` under cmd.exe. A command with its own `||` fallback keeps its exit code.
+- Checks and test rounds run with `PYTHONDONTWRITEBYTECODE=1`, so they write no `.pyc` files. `start` warns when git tracks compiled files, which running the code rewrites.
 - `exhibit.py verify` and `results` no longer take a `Saved:` or `Results:` line that a check printed itself, such as from another task's verify, as the check's log or test counts. The runner hands them over directly, and keeps the line it added to each saved log in `logs/.results.json`, so a check given again or rechecked later isn't read from its own output either.
 - Exhibit refuses `git branch -D`, `-d` and `--delete`. The rule was written with `-D`, but commands are matched in lowercase, so it never matched. A branch name such as `feature-d` isn't refused.
 - Exhibit's git rules see past options that take a value, so `git -C repo push`, `git -C repo branch -D x` and `git -c core.pager=cat reset --hard` are refused like the plain commands.

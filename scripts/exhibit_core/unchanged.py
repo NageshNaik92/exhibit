@@ -1,11 +1,13 @@
 """Tell whether anything has changed since a check ran, so it needn't run again.
 
-Only exact facts count. Every project file is byte-for-byte the same, apart from the evidence folder, the test rounds
+Only exact facts count. PATH is the same, and every project file is byte-for-byte the same, apart from the evidence folder, the test rounds
 and the built documents. No ledger in the project shows an edit or a command that changes files since then. Without a
 ledger, nothing records what ran, so nothing is skipped. A database can change while no file does, so a command that
 talks to one always runs again.
 """
+import hashlib
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -20,17 +22,23 @@ SAME_TIME = 2  # seconds: a ledger line this close to the check may be about it
 
 
 def state(root):
-    """A hash of every project file that a check could read, or None if it can't be worked out."""
+    """A hash of every project file that a check could read, and of PATH, or None if it can't be worked out.
+
+    PATH counts because it decides which program a command runs: installing a tool can change a result.
+    """
     from .config import evidence_dir_name
     root = Path(root)
     ignored = (evidence_dir_name(root).rstrip("/") + "/", "docs/testing/rounds/") + BUILT
     try:
         if prints._in_git(root):
-            return prints._git_fingerprint(root, ignored)
-        found, partial = prints._plain_fingerprint(root, ignored)
-        return None if partial else found
+            found = prints._git_fingerprint(root, ignored)
+        else:
+            found, partial = prints._plain_fingerprint(root, ignored)
+            if partial:
+                return None
     except (prints.GitError, OSError):
         return None
+    return found and hashlib.sha256(("%s\0%s" % (found, os.environ.get("PATH", ""))).encode("utf-8")).hexdigest()
 
 
 def nothing_since(root, when):

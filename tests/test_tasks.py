@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import unittest
+import unittest.mock
 
 from tests.helpers import cli, git, temp_repo, write
 
@@ -118,11 +119,17 @@ class UnchangedTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.task / "logs").glob("*.log")), ["01-count.log"])
         self.assertIn("Saved: logs/02-count.log", tasks.run_check(self.root, "count", self.COUNT, again=True)[0])
 
-    def test_a_failed_check_keeps_its_exit_code(self):
+    def test_a_failed_check_always_runs_again(self):
         tasks.run_check(self.root, "fail", PY + ' -c "raise SystemExit(4)"')
         text, code = tasks.run_check(self.root, "fail", PY + ' -c "raise SystemExit(4)"')
         self.assertEqual(code, 4)
-        self.assertIn("Not run again", text)
+        self.assertNotIn("Not run again", text)
+        self.assertIn("Saved: logs/02-fail.log", text)
+
+    def test_it_runs_again_when_path_changes(self):
+        tasks.run_check(self.root, "count", self.COUNT)
+        with unittest.mock.patch.dict(os.environ, {"PATH": os.environ.get("PATH", "") + os.pathsep + "newtool"}):
+            self.assertNotIn("Not run again", tasks.run_check(self.root, "count", self.COUNT)[0])
 
     def test_it_runs_again_after_any_change(self):
         tasks.run_check(self.root, "count", self.COUNT)
@@ -298,3 +305,59 @@ class OldProofTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MissingProgramTest(unittest.TestCase):
+    """A check whose program isn't found fails, even when a pipe makes the shell's exit code 0."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        tasks.start(self.root, "x", by="T", now=NOW)
+
+    def test_another_programs_exit_code_doesnt_hide_a_missing_program(self):
+        then = "&" if os.name == "nt" else ";"  # the shell gives the last program's exit code, 0 here
+        for command in ('no-such-tool-xyz --version %s %s -c "print(1)"' % (then, PY),
+                        'no-such-tool-xyz --version | %s -c "print(1)"' % PY):
+            text, code = tasks.run_check(self.root, "npx", command)
+            self.assertEqual(code, 9009 if os.name == "nt" else 127, text)
+            self.assertIn("Exhibit: no-such-tool-xyz wasn't found, so this counts as exit code %d." % code, text)
+            self.assertNotIn("Not run again", tasks.run_check(self.root, "npx", command)[0])
+
+    def test_each_shells_message(self):
+        from exhibit_core.shell import not_found
+        cmd = "'npx' is not recognized as an internal or external command,\noperable program or batch file.\n"
+        self.assertEqual(not_found("npx vite build | more", cmd), "npx")
+        self.assertEqual(not_found("cd web && npx vite build", "/bin/sh: 1: npx: not found\n"), "npx")
+        self.assertEqual(not_found("npx vite build | cat", "bash: line 1: npx: command not found\n"), "npx")
+
+    def test_no_false_failures(self):
+        from exhibit_core.shell import not_found
+        cmd = "'npx' is not recognized as an internal or external command,\n"
+        self.assertIsNone(not_found("npx vite build || echo skipped", cmd), "|| is the command's own fallback")
+        self.assertIsNone(not_found("pytest -q", cmd), "a test may print it about a program the check doesn't run")
+        self.assertIsNone(not_found("npx vite build", "  'npx' is not recognized as an internal or external command,\n"))
+        text, code = tasks.run_check(self.root, "ok", PY + ' -c "print(1)"')
+        self.assertEqual(code, 0)
+
+
+class CompiledFilesTest(unittest.TestCase):
+    """Checks write no .pyc files, and start warns when git tracks compiled files."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+
+    def test_checks_write_no_bytecode(self):
+        tasks.start(self.root, "x", by="T", now=NOW)
+        text, code = tasks.run_check(self.root, "env", PY + ' -c "import sys; print(sys.dont_write_bytecode)"')
+        self.assertEqual(code, 0)
+        self.assertIn("True", text)
+
+    def test_start_warns_about_tracked_compiled_files(self):
+        self.assertNotIn("compiled file", tasks.start(self.root, "one", by="T", now=NOW)[1])
+        write(self.root / "pkg" / "__pycache__" / "app.cpython-312.pyc", "x")
+        git(self.root, "add", "-f", "pkg")
+        text = tasks.start(self.root, "two", by="T", now=NOW)[1]
+        self.assertIn("Note: git tracks 1 compiled file, such as pkg/__pycache__/app.cpython-312.pyc.", text)
+        self.assertIn("Ask the user before you stop tracking them.", text)
+        self.assertIn("compiled file", tasks.start(self.root, "three", by="T", now=NOW, small=True)[1])
+

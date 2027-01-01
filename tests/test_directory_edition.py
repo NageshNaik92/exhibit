@@ -148,5 +148,16 @@ class PortalRulesTest(unittest.TestCase):
         self.assertFalse((EDITION / "commands" / "accept.md").exists())
 
 
+class SameMethodTest(unittest.TestCase):
+    """The edition keeps what the main plugin's check runner does, as guidance."""
+
+    def test_a_missing_program_or_an_old_failure_is_never_a_result(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("If the output says a program the check runs wasn't found, the row is `FAIL`", text)
+        self.assertIn("whatever the exit code", text)
+        self.assertIn("A failed check runs again after the fix. Never give its old result.", text)
+        self.assertIn("If git tracks compiled files", text)
+
+
 if __name__ == "__main__":
     unittest.main()

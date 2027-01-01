@@ -119,6 +119,7 @@ def start(root, title, by=None, now=None, small=False):
     ]
     if made:
         lines.append("Set up: %s" % ", ".join(made))
+    lines += compiled_note(root)
     from .lineage import downstream_note
     below = large_data_files(root) + downstream_note(root, title)
     if small:
@@ -148,6 +149,24 @@ def start(root, title, by=None, now=None, small=False):
                                          "",
                                          "Then: exhibit.py baseline (if any are marked), the change, exhibit.py verify."]
     return task, "\n".join(lines)
+
+
+COMPILED = ("*.pyc", "*.pyo", "*.class")
+
+
+def compiled_note(root):
+    """Warn when git tracks compiled files: running the code rewrites them, so no check is ever given again."""
+    from .fingerprint import GitError, _git
+    try:
+        found = _git(root, "ls-files", "-z", "--", *COMPILED)
+    except GitError:
+        return []
+    names = [name for name in found.stdout.decode("utf-8", "replace").split("\0") if name] if found.returncode == 0 else []
+    if not names:
+        return []
+    return ["Note: git tracks %d compiled file%s, such as %s. Running the code can rewrite them, so checks would run "
+            "again each time. Exhibit's checks write no .pyc files. Ask the user before you stop tracking them."
+            % (len(names), "" if len(names) == 1 else "s", names[0])]
 
 
 def _documents(root):
@@ -270,8 +289,8 @@ RESULTS = ".results.json"  # in logs/: the Results: line Exhibit added to each l
 
 
 def _reuse(root, task, command):
-    """Return (text, exit code, log, Results: line) from the newest saved run of this command if nothing has changed
-    since, else None."""
+    """Return (text, exit code, log, Results: line) from the newest saved run of this command if it passed and nothing
+    has changed since, else None. A failure always runs again."""
     logs = Path(task) / "logs"
     try:
         states = json.loads((logs / STATES).read_text(encoding="utf-8"))
@@ -281,7 +300,7 @@ def _reuse(root, task, command):
     if not same or not isinstance(states, dict):
         return None
     name, _, code, result, _ = same[-1]
-    if code is None or not unchanged.can_skip(root, command, states.get(name), (logs / name).stat().st_mtime):
+    if code != 0 or not unchanged.can_skip(root, command, states.get(name), (logs / name).stat().st_mtime):
         return None
     lines = ["Not run again: nothing has changed since it ran. To run it anyway, add --again."]
     return ("\n".join(lines + ([result] if result else []) + ["exit code: %d" % code, "Saved: logs/%s" % name]), code,

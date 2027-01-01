@@ -55,6 +55,10 @@ The header lines, then exactly one table, then the verdict.
 
 Save each check's output to `logs/NN-<name>.log` in the latest task folder: the command on the first line, then everything it printed, then a last line `exit code: <n>`. Take the exit code of the check itself, never of a command after it in a pipe. Open the log afterwards and read it.
 
+- If the output says a program the check runs wasn't found, the row is `FAIL`, or `UNVERIFIED` if that tool isn't available here, whatever the exit code.
+- A failed check runs again after the fix. Never give its old result.
+- If git tracks compiled files, such as `.pyc` or `.class` files, tell the user once: running the code rewrites them, so they show as changed.
+
 ## Example 1: data
 
 ```markdown

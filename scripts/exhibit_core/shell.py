@@ -9,17 +9,22 @@ import tempfile
 from pathlib import Path
 
 SHELL_WORDS = {"cd", "echo", "set", "test", "[", "export", "if", "for", "call", "source", ".", "exit", "type"}
+# What the shell prints when a program isn't found: cmd.exe, then bash and dash (/bin/sh).
+NOT_FOUND = re.compile(r"^'([^']+)' is not recognized as an internal or external command,"
+                       r"|^(?:\S*/)?(?:sh|bash|dash)(?:: line \d+|: \d+)?: ([^\s:]+): (?:command )?not found$", re.M)
 
 
 def execute(root, command, timeout):
     """Run a command from the repo root. Return (output, exit code).
 
-    The exit code is None if the command took too long and was stopped.
+    The exit code is None if the command took too long and was stopped. Python writes no .pyc files, which would
+    change tracked files and the project's state.
     """
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     with tempfile.TemporaryFile() as file:
         process = subprocess.Popen(
             _with_this_python(command), shell=True, cwd=str(root), start_new_session=os.name != "nt",
-            stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT, env=env,
         )
         try:
             code = process.wait(timeout)
@@ -31,7 +36,32 @@ def execute(root, command, timeout):
             raise
         file.seek(0)
         output = file.read()
-    return output.decode("utf-8", "replace").replace("\r\n", "\n"), code
+    output = output.decode("utf-8", "replace").replace("\r\n", "\n")
+    missing = not_found(command, output) if code not in (None, 127, 9009) else None
+    if missing:  # a pipe or & gives another program's exit code, which can be 0
+        code = 9009 if os.name == "nt" else 127
+        output = output.rstrip("\n") + "\nExhibit: %s wasn't found, so this counts as exit code %d.\n" % (missing, code)
+    return output, code
+
+
+def not_found(command, output):
+    """Return the program the shell couldn't find, if the command itself runs it, else None.
+
+    A command with || has its own fallback, so its exit code stands.
+    """
+    if "||" in command:
+        return None
+    runs = {_program(part).lower() for part in re.split(r"\||&&?|;", command) if part.strip()}
+    for match in NOT_FOUND.finditer(output):
+        program = match.group(1) or match.group(2)
+        if program.lower() in runs:
+            return program
+    return None
+
+
+def _program(part):
+    match = re.match(r'\s*(?:"([^"]+)"|(\S+))', part)
+    return match.group(1) or match.group(2)
 
 
 def is_missing(root, command, code):
