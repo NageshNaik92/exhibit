@@ -184,7 +184,8 @@ class VerifyTest(unittest.TestCase):
 
     def test_builds_run_before_the_queries_that_read_them(self):
         write(self.root / "ignored.txt", "old")  # a query that ran too soon would read this, and pass
-        build = PY + " -c \"import time; time.sleep(1.5); open('ignored.txt','w').write('new')\""  # slow, as builds are
+        write(self.root / "build.py", "import time\ntime.sleep(1.5)\nopen('ignored.txt', 'w').write('new')\n")  # slow, as builds are
+        build = PY + " build.py"  # a script the project runs: code typed into a check that writes a file is refused
         criteria(self.task, "1. a\n   check: %s -c \"print(open('ignored.txt').read())\"\n2. b\n   test: %s\n" % (PY, build))
         self.assertIn("\nnew\n", cli(self.root, "verify").stdout)
 

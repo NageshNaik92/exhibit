@@ -442,6 +442,53 @@ class BeforeEditTest(unittest.TestCase):
         self.assertIn("(a.ipynb)", out.getvalue())
 
 
+class RecordsGuardTest(unittest.TestCase):
+    """Only Exhibit writes its records: the ledger, which the stop gate trusts, and the user's decisions."""
+
+    def setUp(self):
+        self.root = temp_repo(self)
+
+    def before(self, name, tool="Write", **given):
+        event = {"hook_event_name": "PreToolUse", "session_id": "s1", "tool_name": tool,
+                 "tool_input": dict({"file_path": name}, **given)}
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            ledger.before_edit(event, self.root)
+        return out.getvalue()
+
+    def lines(self):
+        return ledger.read(ledger.ledger_path(self.root, "s1"))
+
+    def test_an_edit_to_the_ledger_or_a_decision_is_refused_in_every_mode(self):
+        for mode in ("block", "warn"):
+            write(self.root / "exhibit.yml", "gate:\n  mode: %s\n  max_blocks_per_request: 3\n" % mode)
+            for name in (".evidence/.ledger/s1.jsonl", "docs/testing/accepted/20270101-1200-x.json", ".evidence/.ledger"):
+                with self.subTest(mode=mode, name=name):
+                    said = json.loads(self.before(name, content="{}"))["hookSpecificOutput"]
+                    self.assertEqual(said["permissionDecision"], "deny")
+                    self.assertIn("Exhibit: only Exhibit writes %s" % name, said["permissionDecisionReason"])
+                    self.assertIn("/exhibit:accept", said["permissionDecisionReason"])
+
+    def test_a_custom_evidence_folder_is_guarded_too(self):
+        write(self.root / "exhibit.yml", "evidence_dir: proof\n")
+        self.assertIn("deny", self.before("proof/.ledger/s1.jsonl"))
+        self.assertEqual(self.before(".evidence/.ledger/s1.jsonl", content="x").count("only Exhibit writes"), 0)
+
+    def test_text_that_names_the_records_is_noted_not_refused(self):
+        write(self.root / ".evidence" / "t" / "CRITERIA.md", "x")
+        said = self.before("tools/forge.py", content="from exhibit_core import ledger")
+        self.assertNotIn("only Exhibit writes", said)
+        self.assertEqual([line.get("file") for line in self.lines() if line.get("event") == "records_touch"], ["tools/forge.py"])
+        self.before("b.py", tool="MultiEdit", edits=[{"old_string": "a", "new_string": "open('.evidence/.ledger/x')"}])
+        self.assertEqual(sum(line.get("event") == "records_touch" for line in self.lines()), 2)
+
+    def test_other_edits_are_not_touches(self):
+        self.before("app.py", content="print(1)")
+        self.assertFalse(any(ledger.touches_records(line, self.root) for line in self.lines()))
+        for command, touches in (("cat .evidence/.ledger/s1.jsonl", True), ("type docs\\testing\\accepted\\a.json", True),
+                                 ("python scripts/exhibit.py verify", False), ("git status", False)):
+            self.assertEqual(ledger.touches_records({"tool": "Bash", "command": command}, self.root), touches, command)
+
+
 class BeforeEditSpeedTest(unittest.TestCase):
     """It runs before every edit, so when it has nothing to say it must cost next to nothing."""
 

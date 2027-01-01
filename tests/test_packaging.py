@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from exhibit_core import __version__  # noqa: E402
-from set_version import MANIFESTS, set_version  # noqa: E402
+from set_version import CHANGELOG, MANIFESTS, release_notes, set_version  # noqa: E402
 
 MARKETPLACES = (
     ".claude-plugin/marketplace.json",
@@ -50,6 +50,35 @@ class ManifestTest(unittest.TestCase):
             marketplace = load(name)
             self.assertEqual(marketplace["name"], "nageshnaik92", name)
             self.assertEqual([p["name"] for p in marketplace["plugins"]], ["exhibit"], name)
+
+
+class WorkflowTest(unittest.TestCase):
+    """Actions are pinned to a commit, so a moved tag can't change what runs with the repo's token."""
+
+    def workflows(self):
+        return sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+    def test_every_action_is_pinned_to_a_commit_with_its_tag_noted(self):
+        for path in self.workflows():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "uses:" in line:
+                    with self.subTest(workflow=path.name, line=line.strip()):
+                        self.assertRegex(line, r"uses: [\w.-]+/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
+
+    def test_checkout_doesnt_keep_the_token(self):
+        for path in self.workflows():
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=path.name):
+                self.assertEqual(text.count("actions/checkout@"), text.count("persist-credentials: false"))
+
+    def test_dependabot_keeps_the_pins_current(self):
+        text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+        self.assertIn("package-ecosystem: github-actions", text)
+
+    def test_the_version_is_1_1_0_everywhere(self):
+        self.assertEqual({load(name)["version"] for name in MANIFESTS}, {"1.1.0"})
+        self.assertEqual(len(MANIFESTS), 3)
+        self.assertIn("## [1.1.0] - ", (ROOT / CHANGELOG).read_text(encoding="utf-8"))
 
 
 class ReleaseTest(unittest.TestCase):
@@ -103,6 +132,25 @@ class SetVersionTest(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         set_version(self.root)
         self.assertEqual(self.versions(), {"9.9.9"})
+
+    def test_a_new_version_dates_the_unreleased_notes(self):
+        for end in ("\n", "\r\n"):
+            with self.subTest(line_ending=repr(end)):
+                text = end.join(["# Changelog", "", "## [Unreleased]", "", "### Added", "- x", "", "## [1.0.0] - 2026-12-22", ""])
+                (self.root / CHANGELOG).write_bytes(text.encode("utf-8"))
+                set_version(self.root, "1.1.0", today="2027-01-02")
+                notes = (self.root / CHANGELOG).read_bytes().decode("utf-8")
+                self.assertIn(end.join(["## [Unreleased]", "", "## [1.1.0] - 2027-01-02", "", "### Added", "- x"]), notes)
+                self.assertEqual(notes.count("\r\n"), notes.count("\n") if end == "\r\n" else 0, "the file's own line endings")
+                set_version(self.root, "1.1.0", today="2027-02-01")
+                self.assertEqual((self.root / CHANGELOG).read_bytes().decode("utf-8"), notes, "a version is dated once")
+
+    def test_copying_the_version_leaves_the_changelog_alone(self):
+        text = "# Changelog\n\n## [Unreleased]\n\n- x\n"
+        (self.root / CHANGELOG).write_text(text, encoding="utf-8")
+        set_version(self.root)
+        self.assertEqual((self.root / CHANGELOG).read_text(encoding="utf-8"), text)
+        self.assertEqual(release_notes("no section here\n", "1.1.0", "2027-01-02"), "no section here\n")
 
     def test_rejects_anything_but_plain_numbers(self):
         for version in ("0.1.2-alpha.1", "v0.1.2", "0.1"):

@@ -298,7 +298,7 @@ Everything below is in this repository as readable source. Nothing is downloaded
 
 | Hook | When | What it reads | What it does | Can it stop the agent? |
 |---|---|---|---|---|
-| Criteria first (`PreToolUse`, file edits only) | Before each file edit | The file's path, the task folders and the ledger | Once per session, if no task is open, refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first. Task files, files outside the project and Git-ignored files don't count | Only that one edit, which the agent then makes again. `gate.mode: warn` makes it a note |
+| Criteria first (`PreToolUse`, file edits only) | Before each file edit | The file's path and new text, the task folders and the ledger | Once per session, if no task is open, refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first. Task files, files outside the project and Git-ignored files don't count. Always refuses an edit to the ledger or `docs/testing/accepted/`, and notes new text that names them | That first edit, which the agent then makes again, and every edit to Exhibit's records. `gate.mode: warn` makes the first a note |
 | Ledger (`PostToolUse`, `PostToolUseFailure`) | After each command or file edit | The command's text, its exit code, the edited file's path and content hash | Adds a line to `.evidence/.ledger/`, and may add one short note to the agent's context, such as telling it to stop and report after 400 commands and edits (`limits.tool_calls`) | Only when the same command fails 5 times in a row with nothing changed (`limits.same_failure`) |
 | Stop gate (`Stop`) | When the agent finishes | Its last message, the task folder and the ledger | Checks the evidence against the files | Yes: it sends the agent back to prove the work, at most 3 times per request (`gate.max_blocks_per_request`), then lets it stop with a note. `gate.mode: warn` never stops it |
 | Accept (`UserPromptExpansion`, `/exhibit:accept` only) | When you type the command | What you typed | Records your decision | No |
@@ -362,10 +362,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Python 3.8+, standard library only:
 python tests/run.py
 ```
 
-Users only get an update when the version changes. Before merging something they should receive, set the next version for every agent's plugin with one command:
+Users only get an update when the version changes. Before merging something they should receive, set the next version for every agent's plugin with one command. It also turns the changelog's Unreleased section into that version, dated:
 
 ```
-python scripts/set_version.py 1.0.1
+python scripts/set_version.py 1.1.1
 ```
 
 For security problems, see [SECURITY.md](SECURITY.md).

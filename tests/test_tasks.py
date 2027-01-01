@@ -411,6 +411,28 @@ class SafetyTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn(why, safety.reason(command) or "")
 
+    def test_commands_that_write_to_files_are_refused(self):
+        for command, why in (
+            ("echo x > out.txt", "into a file"), ("pytest >> log.txt", "into a file"), ("cmd 2>errors.txt", "into a file"),
+            ("cat <<EOF > notes.md\nx\nEOF", "into a file"), ("cat a | tee b", "writes to files"), ("mv a b", "writes to files"),
+            ("move a b", "writes to files"), ("touch x", "writes to files"), ("sed -i s/a/b/ f", "in place"),
+            ("sed -ni s/a/b/p f", "in place"), ("Set-Content a.txt b", "writes to files"), ("Get-Date | Out-File a.txt", "writes"),
+            ("Rename-Item a b", "writes to files"), ("Move-Item a b", "writes to files"),
+            ('python -c "open(\'x\', \'w\').write(\'1\')"', "writes to files"),
+            ('python -c "import pathlib; pathlib.Path(\'x\').write_text(\'1\')"', "writes to files"),
+            ('node -e "require(\'fs\').writeFileSync(\'a\', \'b\')"', "writes to files"),
+        ):
+            with self.subTest(command=command):
+                self.assertIn(why, safety.reason(command) or "")
+
+    def test_output_to_nothing_and_quoted_comparisons_still_run(self):
+        for command in ("pytest > /dev/null 2>&1", "dir > NUL", "Get-Date > $null", 'psql -c "select 1" 2>&1',
+                        'dbt show --inline "select * from t where a > 1"', "grep 'a > b' notes.md", "sed -n 1,5p f",
+                        'python -c "print(open(\'x\').read())"', 'python -c "open(\'x\', \'rb\').read()"', "echo $((1>2))",
+                        "npm test -- --reporter=dot", "grep -rn tee src"):
+            with self.subTest(command=command):
+                self.assertIsNone(safety.reason(command))
+
     def test_git_options_cannot_make_it_slow(self):
         """Each git option can be read only one way: no command takes long to check."""
         import time

@@ -257,7 +257,7 @@ Exhibit doesn't need one to build the test workbook. To open and fill it in:
 
 ### For maintainers
 
-- `python scripts/set_version.py 1.0.1` sets the version for every agent, and the tests fail if any plugin is out of step. Codex and Copilot CLI read `.claude-plugin/plugin.json`, so they have no version of their own.
+- `python scripts/set_version.py 1.1.1` sets the version for every agent and turns the changelog's Unreleased section into that version, dated. The tests fail if any plugin is out of step. Codex and Copilot CLI read `.claude-plugin/plugin.json`, so they have no version of their own.
 - **Don't add `hooks/hooks.json`.** Cursor, Codex and Copilot CLI load that path by default, and Cursor's hook format isn't the same as Claude Code's. Claude Code's hooks are in `hooks/claude-code.json`, which only `.claude-plugin/plugin.json` points to.
 - Every hook runs the same script, which works out which hook it is from the input. Most try `python3`, `python` and `py` in turn, joined by `;`: the first one that works reads the input, so the others find nothing to do. The before-edit hook (`PreToolUse`) runs before every edit, so it tries `py -3` first. Use only `;` and the plugin's own path, and end with `exit 0`: the command must run in `sh` and in Windows PowerShell 5.1, which refuses `||`, and without Git Bash any other exit code from a `PreToolUse` hook blocks the edit.
 

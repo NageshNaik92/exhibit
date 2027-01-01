@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-02
+
+### Security
+- An "accepted" line the agent writes into the ledger no longer lets an unproved "done" past the stop gate: an acceptance counts only if it came after the agent last touched Exhibit's records, the ledger or `docs/testing/accepted/`, or wrote text naming them. The hook before edits refuses an edit to those records in every mode.
+- The pre-commit hook doesn't trust a decision in `docs/testing/accepted/` if a ledger on the computer shows the agent touching Exhibit's records since it was made, unless the user's own acceptance of it came after.
+- Test rounds mask secrets and the team's `mask:` patterns in their logs and in the results shared in `docs/testing/rounds/`, and so does output captured into the architecture and deployment documents.
+- Checks that write to files are refused: output sent into a file with `>` or `>>`, `tee`, `sed -i`, `mv`, `Set-Content`, `Out-File`, `Move-Item` and the like, and code run with `-c` or `-e` that opens a file to write. Output sent to nothing, such as `> /dev/null`, and `>` inside a quoted argument still run. The directory edition says the same, and to mask a sign-in value before output goes into a shared file.
+- A Word file in `docs/` that unpacks to more than 100 MB isn't unpacked. The session recorder, for people working on Exhibit, never copies `.env` files, private keys or key stores.
+- The workflows pin each action to a commit SHA, check out without keeping the token, and Dependabot keeps the pins current.
+
 ### Added
 - `directory-edition/`: Exhibit as Markdown and JSON only, with no scripts, no hooks and no gates. It changes nothing on the user's machine beyond the task's own files. A test holds the edition to the plugin directory's file rules.
 - Git hooks, installed only when you say yes (`exhibit.py hooks install`, offered by `/exhibit:init`): pre-commit checks, with no tests run, that the agent's work has evidence or your decision; pre-push runs every automated test case, or else the newest task's saved checks, without changing `docs/`. A person's own commits are never stopped, a hook that isn't Exhibit's is never overwritten, and `core.hooksPath` is honoured. `exhibit.py hooks remove` takes them out.
@@ -29,6 +39,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ### Changed
 - `shell: bash` or `shell: powershell` in `exhibit.yml` runs checks and test cases there, with the program's own exit code. On Windows, bash is the one that comes with Git, never WSL's. Without it, checks run in cmd.exe on Windows and sh elsewhere, as before, and `verify` and `baseline` warn about a check whose program path has a `/`, which cmd.exe can't start. Exhibit refuses PowerShell's `ri`, like `Remove-Item`.
 - The skill says to use `py -3` on Windows, where `python3` is often missing.
+- `scripts/set_version.py 1.1.0` also names and dates the changelog's Unreleased section, and starts a new one.
+- A page that needs a sign-in: both editions' UI guides say to use the project's own screenshot script with a test account as the check, and to open the picture, or else mark the row `UNVERIFIED (needs sign-in)`. `exhibit.py shot` still never uses the user's sign-ins.
 - `exhibit.py hook` loads nothing else before it starts, so every hook starts faster.
 - Both editions' red flags name "I'll make this first edit, then start", and the directory edition stresses doing step 1 before your first edit, since it has no hook to say so.
 - When a [keep] criterion's command changes, `verify` updates its test case instead of adding a second one, and says so. It does this only when there's exactly one active automated case with that title; otherwise it adds a case as before.

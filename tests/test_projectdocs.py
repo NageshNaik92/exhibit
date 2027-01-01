@@ -106,6 +106,29 @@ class CheckTest(ProjectDocsCase):
         self.assertIn("docs/architecture/Architecture.md doesn't exist", self.problems())
 
 
+class MaskTest(ProjectDocsCase):
+    """Captured output goes into documents shared through Git, so secrets in it are masked."""
+
+    def test_captured_output_is_masked(self):
+        key = "AKIA" + "ABCDEFGHIJKLMNOP"
+        write(self.root / "exhibit.yml", "mask:\n  - cust-[0-9]+\n")
+        write(self.root / "app.py", "print('key %s for cust-123')\n" % key)
+        self.write(CaptureTest.BLOCK)
+        projectdocs.capture(self.root)
+        text = self.markdown.read_text(encoding="utf-8")
+        self.assertIn("key [masked] for [masked]", text)
+        self.assertNotIn(key, text)
+
+    def test_a_failure_message_is_masked(self):
+        key = "AKIA" + "ABCDEFGHIJKLMNOP"
+        write(self.root / "app.py", "raise SystemExit('bad key %s')\n" % key)
+        self.write(CaptureTest.BLOCK)
+        with self.assertRaises(DocsError) as caught:
+            projectdocs.capture(self.root)
+        self.assertNotIn(key, str(caught.exception))
+        self.assertIn("[masked]", str(caught.exception))
+
+
 class CaptureTest(ProjectDocsCase):
     BLOCK = "Text\n\n1. Run it:\n   ```console captured\n   $ python app.py\n   ```\n\nAfter\n"
 

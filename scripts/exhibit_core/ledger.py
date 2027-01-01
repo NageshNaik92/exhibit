@@ -18,6 +18,13 @@ VERSION = 1
 MAX_COMMAND = 2000
 COMMAND_TOOLS = ("Bash", "PowerShell")
 FILE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+# Exhibit's records: the ledger, which the stop gate trusts, and the user's decisions, which the pre-commit hook trusts.
+# Only Exhibit writes them. Text that names them, or Exhibit's own modules, marks a command or a file the agent wrote
+# as touching them, so an acceptance from before it no longer counts.
+ACCEPTED_FOLDER = "docs/testing/accepted/"
+RECORDS = re.compile(r"\.ledger\b|testing[/\\]+accepted\b|exhibit_core", re.I)
+RECORDS_REFUSED = ("Exhibit: only Exhibit writes %s. It's the record that the stop gate or the pre-commit hook trusts, so "
+                   "this edit wasn't made. Only the user can accept unproved work, with /exhibit:accept and a reason.")
 
 # Only commands that are sure to change files. Missing one is better than calling a read-only command a change.
 CHANGES = re.compile(
@@ -112,9 +119,11 @@ def before_edit(event, root):
     if not isinstance(name, str) or not name:
         return
     inside = _relative(Path(os.path.realpath(os.path.join(str(root), name))), root)
+    path = ledger_path(root, event.get("session_id"))
+    if _guard_records(event, given, inside, root, path):
+        return
     if inside is None or inside.startswith(IGNORED) or _relative(Path(root) / inside, evidence_dir(root)) is not None:
         return  # outside the project, or the task's own files
-    path = ledger_path(root, event.get("session_id"))
     try:
         if b'"criteria_note"' in path.read_bytes():
             return  # said already
@@ -131,6 +140,38 @@ def before_edit(event, root):
     else:
         emit_pre_deny(FIRST_EDIT % (inside, "So this edit wasn't made. Load the exhibit skill, start the task and write "
                                             "CRITERIA.md, then make the edit again."))
+
+
+def _guard_records(event, given, inside, root, path):
+    """Refuse an edit to Exhibit's records, and note an edit whose text names them. Returns True if it refused."""
+    from .hookio import emit_pre_deny
+    if inside is not None and is_record(inside, root):
+        mark(path, "records_touch", file=inside, refused=True)
+        emit_pre_deny(RECORDS_REFUSED % inside)
+        return True
+    text = " ".join(str(given.get(key) or "") for key in ("content", "new_string", "new_source"))
+    text += " ".join(str(edit.get("new_string") or "") for edit in given.get("edits") or [] if isinstance(edit, dict))
+    if RECORDS.search(text):
+        mark(path, "records_touch", file=inside or str(given.get("file_path") or given.get("notebook_path")))
+    return False
+
+
+def is_record(inside, root):
+    """Return True for a project path in the ledger folder or the user's decisions."""
+    inside = inside.replace("\\", "/")
+    ledger_folder = evidence_dir(root).relative_to(root).as_posix().rstrip("/") + "/.ledger/"
+    return inside.startswith(ledger_folder) or inside + "/" == ledger_folder or inside.startswith(ACCEPTED_FOLDER)
+
+
+def touches_records(line, root):
+    """Return True if a ledger line is the agent touching Exhibit's records, or writing text that names them."""
+    if line.get("event") == "records_touch":
+        return True
+    name = line.get("file_path")
+    if isinstance(name, str) and line.get("tool") in FILE_TOOLS and is_record(name, root):
+        return True
+    command = line.get("command")
+    return isinstance(command, str) and bool(RECORDS.search(command))
 
 
 def _task_open(path, root):

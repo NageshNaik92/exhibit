@@ -126,6 +126,43 @@ class PrecommitTest(Project):
         self.assertIn("only warns", lines[-1])
 
 
+class ForgedRecordTest(Project):
+    """A decision in docs/testing/accepted/ that the agent could have written doesn't let its commit through."""
+
+    def decide(self):
+        self.evidence()
+        self.edit()
+        return accepted._save(self.root, "checked by hand", ["#1"], fingerprint(self.root))
+
+    def touch(self, command="echo x > docs/testing/accepted/forged.json"):
+        line = {"v": 1, "ts": ledger.now(), "session": SESSION, "tool": "Bash", "command": command}
+        ledger.append(ledger.ledger_path(self.root, SESSION), line)
+
+    def test_a_record_after_the_agent_touched_the_records_doesnt_count(self):
+        self.decide()
+        self.touch()
+        lines, code = githooks.precommit(self.root)
+        self.assertEqual(code, 1, lines)
+        self.assertIn("the agent changed app.py", lines[0])
+
+    def test_the_users_own_acceptance_of_it_still_counts(self):
+        record = self.decide()
+        self.touch("cat .evidence/.ledger/s1.jsonl")
+        ledger.mark(ledger.ledger_path(self.root, SESSION), "accepted", fingerprint=fingerprint(self.root), record=record["name"])
+        lines, code = githooks.precommit(self.root)
+        self.assertEqual(code, 0, lines)
+        self.assertIn("accepted these files", lines[0])
+
+    def test_a_touch_before_the_record_leaves_it_alone(self):
+        self.touch()
+        path = ledger.ledger_path(self.root, SESSION)
+        lines = ledger.read(path)
+        lines[-1]["ts"] = "2000-01-01T00:00:00.000+00:00"
+        path.write_text("".join(__import__("json").dumps(line) + "\n" for line in lines), encoding="utf-8")
+        self.decide()
+        self.assertEqual(githooks.precommit(self.root)[1], 0)
+
+
 class PrepushTest(Project):
     def test_runs_every_case_without_touching_docs(self):
         self.criteria("1. [keep] The total is right\n   test: %s\n" % OK)

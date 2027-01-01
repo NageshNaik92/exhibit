@@ -64,6 +64,23 @@ COMMANDS = [
 ]
 
 
+# Commands that write to files. Checked outside quoted text, after searches, which only look for these words.
+WRITES = [
+    (START + r"(tee|touch|truncate|mv|move|patch)(?=\s)", "writes to files"),
+    (START + r"sed\s(?:[^\n;&|]*\s)?-[a-z]*i", "changes a file in place"),
+    (r"\b(set-content|add-content|out-file|move-item|rename-item|new-item)\b", "writes to files"),
+]
+# Code run with -c or -e that writes a file. Checked on the whole command, quotes included.
+CODE_WRITES = [
+    (r"\bopen\s*\([^)]*,\s*(?:mode\s*=\s*)?[\"'][rb]*[wax]", "writes to files"),
+    (r"\.write_(text|bytes)\s*\(|\.(write|append)file(sync)?\s*\(", "writes to files"),
+]
+# Output sent into a file. Where it goes to nothing, or to another stream, nothing is written.
+REDIRECT = re.compile(r"(?<![-=<>])(?:\d|&)?>{1,2}(?!&)\s*(\"[^\"]*\"|'[^']*'|[^\s;&|()<>]+)")
+SINKS = re.compile(r"^(?:/dev/(?:null|stdout|stderr)|nul|\$null|con)$", re.I)
+QUOTED = re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", re.S)
+HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n).*?^\s*\3\s*$", re.S | re.M)
+
 # These look for text, so SQL words in what they look for don't run.
 SEARCHES = re.compile(r"\s*(grep|egrep|rg|git\s+grep|findstr|select-string)\s[^|;&]*$", re.I)
 RUNS_CODE = re.compile(r"\b(python[\d.]*|py|node|ruby|perl)(\.exe)?[\"']?\s(.*\s)?(-c|-e)\s", re.I | re.S)
@@ -84,11 +101,31 @@ def reason(command, root=None):
             return why
     if SEARCHES.match(command):
         return None
+    why = _writes(command, text)
+    if why:
+        return why
     for sql in _sql_in(command):
         why = sql_writes(sql)
         if why:
             return why
     return _sql_file_writes(command, root) if root is not None else None
+
+
+def _writes(command, text):
+    """Return why a command writes to a file, or None. Quoted text is data, such as SQL with a >, so it's left out."""
+    bare = QUOTED.sub('""', HEREDOC.sub(r"\1", command)).lower()
+    bare = re.sub(r"\$\(\([^)]*\)\)", " ", bare)  # arithmetic, where > compares
+    for pattern, why in WRITES:
+        if re.search(pattern, bare):
+            return why
+    for target in REDIRECT.findall(bare):
+        if not SINKS.match(target.strip("\"'")):
+            return "sends output into a file"
+    if RUNS_CODE.search(command):
+        for pattern, why in CODE_WRITES:
+            if re.search(pattern, text):
+                return why
+    return None
 
 
 def _sql_in(command):

@@ -76,6 +76,15 @@ class RecordTest(unittest.TestCase):
         self.assertIn("Fingerprint: {fingerprint}", text)
         self.assertIn('"file_path": "app.py"', text)
 
+    def test_files_that_hold_secrets_whole_are_never_copied(self):
+        from exhibit_core import recorder
+        root = temp_repo(self)
+        for name in (".env", ".env.local", "deploy.pem", "id_ed25519", "credentials.json", "server.key", "app.py"):
+            write(root / name, "x\n")
+        _, texts = recorder._files(root)
+        self.assertIn("app.py", texts)
+        self.assertEqual(sorted(set(texts) & {".env", ".env.local", "deploy.pem", "id_ed25519", "credentials.json", "server.key"}), [])
+
     def test_a_replay_is_never_recorded(self):
         root, out = temp_repo(self), temp_dir(self)
         event = {"hook_event_name": "PostToolUse", "session_id": "s", "tool_name": "Bash", "tool_input": {"command": "ls"}}

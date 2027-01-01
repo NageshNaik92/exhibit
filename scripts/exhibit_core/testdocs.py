@@ -239,6 +239,7 @@ def load_accepted(root):
             unproved = record["not proved"]
             record = {name: str(record[name]) for name in ("date", "by", "reason", "version", "fingerprint")}
             record["not proved"] = [str(item) for item in unproved]
+            record["name"] = path.stem  # the ledger names the decision it recorded by this
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise DocsError("%s/%s/%s can't be read: %s" % (FOLDER, ACCEPTED, path.name, error))
         found.append(record)

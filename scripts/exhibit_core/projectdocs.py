@@ -245,9 +245,13 @@ def _output(root, command, timeout, where):
         elif code is None:
             reason = "it was stopped after %d seconds" % timeout
         else:
-            reason = " ".join(["exit code %d." % code] + tidy(root, output).strip().splitlines()[-1:])
+            from . import masking
+            last = masking.mask(tidy(root, output), masking.team_patterns(root)).strip().splitlines()[-1:]
+            reason = " ".join(["exit code %d." % code] + last)
         raise DocsError('%s: "%s" didn\'t work: %s. Nothing was changed.' % (where, command, reason))
-    lines = [line.rstrip() for line in tidy(root, output).strip("\n").split("\n")]
+    from . import masking
+    output = masking.mask(tidy(root, output), masking.team_patterns(root))  # the documents are shared through Git
+    lines = [line.rstrip() for line in output.strip("\n").split("\n")]
     # A line that starts with "$ " would be taken for a command next time.
     lines = [" " + line if line.startswith("$ ") else line for line in lines]
     if len(lines) > MAX_LINES:

@@ -28,7 +28,9 @@ Options for `exhibit.py shot`:
 - `--viewport mobile` shows the page as a phone does.
 - `--full` takes the whole page.
 
-`exhibit.py shot` uses an empty browser profile, so it can't see pages that need the user to be signed in. It stops with an error if the page doesn't open, returns an error such as 404, or doesn't have the element. Fix the cause. Don't work around it by taking a picture of something else.
+`exhibit.py shot` uses an empty browser profile, so it can't see pages that need the user to be signed in. If the project has its own screenshot script that signs in with a test account, use it as the check, such as `check: <the project's screenshot script>`, then open the picture as for any screenshot. Otherwise the row is `UNVERIFIED (needs sign-in)`. Never sign in with the user's own account or type sign-in values into a command.
+
+It stops with an error if the page doesn't open, returns an error such as 404, or doesn't have the element. Fix the cause. Don't work around it by taking a picture of something else.
 
 Never install a browser or Playwright without asking.
 

@@ -190,6 +190,20 @@ class SameMethodTest(unittest.TestCase):
         self.assertIn("A criterion about a document's wording can have a `test:` too: a search of that file for the exact "
                       "text, which fails when the text is missing.", text)
 
+    def test_checks_write_to_no_file_and_sign_in_values_are_masked(self):
+        skill = (EDITION / "skills" / "exhibit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("never change or delete data or files to verify, and never send a check's output into a project file.", skill)
+        self.assertIn("where output has a sign-in value in it, write `[masked]` in its place first.", skill)
+
+    def test_a_signed_in_page_uses_the_projects_own_script(self):
+        rule = ("f the project has its own screenshot script that signs in with a test account, use it as the check, "
+                "such as `check: <the project's screenshot script>`, then open the picture as for any screenshot. "
+                "Otherwise the row is `UNVERIFIED (needs sign-in)`. Never sign in with the user's own account or type "
+                "sign-in values into a command.")
+        for folder in (EDITION, ROOT):
+            text = (folder / "skills" / "exhibit" / "references" / "ui-checks.md").read_text(encoding="utf-8")
+            self.assertIn(rule, " ".join(text.split()), folder)
+
     def test_its_readme_tells_people_what_changed(self):
         """The edition's README says what its skill now does: criteria first, checks given again, documents off."""
         text = (EDITION / "README.md").read_text(encoding="utf-8")

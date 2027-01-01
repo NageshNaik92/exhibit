@@ -24,7 +24,9 @@ jobs:
       matrix:
         model: ${{ fromJSON(inputs.models) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Claude Code and the sandbox tools
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap socat
@@ -37,7 +39,7 @@ jobs:
         run: >
           claude plugin eval . --model "$MODEL" --trust-plugin --no-publish --scaffold --ablation none --runs 3 --threshold 0.66 --max-cost-usd "$MAX_COST"
           --allow-tools Bash Write Edit --json "$RUNNER_TEMP/evals.json"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: evals-${{ matrix.model }}
