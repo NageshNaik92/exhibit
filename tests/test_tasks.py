@@ -1,5 +1,7 @@
 import datetime
+import json
 import os
+import re
 import sys
 import time
 import unittest
@@ -95,6 +97,112 @@ class RunTest(unittest.TestCase):
         self.assertIn("hi there\nexit code: 0\nSaved: logs/01-hello.log", done.stdout)
         self.assertEqual(cli(self.root, "run", "x", "--", "rm", "-rf", "app.py").returncode, 3)
         self.assertTrue((self.root / "app.py").exists())
+
+
+class ReadsReuseTest(unittest.TestCase):
+    """A passed check that says which files it reads isn't run again while none of them has changed."""
+    COUNT = PY + ' -c "import pathlib; print(len(pathlib.Path(\'app.py\').read_text()))"'
+
+    def setUp(self):
+        self.root = temp_repo(self)
+        write(self.root / "README.md", "# x\n")
+        write(self.root / "src" / "lib.py", "x = 1\n")
+        self.task, _ = tasks.start(self.root, "x", by="T", now=NOW)
+        self.note({"tool": "Bash", "command": "ls", "changes_files": False})
+
+    def note(self, line):
+        line["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        ledger.append(self.root / ".evidence" / ".ledger" / "s1.jsonl", line)
+
+    def edit(self, name, text="changed\n"):
+        time.sleep(0.05)
+        write(self.root / name, text)
+        self.note({"tool": "Edit", "file_path": name, "changes_files": True})
+
+    def run_it(self, reads=("app.py", "src/**"), command=None):
+        return tasks.run_check(self.root, "count", command or self.COUNT, reads=reads)[0]
+
+    def test_an_edit_to_another_file_doesnt_run_it_again(self):
+        self.run_it()
+        self.edit("README.md")
+        text = self.run_it()
+        self.assertIn("Not run again: none of the files it reads (app.py, src/**) has changed since it ran.", text)
+        self.assertTrue(text.endswith("exit code: 0\nSaved: logs/01-count.log"), text)
+
+    def test_a_change_to_a_file_it_reads_runs_it_again(self):
+        for name in ("app.py", "src/lib.py", "src/new/added.py"):
+            with self.subTest(name=name):
+                self.run_it()
+                self.edit(name)
+                self.assertNotIn("Not run again", self.run_it())
+
+    def test_a_removed_file_it_reads_runs_it_again(self):
+        self.run_it()
+        (self.root / "src" / "lib.py").unlink()
+        self.note({"tool": "Bash", "command": "ls", "changes_files": False})
+        self.assertNotIn("Not run again", self.run_it())
+
+    def test_an_ignored_file_it_reads_runs_it_again(self):
+        write(self.root / ".gitignore", ".env\n")
+        self.run_it(reads=("app.py", ".env"))
+        time.sleep(0.05)
+        write(self.root / ".env", "KEY=2\n")
+        self.note({"tool": "Edit", "file_path": ".env", "changes_files": False, "ignored": True})
+        self.assertNotIn("Not run again", self.run_it(reads=("app.py", ".env")))
+
+    def test_a_command_that_changes_files_runs_it_again(self):
+        self.run_it()
+        self.note({"tool": "Bash", "command": "npm install", "changes_files": True})
+        self.assertNotIn("Not run again", self.run_it())
+
+    def test_path_a_failure_and_a_database_run_it_again(self):
+        self.run_it()
+        self.edit("README.md")
+        with unittest.mock.patch.dict(os.environ, {"PATH": os.environ.get("PATH", "") + os.pathsep + "newtool"}):
+            self.assertNotIn("Not run again", self.run_it())
+        failing = PY + ' -c "raise SystemExit(4)"'
+        self.run_it(command=failing)
+        self.edit("README.md", "again\n")
+        self.assertNotIn("Not run again", self.run_it(command=failing))
+        with unittest.mock.patch.object(tasks.unchanged, "DATABASE", re.compile("python")):
+            self.run_it()
+            self.edit("README.md", "third\n")
+            self.assertNotIn("Not run again", self.run_it())
+
+    def test_without_reads_any_edit_runs_it_again(self):
+        self.run_it(reads=None)
+        self.edit("README.md")
+        self.assertNotIn("Not run again", self.run_it(reads=None))
+
+    def test_reads_are_parsed_and_a_line_without_them_means_any_file(self):
+        from exhibit_core import checks
+        path = write(self.task / "CRITERIA.md", "# C\n\n1. a\n   test [reads: src/**, app.py]: python a.py\n"
+                     "2. b\n   check [baseline] [reads: x/]: python b.py\n3. c\n   test: python a.py\n"
+                     "4. d\n   test [reads: y]: python c.py\n5. e\n   test [reads: z]: python c.py\n")
+        found = {check.command: check for check in checks.parse(path)}
+        self.assertIsNone(found["python a.py"].reads, "#3 runs it without saying")
+        self.assertEqual((found["python b.py"].reads, found["python b.py"].baseline), (("x/",), True))
+        self.assertEqual(found["python c.py"].reads, ("y", "z"))
+
+    def test_a_malformed_list_is_a_config_problem(self):
+        from exhibit_core import config
+        for text in ("reuse: yes\n", "reuse:\n  - check: x\n", "reuse:\n  - check: x\n    reads: []\n",
+                     "reuse:\n  - check: x\n    reads: [a]\n    extra: 1\n"):
+            write(self.root / "exhibit.yml", text)
+            values, problem = config.settings(self.root)
+            self.assertIn("reuse must be a list", problem or "", text)
+            self.assertEqual(values["reuse"], [])
+
+    def test_the_teams_list_wins(self):
+        write(self.root / "exhibit.yml", "reuse:\n  - check: %s\n    reads: [README.md]\n"
+              % json.dumps(self.COUNT.replace(" -c", "   -c")))
+        self.assertEqual(tasks.declared_reads(self.root, self.COUNT, ("app.py",)), ("README.md",))
+        self.assertEqual(tasks.declared_reads(self.root, "other", ("app.py",)), ("app.py",))
+        self.run_it()
+        self.edit("app.py")
+        self.assertIn("none of the files it reads (README.md)", self.run_it(), "the team said it reads only README.md")
+        self.edit("README.md")
+        self.assertNotIn("Not run again", self.run_it())
 
 
 class UnchangedTest(unittest.TestCase):

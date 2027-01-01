@@ -105,7 +105,7 @@ class LoadTest(unittest.TestCase):
         self.assertIsNone(problem)
         self.assertEqual(values, {"evidence_dir": "proof", "commit_evidence": True,
                                   "gate": {"mode": "warn", "max_blocks_per_request": 3}, "limits": config.DEFAULTS["limits"],
-                                  "rounds": {"keep": 5, "parallel": 4}, "shell": None})
+                                  "rounds": {"keep": 5, "parallel": 4}, "shell": None, "reuse": []})
         write(self.root / "exhibit.yml", "rounds:\n  keep: 0\n")
         self.assertEqual(config.settings(self.root)[0]["rounds"], {"keep": 0, "parallel": 4})
 

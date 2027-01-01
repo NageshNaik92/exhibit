@@ -79,6 +79,13 @@ rounds:
 # Where checks and test cases run: bash or powershell. Without it, cmd.exe on Windows and sh elsewhere
 # shell: bash
 
+# Checks that are given again, not run, while nothing they read has changed: no file in reads, PATH, and no command
+# that changed files since. check is the command as CRITERIA.md writes it. reads takes * within a folder and ** across
+# folders. A criterion can say it too, as test [reads: src/**]:. Where both do, this list wins
+reuse: []
+#   - check: npm run build
+#     reads: [web/**, package.json, package-lock.json]
+
 gate:
   # block: the agent can't say done without proof. warn: it can, and you're told what isn't proved
   mode: block

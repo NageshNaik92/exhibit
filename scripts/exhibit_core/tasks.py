@@ -242,7 +242,7 @@ def team_rules(root):
 # --- Run a check -------------------------------------------------------------
 
 def run_check(root, name, command, task=None, timeout=900, report=None, before=False, most=SHOWN_LINES, again=False,
-              details=False):
+              details=False, reads=None):
     """Run a read-only check, save its output with the exit code, and return (text to show, exit code).
 
     With details, return (text, exit code, saved log or None, Results: line or None) instead. Take those from here,
@@ -251,9 +251,11 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
     The test counts come from a result file the tool wrote during the run: `report` (JUnit XML), or dbt's own.
     With before, it's a baseline: saved as 00-, which the gate expects to be older than the edit.
     If the same check already ran in this task and nothing has changed since (see unchanged.py), its saved result is
-    given instead, unless again.
+    given instead, unless again. With reads, the files the check reads, an edit to any other file doesn't count;
+    exhibit.yml's reuse list, where it names this command, says instead.
     """
     root = Path(root)
+    reads = declared_reads(root, command, reads)
     refused = safety.refusal(command, root)
     if refused:
         return (refused, 3, None, None) if details else (refused, 3)
@@ -266,13 +268,13 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
     shown_command = masking.mask(command, masking.team_patterns(root))
     with _LOCK:  # checks can run at the same time: each takes its own number
         if not before and not again and not report:
-            reused = _reuse(root, task, shown_command)
+            reused = _reuse(root, task, shown_command, reads)
             if reused:
                 return reused if details else reused[:2]
         number = 1 + max([int(m.group(1)) for m in (re.match(r"(\d+)-", p.name) for p in logs.iterdir()) if m] or [0])
         log = logs / ("00-%s.log" % slug if before else "%02d-%s.log" % (number, slug))
         log.write_bytes(b"")
-    start = None if before or report else unchanged.state(root)  # baselines are never given again
+    start, files = (None, None) if before or report else unchanged.snapshot(root)  # baselines are never given again
     output, code, found = _execute(root, command, timeout, report)
     outcome = "stopped after %d seconds" % timeout if code is None else "exit code: %d" % code
     tail = [found, outcome] if found else [outcome]
@@ -281,6 +283,8 @@ def run_check(root, name, command, task=None, timeout=900, report=None, before=F
         _remember(logs, log.name, found, RESULTS)  # the command's own output can end with a line like it
         if start and code is not None:  # if the check changed files, the state no longer matches, so it runs again
             _remember(logs, log.name, start)
+            if reads:
+                _remember(logs, start, unchanged.saved_files(files), FILES)
     lines, left = output.rstrip("\n").split("\n"), 0
     if code == 0:  # a failure is shown as it is
         lines, left = quiet(lines)
@@ -318,9 +322,21 @@ STATES = ".unchanged.json"  # in logs/: the project's files when each check ran
 RESULTS = ".results.json"  # in logs/: the Results: line Exhibit added to each log, or null
 
 
-def _reuse(root, task, command):
+FILES = ".files.json"  # in logs/: for checks that say what they read, each file's content at a state
+
+
+def declared_reads(root, command, reads=None):
+    """The files a check reads: from exhibit.yml's reuse list if it names the command, else as given, else None."""
+    words = " ".join(command.split())
+    for entry in config.settings(root)[0]["reuse"]:
+        if " ".join(entry["check"].split()) == words:
+            return tuple(entry["reads"])
+    return tuple(reads) if reads else None
+
+
+def _reuse(root, task, command, reads=None):
     """Return (text, exit code, log, Results: line) from the newest saved run of this command if it passed and nothing
-    has changed since, else None. A failure always runs again."""
+    has changed since, or nothing it reads, else None. A failure always runs again."""
     logs = Path(task) / "logs"
     try:
         states = json.loads((logs / STATES).read_text(encoding="utf-8"))
@@ -330,11 +346,28 @@ def _reuse(root, task, command):
     if not same or not isinstance(states, dict):
         return None
     name, _, code, result, _ = same[-1]
-    if code != 0 or not unchanged.can_skip(root, command, states.get(name), (logs / name).stat().st_mtime):
+    when = (logs / name).stat().st_mtime
+    if code != 0:
         return None
-    lines = ["Not run again: nothing has changed since it ran. To run it anyway, add --again."]
+    if reads:  # it decides alone: it also sees edits to Git-ignored files the check reads
+        if not unchanged.can_skip_reading(root, command, reads, _saved(logs, FILES).get(states.get(name)), when):
+            return None
+        why = "none of the files it reads (%s) has changed since it ran" % ", ".join(reads)
+    elif unchanged.can_skip(root, command, states.get(name), when):
+        why = "nothing has changed since it ran"
+    else:
+        return None
+    lines = ["Not run again: %s. To run it anyway, add --again." % why]
     return ("\n".join(lines + ([result] if result else []) + ["exit code: %d" % code, "Saved: logs/%s" % name]), code,
             "logs/" + name, result)
+
+
+def _saved(logs, file):
+    try:
+        found = json.loads((logs / file).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
 def _remember(logs, name, state, file=STATES):
@@ -344,7 +377,7 @@ def _remember(logs, name, state, file=STATES):
     except (OSError, ValueError):
         states = {}
     states[name] = state
-    path.write_text(json.dumps(states, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(states, indent=None if file == FILES else 1) + "\n", encoding="utf-8")
 
 
 def _execute(root, command, timeout, report=None):

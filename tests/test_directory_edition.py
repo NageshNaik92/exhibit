@@ -171,6 +171,14 @@ class SameMethodTest(unittest.TestCase):
             text = (folder / "skills" / "exhibit" / "references" / "red-flags.md").read_text(encoding="utf-8")
             self.assertIn("| \"I'll make this first edit, then start\" | That edit is where the criteria get skipped.", text)
 
+    def test_a_passed_check_is_given_again_only_while_nothing_it_reads_changed(self):
+        text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
+        self.assertIn("A check that passed may be given again instead of run only when it says which files it reads", text)
+        self.assertIn("you changed none of those files and ran nothing that changes files", text)
+        self.assertIn("Name every file it reads, tests and config included, or leave it out.", text)
+        guide = (EDITION / "skills" / "exhibit" / "references" / "config.md").read_text(encoding="utf-8")
+        self.assertIn("| `reuse` |", guide)
+
     def test_a_documents_wording_has_a_test(self):
         text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
         self.assertIn("A criterion about a document's wording can have a `test:` too: a search of that file for the exact "

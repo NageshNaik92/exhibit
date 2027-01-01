@@ -90,6 +90,20 @@ def _in_git(root):
 
 def _git_fingerprint(root, ignored=IGNORED):
     """Hash every file's path, mode and content, as if it were all committed now."""
+    return _git_digest(_git_files(root, ignored))
+
+
+def _git_digest(files):
+    digest = hashlib.sha256()
+    for path, (mode, content) in sorted(files.items()):
+        _add(digest, path)
+        _add(digest, mode)
+        _add(digest, content)
+    return digest.hexdigest()
+
+
+def _git_files(root, ignored=IGNORED):
+    """Return {path: (mode, content hash)} for every file that counts, as if it were all committed now."""
     files = {}
     for entry in _split(_git_output(root, "ls-files", "--stage", "-z")):
         details, path = entry.split(b"\t", 1)
@@ -106,13 +120,7 @@ def _git_fingerprint(root, ignored=IGNORED):
     for path in _split(_git_output(root, "ls-files", "--others", "--exclude-standard", "-z")):
         changed[path] = _mode(root / os.fsdecode(path))
     files.update(_current(root, {path: mode for path, mode in changed.items() if _counts(path, ignored)}))
-    digest = hashlib.sha256()
-    for path, (mode, content) in sorted(files.items()):
-        if _counts(path, ignored):
-            _add(digest, path)
-            _add(digest, mode)
-            _add(digest, content)
-    return digest.hexdigest()
+    return {path: value for path, value in files.items() if _counts(path, ignored)}
 
 
 def _current(root, changed):
@@ -155,6 +163,15 @@ def _mode(path):
 
 def _plain_fingerprint(root, ignored=IGNORED):
     """Outside Git, use each file's path, size and modified time."""
+    entries, partial = _plain_files(root, ignored)
+    digest = hashlib.sha256()
+    for entry in sorted(entries):
+        _add(digest, repr(entry).encode("utf-8", "surrogatepass"))
+    return digest.hexdigest(), partial
+
+
+def _plain_files(root, ignored=IGNORED):
+    """Return ([(path, size, modified time)], partial) for the files that count."""
     entries, partial = [], False
     for folder, dirs, files in os.walk(str(root)):
         relative = Path(folder).relative_to(root).as_posix() + "/"
@@ -174,10 +191,7 @@ def _plain_fingerprint(root, ignored=IGNORED):
             entries.append((path.relative_to(root).as_posix(), info.st_size, info.st_mtime_ns))
         if partial:
             break
-    digest = hashlib.sha256()
-    for entry in sorted(entries):
-        _add(digest, repr(entry).encode("utf-8", "surrogatepass"))
-    return digest.hexdigest(), partial
+    return entries, partial
 
 
 def _add(digest, data):

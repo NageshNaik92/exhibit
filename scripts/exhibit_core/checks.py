@@ -11,14 +11,15 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from . import config, tasks, unchanged
 from .shell import cmd_path_notes
 from .evidence import _proof_paths, counts_as_proof, parse_criteria, validate_task
 from .fingerprint import fingerprint
 
-LINE = re.compile(r"\s+(?:[-*]\s+)?`?(test|check)\s*(\[baseline\])?\s*:\s*(.+?)\s*$", re.I)
+LINE = re.compile(r"\s+(?:[-*]\s+)?`?(test|check)\s*((?:\[(?:baseline|reads:[^\]]*)\]\s*)*)\s*:\s*(.+?)\s*$", re.I)
+READS = re.compile(r"\[reads:([^\]]*)\]", re.I)
 STATE = "verify.json"
 SHOWN = 12  # lines of each check's output
 RESULT = re.compile(r"\s*#?(\d+)\s*[:.]?\s+(PASS|FAIL|UNVERIFIED)\b[\s:—-]*(.*)$", re.I | re.S)
@@ -30,6 +31,9 @@ class Check:
     kind: str  # test or check
     baseline: bool
     numbers: List[int] = field(default_factory=list)
+    reads: Optional[tuple] = None  # the files it reads, if every criterion that runs it says; None: any file
+    said: int = 0  # how many of its lines named them
+    lines: int = 0  # how many lines run it
 
     @property
     def name(self):
@@ -51,9 +55,17 @@ def parse(criteria_path):
         if len(command) > 1 and command[0] == command[-1] == "`":
             command = command[1:-1]
         check = found.setdefault((kind, command), Check(command, kind, False))
-        check.baseline = check.baseline or bool(match.group(2))
+        check.baseline = check.baseline or "[baseline]" in match.group(2).lower()
+        reads = READS.search(match.group(2))
+        if reads:
+            check.said += 1
+            check.reads = tuple(sorted(set(check.reads or ()) | {r.strip() for r in reads.group(1).split(",") if r.strip()}))
+        check.lines += 1
         if number not in check.numbers:
             check.numbers.append(number)
+    for check in found.values():  # one line that doesn't say means it may read anything
+        if check.said != check.lines or not check.reads:
+            check.reads = None
     return list(found.values())
 
 
@@ -152,7 +164,7 @@ def _run(root, task, wanted, timeout, before=False, again=False):
     others run is run again alone, and that result counts."""
     def one(check, alone=False):
         return tasks.run_check(root, check.name, check.command, task, timeout, before=before, most=SHOWN,
-                               again=again or alone, details=True)
+                               again=again or alone, details=True, reads=check.reads)
     workers = config.settings(root)[0]["rounds"]["parallel"]
     outcomes = {}
     for stage in ("test", "check"):
