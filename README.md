@@ -266,10 +266,11 @@ In the [benchmark](benchmark/README.md), the demo task took about 19 turns and $
 
 Everything below is in this repository as readable source. Nothing is downloaded or installed.
 
-**Hooks, in Claude Code.** Each runs `scripts/exhibit.py` with the first Python it finds (`python3`, `python` or `py`), standard library only. A hook that fails is ignored, so it can't break your session.
+**Hooks, in Claude Code.** Each runs `scripts/exhibit.py` with the first Python it finds (`python3`, `python` or `py`; the criteria check tries `py -3` first and stops at the first that works, since it runs before edits), standard library only. A hook that fails is ignored, so it can't break your session.
 
 | Hook | When | What it reads | What it does | Can it stop the agent? |
 |---|---|---|---|---|
+| Criteria first (`PreToolUse`, file edits only) | Before each file edit | The file's path, the task folders and the ledger | Once per session, if no task is open, refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first. Task files, files outside the project and Git-ignored files don't count | Only that one edit, which the agent then makes again. `gate.mode: warn` makes it a note |
 | Ledger (`PostToolUse`, `PostToolUseFailure`) | After each command or file edit | The command's text, its exit code, the edited file's path and content hash | Adds a line to `.evidence/.ledger/`, and may add one short note to the agent's context, such as telling it to stop and report after 400 commands and edits (`limits.tool_calls`) | Only when the same command fails 5 times in a row with nothing changed (`limits.same_failure`) |
 | Stop gate (`Stop`) | When the agent finishes | Its last message, the task folder and the ledger | Checks the evidence against the files | Yes: it sends the agent back to prove the work, at most 3 times per request (`gate.max_blocks_per_request`), then lets it stop with a note. `gate.mode: warn` never stops it |
 | Accept (`UserPromptExpansion`, `/exhibit:accept` only) | When you type the command | What you typed | Records your decision | No |

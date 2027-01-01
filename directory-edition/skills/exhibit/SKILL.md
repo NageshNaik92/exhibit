@@ -9,7 +9,7 @@ description: Use on any task that changes code, SQL, dbt models, pipelines or UI
 
 ## 1. Start, and freeze the criteria
 
-Before your first edit (reading code first is fine), make the task folder at the repo root: `.evidence/<YYYYMMDD-HHMM>-<who>-<short-slug>/`, such as `.evidence/20261213-0930-priya-shah-order-totals/`, with `q/`, `shots/` and `logs/` inside. Use local time. If `.evidence/.gitignore` doesn't exist, write it from [templates/evidence-gitignore.md](templates/evidence-gitignore.md). If the project has `exhibit.yml`, read it and follow it: it holds the team's rules ([references/config.md](references/config.md)).
+**Before your first edit** (reading code first is fine), make the task folder at the repo root: `.evidence/<YYYYMMDD-HHMM>-<who>-<short-slug>/`, such as `.evidence/20261213-0930-priya-shah-order-totals/`, with `q/`, `shots/` and `logs/` inside. Use local time. If `.evidence/.gitignore` doesn't exist, write it from [templates/evidence-gitignore.md](templates/evidence-gitignore.md). If the project has `exhibit.yml`, read it and follow it: it holds the team's rules ([references/config.md](references/config.md)).
 
 **Small change?** If it only touches code, in at most 3 files besides tests, with no data or UI, write `Size: small` under the request and use one to three criteria. If it grows, take that line out and do the full method.
 

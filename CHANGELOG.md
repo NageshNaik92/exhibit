@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ### Added
 - `directory-edition/`: Exhibit as Markdown and JSON only, with no scripts, no hooks and no gates. It changes nothing on the user's machine beyond the task's own files. A test holds the edition to the plugin directory's file rules.
 - Git hooks, installed only when you say yes (`exhibit.py hooks install`, offered by `/exhibit:init`): pre-commit checks, with no tests run, that the agent's work has evidence or your decision; pre-push runs every automated test case, or else the newest task's saved checks, without changing `docs/`. A person's own commits are never stopped, a hook that isn't Exhibit's is never overwritten, and `core.hooksPath` is honoured. `exhibit.py hooks remove` takes them out.
+- A hook before file edits (`PreToolUse`): once per session, if no task is open, it refuses the first edit to a project file and tells the agent to start the task and write `CRITERIA.md` first, so the criteria come before the work instead of a note after it. `gate.mode: warn` makes it a note. It tries `py -3` first and stops at the first Python that works, since it runs before every edit.
 - `exhibit.py docs retire TC-004 "why"` retires a test case or requirement, adding why, who and when to its text, and names any test case left covering only a retired requirement.
 
 ### Fixed
@@ -25,6 +26,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ### Changed
 - `shell: bash` or `shell: powershell` in `exhibit.yml` runs checks and test cases there, with the program's own exit code. On Windows, bash is the one that comes with Git, never WSL's. Without it, checks run in cmd.exe on Windows and sh elsewhere, as before, and `verify` and `baseline` warn about a check whose program path has a `/`, which cmd.exe can't start. Exhibit refuses PowerShell's `ri`, like `Remove-Item`.
 - The skill says to use `py -3` on Windows, where `python3` is often missing.
+- `exhibit.py hook` loads nothing else before it starts, so every hook starts faster.
+- Both editions' red flags name "I'll make this first edit, then start", and the directory edition stresses doing step 1 before your first edit, since it has no hook to say so.
 - When a [keep] criterion's command changes, `verify` updates its test case instead of adding a second one, and says so. It does this only when there's exactly one active automated case with that title; otherwise it adds a case as before.
 - The skill shows a test for a document's wording: `grep -q`, or `findstr /c:` on Windows. The directory edition says to search the file for the text.
 - A check that passed shows its summary without test progress lines, dbt's progress lines or a list of 6 or more built files, and says how many lines it left out. The saved log keeps them all, and a failure is shown as it is. The lines are left out before the output is cut to its last lines, so a long build list can't hide the summary.

@@ -42,6 +42,9 @@ def _run():
             limits.after_failure(event, root, path)
         elif not said:  # one answer at most
             limits.after_call(event, root, path)
+    elif name == "PreToolUse":
+        from . import ledger
+        ledger.before_edit(event, project_root(event))
     elif name == "Stop":
         from . import gate
         gate.stop(event, project_root(event))
@@ -90,6 +93,12 @@ def emit_allow(note=None):
     """Carry on. The note is shown to the user."""
     if note:
         _emit({"systemMessage": note})
+
+
+def emit_pre_deny(reason):
+    """Before a tool runs: don't run it, and tell the agent why. It can try again."""
+    _emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                  "permissionDecisionReason": reason}})
 
 
 def emit_note_to_agent(event_name, context):

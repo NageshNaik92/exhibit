@@ -163,6 +163,14 @@ class SameMethodTest(unittest.TestCase):
         self.assertIn("Write each check in the form your command tool accepts, and try it once before the edit.", text)
         self.assertIn("On Windows, a program path written with `/` may not start.", text)
 
+    def test_the_criteria_come_before_the_first_edit(self):
+        """The plugin has a hook that says so before the first edit. The edition has none, so its text says it."""
+        skill = (EDITION / "skills" / "exhibit" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("**Before your first edit** (reading code first is fine)", skill)
+        for folder in (EDITION, ROOT):
+            text = (folder / "skills" / "exhibit" / "references" / "red-flags.md").read_text(encoding="utf-8")
+            self.assertIn("| \"I'll make this first edit, then start\" | That edit is where the criteria get skipped.", text)
+
     def test_a_documents_wording_has_a_test(self):
         text = (EDITION / "skills" / "exhibit" / "references" / "evidence-format.md").read_text(encoding="utf-8")
         self.assertIn("A criterion about a document's wording can have a `test:` too: a search of that file for the exact "

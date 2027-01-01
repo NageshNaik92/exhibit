@@ -98,21 +98,62 @@ def _say_if_stale(path, root, changed, hook):
     return True
 
 
+FIRST_EDIT = ("Exhibit: this is the session's first edit to the project (%s), and no task is open: no task folder has a "
+              "CRITERIA.md for this work. %s Exhibit says this once per session.")
+
+
+def before_edit(event, root):
+    """The PreToolUse hook, before Edit and Write: at the session's first edit to the project, with no task open, say so
+    once, before the edit lands. With gate mode block, the edit is refused with that reason, so the agent starts the
+    task and makes it again. With warn, it's only a note. Cheap checks first: this runs before every edit.
+    """
+    given = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
+    name = given.get("file_path") or given.get("notebook_path")
+    if not isinstance(name, str) or not name:
+        return
+    inside = _relative(Path(os.path.realpath(os.path.join(str(root), name))), root)
+    if inside is None or inside.startswith(IGNORED) or _relative(Path(root) / inside, evidence_dir(root)) is not None:
+        return  # outside the project, or the task's own files
+    path = ledger_path(root, event.get("session_id"))
+    try:
+        if b'"criteria_note"' in path.read_bytes():
+            return  # said already
+    except OSError:
+        pass
+    if _task_open(path, root) or is_git_ignored(root, inside):
+        return
+    mark(path, "criteria_note", file=inside, before=True)
+    from . import config
+    from .hookio import emit_note_to_agent, emit_pre_deny
+    if config.settings(root)[0]["gate"]["mode"] == "warn":
+        emit_note_to_agent("PreToolUse", FIRST_EDIT % (inside, "Before your next edit, load the exhibit skill, start the task "
+                                                                "and write CRITERIA.md, then check this change against it."))
+    else:
+        emit_pre_deny(FIRST_EDIT % (inside, "So this edit wasn't made. Load the exhibit skill, start the task and write "
+                                            "CRITERIA.md, then make the edit again."))
+
+
+def _task_open(path, root):
+    """Open means a task folder with CRITERIA.md that was made in this session or has no EVIDENCE.md yet."""
+    from .paths import latest_task, task_dirs
+    evidence = evidence_dir(root)
+    started = _first_time(path)  # nothing recorded yet: only a folder made in this minute is this session's
+    new = latest_task(evidence, since=time.time() if started is None else started)
+    return any((folder / "CRITERIA.md").is_file() and (folder == new or not (folder / "EVIDENCE.md").is_file())
+               for folder in task_dirs(evidence)[:5])
+
+
 def _say_criteria_first(path, root, changed, hook):
     """At the session's first edit to the project, tell the agent once if no task is open, so criteria come before the work.
 
-    Open means a task folder with CRITERIA.md that was made in this session or has no EVIDENCE.md yet. Only a note: the
-    stop gate decides. Agents often edit first and find the method only when the gate sends them back, which costs turns.
+    Only a note: the stop gate decides. Agents often edit first and find the method only when the gate sends them back,
+    which costs turns. Where the hook before edits ran, it has said this already, before the edit.
     """
-    from .paths import latest_task, task_dirs
     lines = read(path)
     if sum(1 for line in lines if line.get("file_path") and line.get("changes_files")
            and not str(line["file_path"]).startswith(IGNORED)) != 1:
         return False  # not the first edit
-    evidence = evidence_dir(root)
-    new = latest_task(evidence, since=_first_time(path))
-    if any((folder / "CRITERIA.md").is_file() and (folder == new or not (folder / "EVIDENCE.md").is_file())
-           for folder in task_dirs(evidence)[:5]):
+    if any(line.get("event") == "criteria_note" for line in lines) or _task_open(path, root):
         return False
     mark(path, "criteria_note", file=changed)
     from .hookio import emit_note_to_agent

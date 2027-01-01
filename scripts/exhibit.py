@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Exhibit command-line entry point."""
+import sys
+
+if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
+    # Claude Code runs this around tool calls, before edits too, so load nothing else first.
+    from exhibit_core import hookio
+    sys.exit(hookio.main())
+
 import argparse
 import contextlib
 import datetime
 import io
 import json
 import re
-import sys
 from pathlib import Path
-
-if __name__ == "__main__" and sys.argv[1:] == ["hook"]:
-    # Claude Code runs this after every tool call, so don't spend time loading the rest.
-    from exhibit_core import hookio
-    sys.exit(hookio.main())
 
 from exhibit_core import __version__, agents, browser, checks, ci, config, githooks, init, projectdocs, rounds, tasks, testdocs
 from exhibit_core.evidence import validate_task
